@@ -120,7 +120,10 @@ It produces the same records Claude Code writes, so it plays exactly like a real
 import { transcriptsVitePlugin, transcriptMiddleware, serveTranscripts, findSessions, tailFile } from '@conversationjs/core/node';
 ```
 
-- `transcriptsVitePlugin({ base: '/__transcripts' })` mounts the endpoints on Vite's dev server.
+- `transcriptsVitePlugin({ base: '/__transcripts' })` mounts the endpoints on Vite's dev server. **It is off unless
+  opted in.** By default it reads nothing unless the dev server was started with `CONVERSATIONJS_SESSIONS=1`, so
+  having it in a shared config exposes nobody's sessions. Pass `enabled: true | false` to decide in code (from your own
+  flag or Vite's `--mode`). It never runs in a build (`apply: 'serve'`).
 - `transcriptMiddleware()` is connect-style (Express and similar). It serves:
   - `GET /sessions`: the newest logs (`id`, `project`, `title`, `cwd`, `size`, `mtime`)
   - `GET /sessions/:project/:id`: a log's text

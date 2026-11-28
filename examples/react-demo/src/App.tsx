@@ -45,6 +45,9 @@ declare global {
 }
 
 const API = '/__transcripts';
+/** Set by vite.config.ts: true only under `npm run dev:sessions`, the opt-in to reading your sessions. */
+declare const __SESSIONS_ENABLED__: boolean;
+const SESSIONS_ENABLED = typeof __SESSIONS_ENABLED__ !== 'undefined' && __SESSIONS_ENABLED__;
 const canFollowFiles = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
 
 const sourceFor = (choice: Choice): TranscriptSource => {
@@ -93,13 +96,14 @@ const useSessions = () => {
     const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
     const [error, setError] = useState<string>();
     const load = () => {
+        if (!SESSIONS_ENABLED) return;
         fetch(`${API}/sessions?limit=25`)
             .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
             .then((list: SessionInfo[]) => {
                 setSessions(list);
                 setError(undefined);
             })
-            .catch(() => setError('The session list needs the dev server (npm run dev).'));
+            .catch(() => setError('Could not list your sessions.'));
     };
     useEffect(load, []);
     return { sessions, error, reload: load };
@@ -286,10 +290,18 @@ export const App = () => {
 
                     <h2>
                         Your Claude Code sessions{' '}
-                        <button type="button" className="link" onClick={reload}>
-                            refresh
-                        </button>
+                        {SESSIONS_ENABLED && (
+                            <button type="button" className="link" onClick={reload}>
+                                refresh
+                            </button>
+                        )}
                     </h2>
+                    {!SESSIONS_ENABLED && (
+                        <p className="hint" data-testid="sessions-off">
+                            Off. Reading your sessions from <code>~/.claude/projects</code> needs your consent: restart with <code>npm run dev:sessions</code>.
+                            They are then served to this machine only, never in a build.
+                        </p>
+                    )}
                     {sessionsError && <p className="hint">{sessionsError}</p>}
                     {sessions && sessions.length === 0 && <p className="hint">No sessions in ~/.claude/projects.</p>}
                     <ul className="sessions">
@@ -377,7 +389,7 @@ const sample = fromUrl('/sample-session.jsonl');
 <TranscriptPlayer source={sample} title="~/stepline — claude"
   rows={14} loop theme="light" />`}</pre>
                     <h2>Following a live session</h2>
-                    <pre>{`// vite.config.ts — stream ~/.claude/projects to the dev server
+                    <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
 import { transcriptsVitePlugin } from '@conversationjs/core/node';
 plugins: [react(), transcriptsVitePlugin()]
 

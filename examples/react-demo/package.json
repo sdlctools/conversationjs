@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:sessions": "vite --mode sessions",
     "dev:dist": "USE_DIST=1 vite",
     "build": "vite build",
     "preview": "vite preview"

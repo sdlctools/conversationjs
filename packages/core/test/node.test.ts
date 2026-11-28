@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findSessions, projectFolderFor, serveTranscripts, tailFile } from '../src/node/index';
+import { findSessions, projectFolderFor, serveTranscripts, sessionsOptedIn, tailFile, transcriptsVitePlugin } from '../src/node/index';
 
 const root = mkdtempSync(join(tmpdir(), 'conversationjs-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -72,5 +72,39 @@ describe('the tail server', () => {
         } finally {
             server.close();
         }
+    });
+});
+
+describe('the Vite plugin', () => {
+    /** A stand-in dev server that records what gets mounted. */
+    const mounted = (plugin: ReturnType<typeof transcriptsVitePlugin>) => {
+        const bases: string[] = [];
+        plugin.configureServer({ middlewares: { use: (base) => bases.push(base) } });
+        return bases;
+    };
+    const withEnv = <T>(value: string | undefined, run: () => T): T => {
+        const before = process.env.CONVERSATIONJS_SESSIONS;
+        if (value === undefined) delete process.env.CONVERSATIONJS_SESSIONS;
+        else process.env.CONVERSATIONJS_SESSIONS = value;
+        try {
+            return run();
+        } finally {
+            if (before === undefined) delete process.env.CONVERSATIONJS_SESSIONS;
+            else process.env.CONVERSATIONJS_SESSIONS = before;
+        }
+    };
+
+    it('reads no sessions unless opted in', () => {
+        expect(withEnv(undefined, () => mounted(transcriptsVitePlugin()))).toEqual([]);
+        expect(withEnv('0', () => mounted(transcriptsVitePlugin()))).toEqual([]);
+        expect(transcriptsVitePlugin().apply).toBe('serve');
+    });
+
+    it('is opted in by CONVERSATIONJS_SESSIONS=1, or in code', () => {
+        expect(withEnv('1', () => mounted(transcriptsVitePlugin()))).toEqual(['/__transcripts']);
+        expect(withEnv(undefined, () => mounted(transcriptsVitePlugin({ enabled: true, base: '/api' })))).toEqual(['/api']);
+        expect(withEnv('1', () => mounted(transcriptsVitePlugin({ enabled: false })))).toEqual([]);
+        expect(sessionsOptedIn({ CONVERSATIONJS_SESSIONS: 'true' })).toBe(true);
+        expect(sessionsOptedIn({})).toBe(false);
     });
 });

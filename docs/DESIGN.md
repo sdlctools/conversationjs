@@ -71,6 +71,12 @@ scrollback only the last `rows` lines are in the DOM. Settled lines are memoised
 | --- | --- |
 | Local disk, Chromium | `fromFileHandle(handle)`: polls `getFile()` and reads only the new bytes |
 | Local disk, any browser | the tail server (`transcriptsVitePlugin`, `transcriptMiddleware`, `npx conversationjs serve`) + `fromEventSource` |
+
+**Reading someone's sessions is always an explicit act.** The Vite plugin is off unless opted in
+(`CONVERSATIONJS_SESSIONS=1`, or `enabled: true` in code), so a config committed to a shared repository exposes nobody's
+sessions by merely running `vite`. The example app opts in only under `npm run dev:sessions` (Vite's `--mode
+sessions`). With plain `npm run dev` it makes no request for sessions at all, and its sidebar says how to turn them on.
+`transcriptMiddleware`, `serveTranscripts` and `npx conversationjs serve` are explicit by nature: you call them.
 | Any HTTP server that honours `Range` | `fromUrl(url, { follow: true })` |
 
 The tail server sends whole lines only, so byte offsets are line-aligned and UTF-8 is never split. Each SSE message's

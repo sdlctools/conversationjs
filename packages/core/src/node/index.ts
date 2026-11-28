@@ -311,12 +311,42 @@ export const transcriptMiddleware = (options: MiddlewareOptions = {}): Middlewar
     };
 };
 
-/** A Vite plugin that mounts `transcriptMiddleware` on the dev server (default under `/__transcripts`). */
-export const transcriptsVitePlugin = (options: MiddlewareOptions & { base?: string } = {}) => ({
+/** The environment variable that opts in to reading session logs from a Vite dev server. */
+export const SESSIONS_ENV = 'CONVERSATIONJS_SESSIONS';
+
+/** Whether the environment opts in: `CONVERSATIONJS_SESSIONS=1` (or `true`, `yes`). */
+export const sessionsOptedIn = (env: Record<string, string | undefined> = process.env): boolean => /^(1|true|yes)$/i.test(env[SESSIONS_ENV] ?? '');
+
+export interface VitePluginOptions extends MiddlewareOptions {
+    /** Where to mount the endpoints (default `/__transcripts`). */
+    base?: string;
+    /**
+     * Read session logs at all. **Off unless opted in**: by default it is on
+     * only when the dev server was started with `CONVERSATIONJS_SESSIONS=1`,
+     * so a config that includes this plugin exposes nobody's sessions by
+     * merely running `vite`. Pass `true`/`false` to decide in code (from your
+     * own flag or `--mode`).
+     */
+    enabled?: boolean;
+}
+
+/**
+ * **A Vite plugin that serves your Claude Code sessions to the dev server's
+ * pages** (`transcriptMiddleware` under `/__transcripts`). It does nothing
+ * unless opted in (`enabled`, or `CONVERSATIONJS_SESSIONS=1`), only on
+ * `vite dev` (never in a build), and only to requests addressed to
+ * localhost.
+ */
+export const transcriptsVitePlugin = (options: VitePluginOptions = {}) => ({
     name: 'conversationjs-transcripts',
     apply: 'serve' as const,
-    configureServer(server: { middlewares: { use: (base: string, handler: Middleware) => void } }) {
-        server.middlewares.use(options.base ?? '/__transcripts', transcriptMiddleware(options));
+    configureServer(server: { middlewares: { use: (base: string, handler: Middleware) => void }; config?: { logger?: { info: (message: string) => void } } }) {
+        if (!(options.enabled ?? sessionsOptedIn())) return;
+        const base = options.base ?? '/__transcripts';
+        server.middlewares.use(base, transcriptMiddleware(options));
+        server.config?.logger?.info(
+            `\n  conversationjs: serving the Claude Code sessions in ${options.projectsDir ?? DEFAULT_PROJECTS_DIR} at ${base} (you opted in; localhost only)\n`,
+        );
     },
 });
 

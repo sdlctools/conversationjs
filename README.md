@@ -19,13 +19,15 @@ fixtures/                                 a made-up session in Claude Code's exa
 
 ```sh
 npm install
-npm run dev          # the example app on http://127.0.0.1:5180
+npm run dev          # the example app on http://127.0.0.1:5180 (your sessions: off)
+npm run dev:sessions # the same, opted in to listing and following your own Claude Code sessions
 npm test             # 38 tests (Node >= 22.18 to develop): parser, player, tools, tail server, React
 npm run check:packages   # build + publint + are-the-types-wrong
 ```
 
-The example app's dev server lists your sessions from `~/.claude/projects` (localhost only). Pick one that is running
-and watch it live.
+**Your own sessions are off by default.** Plain `npm run dev` reads nothing from `~/.claude/projects`. Run
+`npm run dev:sessions` to opt in: the dev server then lists your sessions and streams the one you pick, so you can watch
+a running session live. It serves them to this machine only, and a build never includes the reader.
 
 ## Using it
 
@@ -43,9 +45,14 @@ export const Demo = () => {
 Following a session while it runs:
 
 ```ts
-// vite.config.ts — exposes ~/.claude/projects on the dev server, localhost only
+// vite.config.ts — serves ~/.claude/projects to the dev server's pages, localhost only.
+// Off unless the server is started with CONVERSATIONJS_SESSIONS=1 (or `enabled: true`).
 import { transcriptsVitePlugin } from '@conversationjs/core/node';
 export default defineConfig({ plugins: [react(), transcriptsVitePlugin()] });
+```
+
+```sh
+CONVERSATIONJS_SESSIONS=1 npx vite   # the opt-in
 ```
 
 ```tsx
