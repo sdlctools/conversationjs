@@ -1,10 +1,17 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useRef, type CSSProperties, type ReactNode } from 'react';
 import { formatDuration, formatTokens, lineText, type Frame, type Line, type Span } from '@conversationjs/core';
+import { useFollowOutput } from './useFollowOutput';
 
 /*
-  A frame drawn as Claude Code's terminal: the transcript (bottom-aligned,
-  older lines leaving at the top — or scrollable), then, pinned below it,
-  the status line, a gap and the prompt box, so the prompt never moves.
+  A frame drawn as Claude Code's terminal: the transcript, then, pinned
+  below it, the status line, a gap and the prompt box, so the prompt never
+  moves.
+
+  The transcript scrolls like a terminal's: untouched, it follows new
+  output; scrolled up, it stays where the reader put it while output keeps
+  arriving; back at the bottom, it follows again (`useFollowOutput`). With
+  `scrollback={false}` it is a fixed window instead — bottom-aligned, older
+  lines leaving at the top — for a page where it is only a picture.
 
   Purely presentational: give it a `frame` (from `useTranscriptPlayer`, or
   from `frameAt` for a still). Styling is in `styles.css`, themed with
@@ -20,7 +27,11 @@ export interface TerminalProps {
     title?: ReactNode;
     /** Rows of transcript shown (default 18). */
     rows?: number;
-    /** Let the reader scroll back through the whole transcript (it follows new lines while scrolled to the bottom). */
+    /**
+     * Let the reader scroll back through the transcript, as in a terminal: it
+     * follows new output while scrolled to the bottom and stays put while
+     * scrolled up (default true). `false`: a fixed window showing the last rows.
+     */
     scrollback?: boolean;
     /** At most this many lines are kept in the DOM with `scrollback` (default 3000). */
     maxScrollback?: number;
@@ -158,7 +169,7 @@ export const Terminal = ({
     frame,
     title,
     rows = 18,
-    scrollback = false,
+    scrollback = true,
     maxScrollback = 3000,
     theme = 'dark',
     actions,
@@ -169,20 +180,21 @@ export const Terminal = ({
     style,
 }: TerminalProps) => {
     const scroller = useRef<HTMLDivElement>(null);
-    const stick = useRef(true);
-
     const committedCount = frame.committedCount;
+
+    // The transcript started over (a restart, a loop, a seek back): a new generation, followed from the bottom.
+    const generation = useRef(0);
+    const lastCount = useRef(0);
+    if (committedCount < lastCount.current) generation.current += 1;
+    lastCount.current = committedCount;
+    useFollowOutput(scroller, frame.key, { enabled: scrollback, resetKey: generation.current });
+
     // Without scrollback only the last `rows` lines can be visible (each is at least a row).
     const keep = scrollback ? maxScrollback : rows;
     const fromCommitted = Math.max(0, committedCount - Math.max(0, keep - frame.transient.length));
     const visible: { line: Line; key: string }[] = [];
     for (let index = fromCommitted; index < committedCount; index += 1) visible.push({ line: frame.committed[index]!, key: `c${index}` });
     frame.transient.forEach((line, index) => visible.push({ line, key: `t${index}` }));
-
-    useLayoutEffect(() => {
-        const element = scroller.current;
-        if (scrollback && element && stick.current) element.scrollTop = element.scrollHeight;
-    }, [frame.key, scrollback]);
 
     return (
         <figure
@@ -204,24 +216,24 @@ export const Terminal = ({
                     <span className="cvj-actions">{actions}</span>
                 </div>
             )}
-            <div className="cvj-screen" aria-hidden dir="ltr">
+            <div className="cvj-screen" dir="ltr">
+                {/* Focusable when it scrolls, so a keyboard can scroll it; what it shows is hidden from screen readers, which read the list below. */}
                 <div
                     ref={scroller}
                     className={cx('cvj-transcript', scrollback ? 'cvj-transcript-scroll' : 'cvj-transcript-fixed')}
-                    onScroll={(event) => {
-                        const element = event.currentTarget;
-                        stick.current = element.scrollTop + element.clientHeight >= element.scrollHeight - 8;
-                    }}
+                    {...(scrollback ? { tabIndex: 0, role: 'region', 'aria-label': `${label}: transcript, scrollable` } : { 'aria-hidden': true })}
                 >
-                    <div className="cvj-lines">
+                    <div className="cvj-lines" aria-hidden>
                         {visible.map(({ line, key }) => (
                             <LineView key={key} line={line} blinkOn={line.tool?.state === 'running' ? frame.blinkOn : true} />
                         ))}
                     </div>
                 </div>
-                <StatusLine frame={frame} />
-                <div className="cvj-gap" />
-                <div className="cvj-prompt">
+                <div aria-hidden>
+                    <StatusLine frame={frame} />
+                    <div className="cvj-gap" />
+                </div>
+                <div className="cvj-prompt" aria-hidden>
                     <span className="cvj-gutter">❯</span>
                     <span className="cvj-input">
                         {frame.input}

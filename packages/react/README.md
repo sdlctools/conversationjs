@@ -27,7 +27,7 @@ The hook drives a `Player` with `requestAnimationFrame` and re-renders only when
 
 ```tsx
 const { frame, status, playing, toggle, seek, position, duration, meta, skipToEnd, setSpeed } = useTranscriptPlayer(source, {
-    history: 1,      // replay the last turn of what is already there, then follow
+    history: 1, // replay the last turn of what is already there, then follow
     speed: 2,
     loop: false,
     showThinking: false,
@@ -47,16 +47,31 @@ applies in place.
 
 The presentational part, which you can feed any frame (including `frameAt(jsonl, ms)` for a still).
 
-| Prop | Default | |
-| --- | --- | --- |
-| `title` | — | the window's title |
-| `rows` | `18` | visible transcript rows |
-| `scrollback` | `false` | let the reader scroll back. It follows new lines while scrolled to the bottom |
-| `theme` | `'dark'` | `'dark'` or `'light'`; fine-tune with `--cvj-*` custom properties |
-| `actions` | — | buttons for the title bar |
-| `chrome` | `true` | draw the title bar |
-| `label` | `'Claude Code session'` | the accessible name |
-| `transcriptForScreenReaders` | `true` | the settled transcript as a visually hidden list |
+| Prop                         | Default                 |                                                                                 |
+| ---------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `title`                      | —                       | the window's title                                                              |
+| `rows`                       | `18`                    | visible transcript rows                                                         |
+| `scrollback`                 | `true`                  | scroll like a terminal (see below); `false` for a fixed window of the last rows |
+| `theme`                      | `'dark'`                | `'dark'` or `'light'`; fine-tune with `--cvj-*` custom properties               |
+| `actions`                    | —                       | buttons for the title bar                                                       |
+| `chrome`                     | `true`                  | draw the title bar                                                              |
+| `label`                      | `'Claude Code session'` | the accessible name                                                             |
+| `transcriptForScreenReaders` | `true`                  | the settled transcript as a visually hidden list                                |
+
+### Scrolling
+
+The transcript scrolls like a terminal's:
+
+- **Untouched**, it follows new output.
+- **Scrolled up** (wheel, touch, scrollbar, or Page Up and the arrow keys once it is focused), it stays where the
+  reader put it while output keeps arriving below.
+- **Back at the bottom**, it follows again. A restart or a seek back follows from the bottom too.
+
+It lets go on the first wheel tick, before the browser's scroll event. Output arrives several times a second, and
+waiting for that event would snap the reader back down. For a page where the terminal is only a picture (a landing-page
+hero), `scrollback={false}` gives a fixed, bottom-aligned window instead.
+
+The same behaviour is available for any growing container: `useFollowOutput(ref, contentKey, { resetKey })`.
 
 ## `<TranscriptPlayer source={…} />`
 

@@ -122,7 +122,7 @@ export const App = () => {
     const [historyIndex, setHistoryIndex] = useState(0);
     const [loop, setLoop] = useState(true);
     const [showThinking, setShowThinking] = useState(false);
-    const [scrollback, setScrollback] = useState(false);
+    const [scrollback, setScrollback] = useState(true);
     const [rows, setRows] = useState(22);
     const [theme, setTheme] = useState<'dark' | 'light'>('dark');
     const [url, setUrl] = useState('');
