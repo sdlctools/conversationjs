@@ -59,7 +59,12 @@ export interface SessionScript {
     title?: string;
     /** When it starts (default 2026-01-01T09:00:00Z). */
     start?: string | number | Date;
+    /** The tokens of the system prompt and tools the first request sends (default 24,000): where the context starts. */
+    contextStart?: number;
 }
+
+/** A rough token count for text (~3.5 characters a token). */
+const tokensIn = (text: string): number => Math.ceil(text.length / 3.5);
 
 const lines = (text: string) => text.split('\n').filter((line, index, all) => line !== '' || index < all.length - 1);
 
@@ -127,12 +132,32 @@ export const scriptToRecords = (script: SessionScript): RawRecord[] => {
         return id;
     };
 
+    // Usage as the API reports it: each request reads what is cached and writes (1-hour TTL) what is new since the last one.
+    let cached = 0;
+    let fresh = script.contextStart ?? 24_000;
+    const usageFor = (output: number) => {
+        const usage = {
+            input_tokens: 3,
+            cache_read_input_tokens: cached,
+            cache_creation_input_tokens: fresh,
+            cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: fresh },
+            output_tokens: output,
+            service_tier: 'standard',
+            speed: 'standard',
+            inference_geo: 'global',
+        };
+        cached += fresh + 3;
+        fresh = output;
+        return usage;
+    };
+
     if (script.title) records.push({ type: 'ai-title', aiTitle: script.title, sessionId });
     script.turns.forEach((turn, turnIndex) => {
         clock += (turn.after ?? (turnIndex === 0 ? 0 : 20)) * 1000;
         const turnStart = clock;
         add({ type: 'user', message: { role: 'user', content: turn.prompt } });
-        const perMessage = turn.tokens ? Math.round(turn.tokens / Math.max(1, turn.steps.length)) : 0;
+        fresh += tokensIn(turn.prompt);
+        const perMessage = turn.tokens ? Math.round(turn.tokens / Math.max(1, turn.steps.length)) : undefined;
         turn.steps.forEach((step, stepIndex) => {
             clock += (step.after ?? 2) * 1000;
             const messageId = `msg_${turnIndex}_${stepIndex}`;
@@ -143,7 +168,7 @@ export const scriptToRecords = (script: SessionScript): RawRecord[] => {
                 model: script.model ?? 'claude-sonnet-5-5',
                 content,
                 stop_reason: stop,
-                usage: { output_tokens: perMessage },
+                usage: usageFor(perMessage ?? tokensIn(JSON.stringify(content)) + 40),
             });
             if ('say' in step) {
                 add({ type: 'assistant', message: message([{ type: 'text', text: step.say }], last ? 'end_turn' : 'tool_use') });
@@ -162,6 +187,8 @@ export const scriptToRecords = (script: SessionScript): RawRecord[] => {
                     },
                     ...(detail !== undefined ? { toolUseResult: detail } : step.error ? { toolUseResult: `Error: ${step.result ?? ''}` } : {}),
                 });
+                // The result joins the next request's prompt (a Read's file, at ~12 tokens a line).
+                fresh += tokensIn(step.result ?? '') + (step.lines ?? 0) * 12;
             }
         });
         clock += 500;

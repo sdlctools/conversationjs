@@ -64,6 +64,19 @@ const blockText = (content: string | readonly RawContentBlock[] | undefined): { 
     return { text: texts.join('\n'), images };
 };
 
+export interface ParserOptions {
+    /**
+     * Called with every record read (once per uuid), sub-agents' included,
+     * right after it was read, with the events it added and updated — so a
+     * consumer sees records and events interleaved in order (stats do).
+     */
+    onRecord?: (record: RawRecord, effects: { added: readonly TranscriptEvent[]; updated: readonly TranscriptEvent[] }) => void;
+}
+
+/** A sub-agent's record: `isSidechain` in a session log, `parent_tool_use_id` in `claude -p` stream-json. */
+export const isSubagentRecord = (record: RawRecord): boolean =>
+    record.isSidechain === true || (typeof record.parent_tool_use_id === 'string' && record.parent_tool_use_id !== '');
+
 export class TranscriptParser {
     readonly events: TranscriptEvent[] = [];
     readonly meta: SessionMeta = {};
@@ -81,6 +94,10 @@ export class TranscriptParser {
     private pendingEnd: string | undefined;
     private added: TranscriptEvent[] = [];
     private updated = new Set<TranscriptEvent>();
+    /** Events updated, in order, since the last drain (for `onRecord`). */
+    private touchedLog: TranscriptEvent[] = [];
+
+    constructor(private readonly options: ParserOptions = {}) {}
 
     /** Feed raw text; complete lines are parsed, a trailing partial line waits for the rest. */
     write(chunk: string): ParserChange {
@@ -113,6 +130,7 @@ export class TranscriptParser {
         const change = { added: this.added, updated: [...this.updated].filter((event) => !this.added.includes(event)) };
         this.added = [];
         this.updated = new Set();
+        this.touchedLog = [];
         return change;
     }
 
@@ -136,6 +154,7 @@ export class TranscriptParser {
 
     private touch(event: TranscriptEvent) {
         this.updated.add(event);
+        this.touchedLog.push(event);
     }
 
     private closeTurn(ts: number, durationMs?: number) {
@@ -150,8 +169,15 @@ export class TranscriptParser {
             if (this.seen.has(record.uuid)) return;
             this.seen.add(record.uuid);
         }
+        const added = this.added.length;
+        const touched = this.touchedLog.length;
+        this.normalise(record);
+        this.options.onRecord?.(record, { added: this.added.slice(added), updated: this.touchedLog.slice(touched) });
+    }
+
+    private normalise(record: RawRecord) {
         this.readMeta(record);
-        if (record.isSidechain) return;
+        if (isSubagentRecord(record)) return;
 
         const parsedTs = record.timestamp ? Date.parse(record.timestamp) : Number.NaN;
         const ts = Number.isFinite(parsedTs) ? parsedTs : this.lastTs;
@@ -187,11 +213,17 @@ export class TranscriptParser {
     private readMeta(record: RawRecord) {
         const meta = this.meta;
         if (typeof record.sessionId === 'string') meta.sessionId ??= record.sessionId;
+        // `claude -p` stream-json: the session's id, its directory and model on the init record.
+        if (typeof record.session_id === 'string') meta.sessionId ??= record.session_id;
+        if (record.type === 'system' && record.subtype === 'init') {
+            if (typeof record.model === 'string') meta.model = record.model;
+            if (typeof record.claude_code_version === 'string') meta.version = record.claude_code_version;
+        }
         if (typeof record.cwd === 'string') meta.cwd = record.cwd;
         if (typeof record.gitBranch === 'string') meta.gitBranch = record.gitBranch;
         if (typeof record.version === 'string') meta.version = record.version;
         const model = record.message?.model;
-        if (record.type === 'assistant' && typeof model === 'string' && !model.startsWith('<')) meta.model = model;
+        if (record.type === 'assistant' && !isSubagentRecord(record) && typeof model === 'string' && !model.startsWith('<')) meta.model = model;
         if (record.type === 'custom-title' && typeof record.customTitle === 'string') meta.title = record.customTitle;
         else if (record.type === 'ai-title' && typeof record.aiTitle === 'string' && meta.title === undefined) meta.title = record.aiTitle;
         else if (record.type === 'summary' && typeof record.summary === 'string' && meta.title === undefined) meta.title = record.summary;

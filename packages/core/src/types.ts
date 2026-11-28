@@ -52,6 +52,8 @@ export interface RawRecord {
     };
     /** The structured result of a tool call, on the `user` record that carries its `tool_result`. */
     toolUseResult?: unknown;
+    /** `claude -p` stream-json: the sub-agent call a record belongs to (null on the main conversation). */
+    parent_tool_use_id?: string | null;
     /** `system/turn_duration`. */
     durationMs?: number;
     /** `system/*` records. */

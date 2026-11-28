@@ -2,6 +2,7 @@ import { TranscriptParser } from './parser';
 import { charCount, hashString, markdownLines, plainLines, revealLines, truncate } from './text';
 import { BUILTIN_TOOLS, DEFAULT_LIMITS, moreLine, presentTool, toolContext, type Limits, type ToolPresenters } from './tools';
 import type { TranscriptSource } from './sources';
+import { StatsTracker, type StatsOptions } from './stats';
 import type { Frame, Line, RawRecord, SessionMeta, Status, ToolEvent, TranscriptEvent } from './types';
 
 /*
@@ -156,6 +157,12 @@ export interface PlayerOptions {
     showThinking?: boolean;
     verbs?: readonly string[];
     doneVerbs?: readonly string[];
+    /**
+     * Keep the conversation's figures (tokens, cost, context) as it is read:
+     * `player.stats`, and `player.stats.at(player.playbackTs)` for the moment
+     * on screen.
+     */
+    stats?: boolean | StatsOptions;
 }
 
 type PhaseKind = 'hold' | 'type' | 'think' | 'stream' | 'run' | 'settle' | 'commit' | 'mark' | 'rest' | 'end';
@@ -188,6 +195,8 @@ export type PlayerListener = () => void;
 
 export class Player {
     readonly parser = new TranscriptParser();
+    /** The conversation's figures, when the `stats` option is on. */
+    readonly stats: StatsTracker | undefined;
     readonly options: Required<Omit<PlayerOptions, 'timing' | 'limits' | 'tools'>> & { timing: Timing; limits: Limits; tools: ToolPresenters };
 
     private phases: Phase[] = [];
@@ -205,7 +214,9 @@ export class Player {
     private listeners = new Set<PlayerListener>();
 
     constructor(options: PlayerOptions = {}) {
+        this.stats = options.stats ? new StatsTracker(options.stats === true ? {} : options.stats) : undefined;
         this.options = {
+            stats: options.stats ?? false,
             speed: options.speed ?? 1,
             loop: options.loop ?? false,
             history: options.history ?? 'animate',
@@ -225,11 +236,13 @@ export class Player {
 
     /** Feed raw JSONL text (any chunking). `history: true` marks what was already in the log when it was opened. */
     write(chunk: string, options: { history?: boolean } = {}): void {
+        this.stats?.write(chunk);
         this.take(this.parser.write(chunk).added, options.history === true);
     }
 
     /** Feed records already parsed. */
     addRecords(records: readonly RawRecord[], options: { history?: boolean } = {}): void {
+        this.stats?.addRecords(records);
         this.take(this.parser.addRecords(records).added, options.history === true);
     }
 
@@ -242,6 +255,7 @@ export class Player {
     /** The log is complete: nothing blocks any more, and the end is played. */
     end(): void {
         if (this.ended) return;
+        this.stats?.end();
         this.take(this.parser.end().added, false);
         this.ended = true;
         this.phases.push({ kind: 'end', ms: this.options.timing.endHold });
@@ -492,6 +506,19 @@ export class Player {
     /** The whole playback's length so far (final once the log has ended). */
     get duration(): number {
         return this.phases.reduce((sum, phase) => sum + phase.ms, 0);
+    }
+
+    /**
+     * The moment of the conversation on screen, ms since the epoch: the time
+     * of the event being played (undefined before the first). Pair it with
+     * `stats.at()` to show the figures as they were then.
+     */
+    get playbackTs(): number | undefined {
+        for (let index = Math.min(this.index, this.phases.length - 1); index >= 0; index -= 1) {
+            const ts = this.phases[index]!.ts;
+            if (ts !== undefined && (index < this.index || this.into > 0 || this.phases[index]!.ms === 0)) return ts;
+        }
+        return undefined;
     }
 
     /** A finished log has played to its end (and is resting there, or about to loop). */
