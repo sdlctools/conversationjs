@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Player } from '../src/player';
 import { baseModel, contextWindowOf, requestCost } from '../src/pricing';
+import { formatTokens } from '../src/text';
 import { computeStats, StatsTracker } from '../src/stats';
 import type { RawRecord } from '../src/types';
 
@@ -54,6 +55,10 @@ describe('prices', () => {
 
     it('has no price for an unknown model, never $0', () => {
         expect(requestCost({ input: 1, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, output: 1 }, 'gpt-something')).toBeUndefined();
+    });
+
+    it('writes token counts the short way', () => {
+        expect([950, 1234, 34_000, 999_000, 1_000_000, 1_234_567, 15_000_000].map(formatTokens)).toEqual(['950', '1.2k', '34k', '999k', '1M', '1.2M', '15M']);
     });
 
     it('prices and sizes model ids by their base model', () => {

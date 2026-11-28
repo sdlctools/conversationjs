@@ -106,11 +106,13 @@ export const formatDuration = (seconds: number): string => {
     return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 };
 
-/** "950", "1.2k", "34k". */
+/** "950", "1.2k", "34k", "1.2M", "15M". */
 export const formatTokens = (tokens: number): string => {
     if (tokens < 1000) return String(tokens);
     if (tokens < 10_000) return `${(tokens / 1000).toFixed(1)}k`;
-    return `${Math.round(tokens / 1000)}k`;
+    if (tokens < 999_500) return `${Math.round(tokens / 1000)}k`;
+    if (tokens < 9_950_000) return `${(tokens / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    return `${Math.round(tokens / 1e6)}M`;
 };
 
 /** "485.2KB". */

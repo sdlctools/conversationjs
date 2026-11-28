@@ -114,6 +114,55 @@ const jsonl = scriptToJsonl({
 
 It produces the same records Claude Code writes, so it plays exactly like a real log.
 
+## Conversation stats
+
+A conversation's tokens, API-equivalent cost, context size against the model's window, cache behaviour, tools, timing,
+compactions and the plan's rate-limit windows. You can compute them once over a whole log, or keep them current while
+the log grows.
+
+```ts
+import { computeStats, StatsTracker, fromEventSource } from '@conversationjs/core';
+
+// Final: a whole log at once
+const stats = computeStats(jsonl);
+stats.cost.usd;            // API-equivalent dollars
+stats.context.current;     // the last request's prompt: the conversation's size now
+stats.context.percent;     // … of the model's window
+stats.turns;               // per-turn requests, tokens, cost, context, duration
+stats.requests;            // every request: a timeline for charts
+
+// Live: as the log is written
+const tracker = new StatsTracker({ windowK: 0.65 });
+tracker.subscribe(() => render(tracker.snapshot()));
+tracker.connect(fromEventSource(url));
+tracker.at(Date.parse('2026-11-28T10:15:00Z')); // the context, tokens and cost as of that moment
+```
+
+With a player, `new Player({ stats: true })` keeps `player.stats`, and `player.stats.at(player.playbackTs)` gives the
+figures as of the moment on screen.
+
+How it counts (after jira-sdlc-web's `core/run_costs.py`):
+
+- **A request** is one assistant message, counted once per `message.id`. Claude Code writes one line per content block.
+- **Context** is a request's whole prompt: uncached input + cache read + cache writes.
+- **Sub-agents** are counted apart and kept out of the context. In a session log a sub-agent's work is in its own file
+  (`<session>/subagents/`): feed it too, or compare with `reported` (Claude Code's own totals, which include it).
+- **Cost** uses the Claude API list prices (`DEFAULT_PRICES`, read 2026-11-29), including Haiku 5.5's prompt-length
+  tiers, fast mode, US-only inference and web search. Pass `prices` to override. A model without prices has no cost,
+  never $0 (`cost.complete`, `cost.unpricedModels`). On a Pro/Max plan, read it as a share of your usage, not a bill;
+  set `windowK` (dollars per 1% of your 5-hour window) to get `cost.fiveHourWindowPercent`.
+- **`claude -p` stream-json:** each assistant event carries the usage from its message's *start*, so its output count is
+  a small fraction of the real one (about 1.6% across 167 runs measured). Context and cache figures are complete. Once
+  the final `result` arrives, `cost.usd` comes from its totals (`cost.basis: 'reported'`), and `tokens.outputComplete`
+  is false.
+- **A cache miss** is a request that read less than half of the previous request's context from the cache (the cache
+  expired, or the prompt's prefix changed). `cache.warmUntil` is an hour after the last request when the session wrote
+  with the 1-hour TTL, as Claude Code does.
+
+Checked against Claude Code's own figures on 873 real logs: pricing its token totals with this table reproduces its cost
+exactly for every run stream, and within 0.2% for session logs (where Haiku 5.5's per-request tiers can't be
+reconstructed from the totals).
+
 ## Node: the tail server
 
 ```ts

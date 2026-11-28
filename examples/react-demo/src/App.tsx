@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { StatsPanel } from './StatsPanel';
 import {
     fromEventSource,
     fromFile,
@@ -132,7 +133,7 @@ export const App = () => {
 
     const source = useMemo(() => sourceFor(choice), [choice]);
     const history = HISTORY_OPTIONS[historyIndex]!.value;
-    const controls = useTranscriptPlayer(source, { speed, history, loop, showThinking });
+    const controls = useTranscriptPlayer(source, { speed, history, loop, showThinking, stats: true });
     const { frame, status, meta, position, duration, live } = controls;
 
     const sample = useMemo(() => fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`), []);
@@ -213,6 +214,7 @@ export const App = () => {
                         </span>
                     </div>
                     {controls.error !== undefined && <p className="error">{String(controls.error)}</p>}
+                    {controls.stats && <StatsPanel now={controls.stats.now} total={controls.stats.total} />}
 
                     <dl className="meta">
                         {meta.title && (

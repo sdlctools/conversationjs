@@ -78,6 +78,22 @@ The same behaviour is available for any growing container: `useFollowOutput(ref,
 The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button). It takes
 every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls.
 
+## Stats
+
+```tsx
+// In step with a replay: the figures as of the moment on screen, and for the whole log
+const { frame, stats } = useTranscriptPlayer(source, { stats: true });
+stats?.now.context;        // the context as it was at this point of the replay
+stats?.now.percent;        // … of the model's window
+stats?.total.cost.usd;     // everything read so far
+
+// Without a replay: a finished log's figures, or a live one's, kept current
+const { stats, status } = useConversationStats(source, { windowK: 0.65 });
+```
+
+`useConversationStats` batches updates to one per animation frame, so reading a long log doesn't re-render once per
+record. See `@conversationjs/core`'s README for what each figure means.
+
 ## Accessibility
 
 - The animated screen is `aria-hidden`. Screen readers get the settled transcript as a list.

@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fromText, Player, type Frame, type PlayerOptions, type SessionMeta, type TranscriptSource } from '@conversationjs/core';
+import {
+    fromText,
+    Player,
+    type ConversationStats,
+    type Frame,
+    type PlayerOptions,
+    type SessionMeta,
+    type StatsPoint,
+    type TranscriptSource,
+} from '@conversationjs/core';
 
 /*
   The hook: a `Player` driven by requestAnimationFrame, re-rendering only
@@ -48,6 +57,11 @@ export interface TranscriptPlayerControls {
     setSpeed(speed: number): void;
     /** The source follows a live log. */
     live: boolean;
+    /**
+     * With the `stats` option: the figures as of the moment on screen (`now`:
+     * context, tokens, cost so far) and for everything read (`total`).
+     */
+    stats: { now: StatsPoint; total: ConversationStats } | undefined;
 }
 
 export const EMPTY_FRAME: Frame = {
@@ -96,9 +110,10 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
     const speedRef = useRef(speed);
     speedRef.current = speed;
 
-    const { history, showThinking, loop, maxLag, timing, limits, tools, verbs, doneVerbs } = playerOptions;
+    const { history, showThinking, loop, maxLag, timing, limits, tools, verbs, doneVerbs, stats } = playerOptions;
     const timingKey = JSON.stringify(timing ?? null);
     const limitsKey = JSON.stringify(limits ?? null);
+    const statsKey = JSON.stringify(stats ?? null);
 
     const show = useCallback((next: Player) => {
         const value = next.frame();
@@ -112,7 +127,7 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
             setFrame(EMPTY_FRAME);
             return undefined;
         }
-        const next = new Player({ history, showThinking, loop, maxLag, timing, limits, tools, verbs, doneVerbs, speed: speedRef.current });
+        const next = new Player({ history, showThinking, loop, maxLag, timing, limits, tools, verbs, doneVerbs, stats, speed: speedRef.current });
         const unsubscribe = next.subscribe(() => {
             if (followHead.current) {
                 next.seek(Math.max(0, next.duration - 1));
@@ -128,7 +143,7 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
             unsubscribe();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- timing and limits are compared by value
-    }, [resolved, history, showThinking, loop, maxLag, timingKey, limitsKey, tools, verbs, doneVerbs, show]);
+    }, [resolved, history, showThinking, loop, maxLag, timingKey, limitsKey, statsKey, tools, verbs, doneVerbs, show]);
 
     // A changed `speed` option wins over `setSpeed`.
     useEffect(() => setSpeedState(initialSpeed), [initialSpeed]);
@@ -223,5 +238,6 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
         speed,
         setSpeed: setSpeedState,
         live: resolved?.live ?? false,
+        stats: player?.stats ? { now: player.stats.at(player.playbackTs ?? Number.NEGATIVE_INFINITY), total: player.stats.snapshot() } : undefined,
     };
 };

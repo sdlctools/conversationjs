@@ -17,5 +17,6 @@ export {
 } from './useTranscriptPlayer';
 export { Terminal, LineView, StatusLine, type TerminalProps } from './Terminal';
 export { useFollowOutput, type FollowOutput } from './useFollowOutput';
+export { useConversationStats, type ConversationStatsState } from './useConversationStats';
 export { TranscriptPlayer, type TranscriptPlayerProps } from './TranscriptPlayer';
 export * from '@conversationjs/core';
