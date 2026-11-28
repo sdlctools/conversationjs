@@ -16,7 +16,8 @@ describe('the terminal', () => {
         expect(container.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent('Add retries to the image import job, with a test');
         expect(container.querySelector('[data-state="running"]')).toHaveTextContent('Read(src/jobs/importImages.ts)');
         expect(screen.getByTestId('cvj-status')).toHaveTextContent(/esc to interrupt/);
-        expect(container.querySelector('.cvj-screen')).toHaveAttribute('aria-hidden', 'true');
+        expect(container.querySelector('.cvj-lines')).toHaveAttribute('aria-hidden', 'true');
+        expect(container.querySelector('.cvj-screen > .cvj-prompt')).toHaveAttribute('aria-hidden', 'true');
     });
 
     it('gives screen readers the settled transcript as a list', () => {
