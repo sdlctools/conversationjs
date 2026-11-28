@@ -237,6 +237,14 @@
     padding-inline-start: 7ch;
     color: var(--cvj-dim);
 }
+.cvj-toggle {
+    cursor: pointer;
+}
+.cvj-toggle:hover .cvj-tool-name,
+.cvj-more.cvj-toggle:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
 .cvj-notice {
     display: block;
     color: var(--cvj-dim);
@@ -296,6 +304,12 @@
     }
 }
 .cvj-dim {
+    color: var(--cvj-dim);
+}
+.cvj-gap {
+    text-align: end;
+}
+.cvj-tokens {
     color: var(--cvj-dim);
 }
 .cvj-prompt {

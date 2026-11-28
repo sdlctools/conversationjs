@@ -97,6 +97,43 @@ describe('how tool calls look', () => {
     });
 });
 
+describe('a tool call, short and expanded', () => {
+    const command = Array.from({ length: 15 }, (_, index) => `# line ${index + 1}`).join('\n');
+    const stdout = Array.from({ length: 30 }, (_, index) => `output ${index + 1}`).join('\n');
+    const long = tool('Bash', { command }, { text: stdout, detail: { stdout, stderr: '' } });
+
+    it('is short by default, every line marked with its block', () => {
+        const lines = presentTool(long, BUILTIN_TOOLS, ctx, false);
+        expect(lineText(lines[0]!)).toBe('# line 1 …');
+        expect(lines.map((line) => line.kind)).toEqual(['tool', 'result', 'result', 'result', 'result', 'more']);
+        expect(new Set(lines.map((line) => line.block))).toEqual(new Set(['x']));
+    });
+
+    it('expands to the whole command and every output line, built once and only when asked', () => {
+        const [header] = presentTool(long, BUILTIN_TOOLS, ctx, false);
+        const full = header!.expand!();
+        expect(lineText(full[0]!)).toBe(command);
+        expect(full.filter((line) => line.kind === 'result')).toHaveLength(30);
+        expect(full.some((line) => line.kind === 'more')).toBe(false);
+        expect(header!.expand!()).toBe(full);
+    });
+
+    it('has nothing to expand when nothing was shortened', () => {
+        const [header] = presentTool(tool('Bash', { command: 'ls' }, { text: 'a\nb', detail: { stdout: 'a\nb', stderr: '' } }), BUILTIN_TOOLS, ctx, false);
+        expect(header!.expand).toBeUndefined();
+    });
+
+    it('shows what a Read read, expanded', () => {
+        const [header] = presentTool(
+            tool('Read', { file_path: '/w/a.ts' }, { text: '1\tconst a = 1;\n2\tconst b = 2;', detail: { file: { numLines: 2 } } }),
+            BUILTIN_TOOLS,
+            ctx,
+            false,
+        );
+        expect(header!.expand!().map(lineText)).toEqual(['a.ts', 'Read 2 lines', '1\tconst a = 1;', '2\tconst b = 2;']);
+    });
+});
+
 describe('the assistant’s words', () => {
     it('renders light Markdown as styled spans', () => {
         const [heading, item, , code] = markdownLines('# Plan\n- use **bold** and `code`\n\n```\nconst a = 1;\n```');

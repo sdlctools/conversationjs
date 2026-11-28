@@ -57,6 +57,16 @@ The presentational part, which you can feed any frame (including `frameAt(jsonl,
 | `chrome`                     | `true`                  | draw the title bar                                                              |
 | `label`                      | `'Claude Code session'` | the accessible name                                                             |
 | `transcriptForScreenReaders` | `true`                  | the settled transcript as a visually hidden list                                |
+| `showTokens`                 | `true`                  | the conversation's token count at the bottom right, as Claude Code shows it     |
+| `expandable`                 | `true`                  | tool calls are short; a click shows one's full command and output, Ctrl+O all   |
+
+### Expanding a tool call
+
+Tool calls are shown short: the first line of the command, a few result lines, then "… +N lines (ctrl+o to expand)".
+A click on a call (its header, or its "… +N lines") shows its full command and every output line, as Claude Code shows
+them; another click shortens it again. Ctrl+O in the focused terminal expands or collapses all of them. The full lines
+are built only when asked for (`line.expand()` in `@conversationjs/core`), so a long output costs nothing until it is
+opened.
 
 ### Scrolling
 
@@ -77,6 +87,22 @@ The same behaviour is available for any growing container: `useFollowOutput(ref,
 
 The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button). It takes
 every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls.
+
+## Stats
+
+```tsx
+// In step with a replay: the figures as of the moment on screen, and for the whole log
+const { frame, stats } = useTranscriptPlayer(source, { stats: true });
+stats?.now.context; // the context as it was at this point of the replay
+stats?.now.percent; // … of the model's window
+stats?.total.cost.usd; // everything read so far
+
+// Without a replay: a finished log's figures, or a live one's, kept current
+const { stats, status } = useConversationStats(source, { windowK: 0.65 });
+```
+
+`useConversationStats` batches updates to one per animation frame, so reading a long log doesn't re-render once per
+record. See `@conversationjs/core`'s README for what each figure means.
 
 ## Accessibility
 

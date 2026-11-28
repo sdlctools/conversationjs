@@ -64,6 +64,19 @@ const blockText = (content: string | readonly RawContentBlock[] | undefined): { 
     return { text: texts.join('\n'), images };
 };
 
+export interface ParserOptions {
+    /**
+     * Called with every record read (once per uuid), sub-agents' included,
+     * right after it was read, with the events it added and updated — so a
+     * consumer sees records and events interleaved in order (stats do).
+     */
+    onRecord?: (record: RawRecord, effects: { added: readonly TranscriptEvent[]; updated: readonly TranscriptEvent[] }) => void;
+}
+
+/** A sub-agent's record: `isSidechain` in a session log, `parent_tool_use_id` in `claude -p` stream-json. */
+export const isSubagentRecord = (record: RawRecord): boolean =>
+    record.isSidechain === true || (typeof record.parent_tool_use_id === 'string' && record.parent_tool_use_id !== '');
+
 export class TranscriptParser {
     readonly events: TranscriptEvent[] = [];
     readonly meta: SessionMeta = {};
@@ -81,6 +94,10 @@ export class TranscriptParser {
     private pendingEnd: string | undefined;
     private added: TranscriptEvent[] = [];
     private updated = new Set<TranscriptEvent>();
+    /** Events updated, in order, since the last drain (for `onRecord`). */
+    private touchedLog: TranscriptEvent[] = [];
+
+    constructor(private readonly options: ParserOptions = {}) {}
 
     /** Feed raw text; complete lines are parsed, a trailing partial line waits for the rest. */
     write(chunk: string): ParserChange {
@@ -113,6 +130,7 @@ export class TranscriptParser {
         const change = { added: this.added, updated: [...this.updated].filter((event) => !this.added.includes(event)) };
         this.added = [];
         this.updated = new Set();
+        this.touchedLog = [];
         return change;
     }
 
@@ -136,6 +154,7 @@ export class TranscriptParser {
 
     private touch(event: TranscriptEvent) {
         this.updated.add(event);
+        this.touchedLog.push(event);
     }
 
     private closeTurn(ts: number, durationMs?: number) {
@@ -150,8 +169,15 @@ export class TranscriptParser {
             if (this.seen.has(record.uuid)) return;
             this.seen.add(record.uuid);
         }
+        const added = this.added.length;
+        const touched = this.touchedLog.length;
+        this.normalise(record);
+        this.options.onRecord?.(record, { added: this.added.slice(added), updated: this.touchedLog.slice(touched) });
+    }
+
+    private normalise(record: RawRecord) {
         this.readMeta(record);
-        if (record.isSidechain) return;
+        if (isSubagentRecord(record)) return;
 
         const parsedTs = record.timestamp ? Date.parse(record.timestamp) : Number.NaN;
         const ts = Number.isFinite(parsedTs) ? parsedTs : this.lastTs;
@@ -187,22 +213,31 @@ export class TranscriptParser {
     private readMeta(record: RawRecord) {
         const meta = this.meta;
         if (typeof record.sessionId === 'string') meta.sessionId ??= record.sessionId;
+        // `claude -p` stream-json: the session's id, its directory and model on the init record.
+        if (typeof record.session_id === 'string') meta.sessionId ??= record.session_id;
+        if (record.type === 'system' && record.subtype === 'init') {
+            if (typeof record.model === 'string') meta.model = record.model;
+            if (typeof record.claude_code_version === 'string') meta.version = record.claude_code_version;
+        }
         if (typeof record.cwd === 'string') meta.cwd = record.cwd;
         if (typeof record.gitBranch === 'string') meta.gitBranch = record.gitBranch;
         if (typeof record.version === 'string') meta.version = record.version;
         const model = record.message?.model;
-        if (record.type === 'assistant' && typeof model === 'string' && !model.startsWith('<')) meta.model = model;
+        if (record.type === 'assistant' && !isSubagentRecord(record) && typeof model === 'string' && !model.startsWith('<')) meta.model = model;
         if (record.type === 'custom-title' && typeof record.customTitle === 'string') meta.title = record.customTitle;
         else if (record.type === 'ai-title' && typeof record.aiTitle === 'string' && meta.title === undefined) meta.title = record.aiTitle;
         else if (record.type === 'summary' && typeof record.summary === 'string' && meta.title === undefined) meta.title = record.summary;
     }
 
-    private tokensFor(record: RawRecord): number | undefined {
+    /** A message's token figures, the first time one of its records is read. */
+    private tokensFor(record: RawRecord): { outputTokens: number; totalTokens: number } | undefined {
         const id = record.message?.id;
-        const tokens = record.message?.usage?.output_tokens;
-        if (!id || typeof tokens !== 'number' || this.messageTokens.has(id)) return undefined;
-        this.messageTokens.set(id, tokens);
-        return tokens;
+        const usage = record.message?.usage as Record<string, unknown> | undefined;
+        const output = usage?.output_tokens;
+        if (!id || !usage || typeof output !== 'number' || this.messageTokens.has(id)) return undefined;
+        const count = (key: string) => (typeof usage[key] === 'number' ? (usage[key] as number) : 0);
+        this.messageTokens.set(id, output);
+        return { outputTokens: output, totalTokens: count('input_tokens') + count('cache_read_input_tokens') + count('cache_creation_input_tokens') + output };
     }
 
     private assistant(record: RawRecord, ts: number) {
@@ -213,7 +248,7 @@ export class TranscriptParser {
         const take = () => {
             const value = tokens;
             tokens = undefined;
-            return value;
+            return value ?? {};
         };
         blocks.forEach((block, index) => {
             const eventId = `${id}:${index}`;
@@ -222,10 +257,10 @@ export class TranscriptParser {
                 if (!text || text === '(no content)') return;
                 this.turnOpen = true;
                 if (record.isApiErrorMessage) this.push({ type: 'error', id: eventId, ts, text });
-                else this.push({ type: 'text', id: eventId, ts, text, outputTokens: take() });
+                else this.push({ type: 'text', id: eventId, ts, text, ...take() });
             } else if (block.type === 'thinking' && typeof block.thinking === 'string') {
                 this.turnOpen = true;
-                if (block.thinking.trim()) this.push({ type: 'thinking', id: eventId, ts, text: block.thinking.trim(), outputTokens: take() });
+                if (block.thinking.trim()) this.push({ type: 'thinking', id: eventId, ts, text: block.thinking.trim(), ...take() });
             } else if (block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
                 this.turnOpen = true;
                 const event: ToolEvent = {
@@ -235,12 +270,14 @@ export class TranscriptParser {
                     toolUseId: block.id,
                     name: block.name,
                     input: (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>,
-                    outputTokens: take(),
+                    ...take(),
                 };
                 this.tools.set(block.id, event);
                 this.push(event);
             }
         });
+        // No event took the figures (an empty thinking block, as redacted thinking is): a later record of the message will.
+        if (tokens !== undefined && record.message?.id) this.messageTokens.delete(record.message.id);
         if (record.message?.stop_reason === 'end_turn' && record.message.id) this.pendingEnd = record.message.id;
     }
 

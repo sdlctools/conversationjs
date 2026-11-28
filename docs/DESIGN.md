@@ -65,6 +65,23 @@ while working and almost never while waiting.
 scrollable), sits above a pinned foot: the status line, a gap, then the prompt box. The prompt never moves. Without
 scrollback only the last `rows` lines are in the DOM. Settled lines are memoised, since their objects never change.
 
+## Stats (`stats.ts`, `pricing.ts`)
+
+A `StatsTracker` has a parser of its own, whose `onRecord` hook gives it every record (sub-agents' included) together
+with the events that record produced, in order. So each request lands in the right turn however the text was chunked.
+Usage is aggregated incrementally. A message repeated across lines replaces what its earlier copy counted. Each request
+keeps running totals, so `at(ts)` is a binary search. `snapshot()` is built once per change.
+
+Two findings from real logs shaped it:
+
+- **stream-json usage is a start-of-message snapshot.** Across 167 jira-sdlc runs no message's usage ever changes
+  between its events, and their output sums to 1.6% of what the runs' `result` records report. Input, cache and
+  context figures are complete. A stream's cost therefore comes from its `result` totals once they arrive. (jira-sdlc's
+  `core/run_costs.read_usage` reads the same per-message usage, so its `tokens_cost` undercounts output.)
+- **Unsplit cache writes are 1-hour writes.** Older logs give `cache_creation_input_tokens` without the TTL split.
+  Claude Code prices those at the 1-hour rate (the TTL it requests), and so does this module by default
+  (`unsplitCacheWrites`).
+
 ## Live sources
 
 | Where the log is | How to follow it |

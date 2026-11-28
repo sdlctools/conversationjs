@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import axe from 'axe-core';
 import { useRef } from 'react';
 import { describe, expect, it } from 'vitest';
-import { frameAt, Terminal, useFollowOutput } from '../src/index';
+import { frameAt, scriptToJsonl, Terminal, useFollowOutput } from '../src/index';
 
 const SAMPLE = readFileSync(resolve(__dirname, '../../../fixtures/sample-session.jsonl'), 'utf8');
 
@@ -132,5 +132,48 @@ describe('the terminal’s scroll area', () => {
         expect(queryByRole('region')).toBeNull();
         expect(container.querySelector('.cvj-transcript')).toHaveAttribute('aria-hidden', 'true');
         expect(container.querySelector('.cvj-transcript')).not.toHaveAttribute('tabindex');
+    });
+});
+
+describe('expanding a tool call', () => {
+    const command = Array.from({ length: 15 }, (_, index) => `# probe line ${index + 1}`).join('\n');
+    const stdout = Array.from({ length: 30 }, (_, index) => `output line ${index + 1} of 30`).join('\n');
+    const jsonl = scriptToJsonl({ turns: [{ prompt: 'probe', steps: [{ tool: 'Bash', input: { command }, result: stdout }, { say: 'done' }] }] });
+    const frame = frameAt(jsonl, 60_000);
+    const outputLines = (container: HTMLElement) =>
+        [...container.querySelectorAll('.cvj-result')].filter((element) => /output line/.test(element.textContent ?? '')).length;
+
+    it('is short until clicked, then whole until clicked again', () => {
+        const { container, getByText } = render(<Terminal frame={frame} />);
+        expect(outputLines(container)).toBe(4);
+        fireEvent.click(getByText('Bash'));
+        expect(outputLines(container)).toBe(30);
+        expect(container.querySelector('.cvj-tool')).toHaveTextContent('# probe line 15');
+        fireEvent.click(getByText('Bash'));
+        expect(outputLines(container)).toBe(4);
+    });
+
+    it('expands from its "… +N lines" line too', () => {
+        const { container } = render(<Terminal frame={frame} />);
+        // The visible line (the screen-reader list says the same).
+        fireEvent.click(container.querySelector('.cvj-more.cvj-toggle')!);
+        expect(outputLines(container)).toBe(30);
+    });
+
+    it('expands and collapses every call with Ctrl+O in the focused terminal', () => {
+        const { container, getByRole } = render(<Terminal frame={frame} />);
+        const region = getByRole('region');
+        expect(region).toHaveAttribute('aria-keyshortcuts', 'Control+O');
+        fireEvent.keyDown(region, { key: 'o', ctrlKey: true });
+        expect(outputLines(container)).toBe(30);
+        fireEvent.keyDown(region, { key: 'o', ctrlKey: true });
+        expect(outputLines(container)).toBe(4);
+    });
+
+    it('stays short, not clickable, with expandable off', () => {
+        const { container, getByText } = render(<Terminal frame={frame} expandable={false} />);
+        fireEvent.click(getByText('Bash'));
+        expect(outputLines(container)).toBe(4);
+        expect(container.querySelector('.cvj-toggle')).toBeNull();
     });
 });

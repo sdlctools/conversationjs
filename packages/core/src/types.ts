@@ -52,6 +52,8 @@ export interface RawRecord {
     };
     /** The structured result of a tool call, on the `user` record that carries its `tool_result`. */
     toolUseResult?: unknown;
+    /** `claude -p` stream-json: the sub-agent call a record belongs to (null on the main conversation). */
+    parent_tool_use_id?: string | null;
     /** `system/turn_duration`. */
     durationMs?: number;
     /** `system/*` records. */
@@ -78,6 +80,13 @@ export interface ToolResult {
     ts: number;
 }
 
+/*
+  On the first event of each assistant message (main conversation):
+  `outputTokens`, what the message generated, and `totalTokens`, the
+  conversation's size once it was written: the request's input + cache read
+  + cache write + output. `totalTokens` is the number Claude Code shows at
+  the bottom right of its terminal ("565296 tokens").
+*/
 interface EventBase {
     /** Stable within one session: the record's uuid plus a block index. */
     id: string;
@@ -88,8 +97,8 @@ interface EventBase {
 export type TranscriptEvent =
     | (EventBase & { type: 'prompt'; text: string; images: number })
     | (EventBase & { type: 'command'; name: string; args: string; output?: string })
-    | (EventBase & { type: 'text'; text: string; outputTokens?: number })
-    | (EventBase & { type: 'thinking'; text: string; outputTokens?: number })
+    | (EventBase & { type: 'text'; text: string; outputTokens?: number; totalTokens?: number })
+    | (EventBase & { type: 'thinking'; text: string; outputTokens?: number; totalTokens?: number })
     | (EventBase & {
           type: 'tool';
           toolUseId: string;
@@ -98,6 +107,7 @@ export type TranscriptEvent =
           /** Undefined until the result's record has been read. */
           result?: ToolResult;
           outputTokens?: number;
+          totalTokens?: number;
       })
     | (EventBase & { type: 'interrupt' })
     | (EventBase & { type: 'turn-end'; durationMs?: number })
@@ -164,6 +174,14 @@ export interface Line {
     lineNo?: number;
     /** A `result` line that reports an error. */
     error?: boolean;
+    /** The block (a tool call: its header and result) this line belongs to. */
+    block?: string;
+    /**
+     * On a block's first line, when the block was shortened: its full lines
+     * (the whole command, every result line), built when asked for. A
+     * renderer shows them in place of the block's lines.
+     */
+    expand?: () => readonly Line[];
 }
 
 export type Status =
@@ -187,6 +205,12 @@ export interface Frame {
     cursor: boolean;
     /** The blink phase, for running tools' bullets. */
     blinkOn: boolean;
+    /**
+     * The conversation's size in tokens as of what is on screen — Claude
+     * Code's bottom-right counter: the last request's input + cache read +
+     * cache write + output. Undefined before the first request.
+     */
+    tokens?: number;
     /**
      * A string that changes whenever anything visible changes — compare it to
      * skip re-rendering identical frames.

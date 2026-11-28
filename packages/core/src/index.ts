@@ -60,3 +60,38 @@ export {
     relativePath,
     truncate,
 } from './text';
+export {
+    StatsTracker,
+    computeStats,
+    usageFromApi,
+    type StatsOptions,
+    type ConversationStats,
+    type StatsPoint,
+    type RequestSample,
+    type ModelTotals,
+    type TurnStats,
+    type ToolStats,
+    type Compaction,
+    type RateLimitWindow,
+    type ReportedTotals,
+} from './stats';
+export {
+    DEFAULT_PRICES,
+    DEFAULT_CONTEXT_WINDOWS,
+    PRICES_AS_OF,
+    WEB_SEARCH_USD,
+    US_GEO_MULTIPLIER,
+    priceOf,
+    contextWindowOf,
+    baseModel,
+    requestCost,
+    promptTokens,
+    emptyUsage,
+    addUsage,
+    type TokenUsage,
+    type TokenPrices,
+    type ModelPrice,
+    type PriceTable,
+    type CostOptions,
+} from './pricing';
+export { isSubagentRecord, type ParserOptions } from './parser';
