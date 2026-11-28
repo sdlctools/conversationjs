@@ -1,6 +1,7 @@
 # Live conversation streaming: design
 
-2026-11-29 · **proposed**, nothing built yet · board: CVJ-22 (this design), CVJ-23…CVJ-25 (the phases)
+2026-11-29 · **agreed** (the open questions answered the same day; see Decisions), nothing built yet · board: CVJ-22
+(this design), CVJ-23…CVJ-25 (the phases)
 
 ## The goal
 
@@ -34,10 +35,12 @@ and this session was watched live through it. It doesn't scale past that demo:
 1. **A file is a session.** `~/.claude/projects/<project>/<sessionId>.jsonl`; 703 of 706 files hold exactly one
    `sessionId`, their name. Resume appends to the same file. Append-only JSONL, one record per line; a reader can see
    half a line.
-2. **Claude Code keeps a registry of its running processes**: `~/.claude/sessions/<pid>.json` with `sessionId`,
-   `cwd`, `startedAt`, `procStart`, `kind` (`interactive`, …), `entrypoint`, `version`. With a liveness check on the pid
-   (and `procStart`, against pid reuse) it says *exactly* which sessions are running. **Undocumented**: a best-effort
-   signal with the mtime as the fallback. The `.key` files beside them hold a peer token, a credential: **never read**.
+2. **A turn's end is in the log.** A prompt opens a turn; Claude Code writes `system/turn_duration` when it ends
+   (older logs: the next prompt, or an `end_turn` message followed by anything else; the parser already handles all
+   three). So the log itself says whether the agent is working or waiting for the user.
+   (Claude Code also keeps an undocumented registry of its running processes in `~/.claude/sessions/`. **Decided not
+   to use it**: only the logs, which this library is about, and nothing undocumented to break. Its `.key` files hold
+   a credential; nothing here reads that folder.)
 3. **Sub-agents** write `<project>/<sessionId>/subagents/agent-<agentId>.jsonl`, records `isSidechain: true` with
    their `agentId`, and a `agent-<agentId>.meta.json` whose `toolUseId` is the parent's `Agent` call, with
    `description` and `finished`. Large tool outputs go to `<project>/<sessionId>/tool-results/`.
@@ -49,37 +52,44 @@ and this session was watched live through it. It doesn't scale past that demo:
 ```
  ~/.claude ─────────────┐
    projects/…/*.jsonl   │      @conversationjs/server (Node)                         browser (@conversationjs/core)
-   …/subagents/*        │  ┌───────────────────────────────────────────────┐
-   sessions/<pid>.json  ├─►│ ClaudeHome      the on-disk layout, and only it│
-                        │  │   │                                            │
+   …/subagents/*        │  ┌─────────────────────────────────────────────────┐
+   …/tool-results/*     ├─►│ ClaudeHome      the on-disk layout, and only it │
+                        │  │   │                                             │
                         │  │ Catalog         sessions + state, live          │   TranscriptClient
-                        │  │   │  (registry + pid liveness, dir watch, mtime)│   ├ sessions(): live list
+                        │  │   │  (dir watch; state from each log's tail)    │   ├ sessions(): live list
                         │  │ Hub             one Tail per file, fanned out   │   ├ open(id, {from}) → TranscriptSource
                         │  │   │  turn index (byte offset of each prompt)    │   └ reconnects, resumes by token
                         │  │ Protocol v1     typed messages, resume tokens   │          │
-                        │  │   │                                            │   Player / StatsTracker (unchanged)
+                        │  │   │                                             │   Player / StatsTracker (unchanged)
                         │  │ Transports      WebSocket (multiplexed)  ◄──────┼──────────┘
                         │  │                 SSE (one session, embeds/curl)  │   React: useLiveSessions(), useLiveSession()
                         │  │                 HTTP (catalog, raw file + Range)│
                         │  │ Access          consent, token, Host/Origin     │
-                        │  └───────────────────────────────────────────────┘
+                        │  └─────────────────────────────────────────────────┘
 ```
 
 ### ClaudeHome: the only module that knows Claude Code's layout
 
-Everything about paths (`projects/`, `sessions/`, `subagents/`, `tool-results/`), the registry's fields and the
-project-folder naming lives here, behind an interface (`listSessions`, `watch`, `runningSessions`, `subagentsOf`,
-`openLog`). When Claude Code changes its layout, one module changes. A second adapter (Codex's logs, a remote
+Everything about paths (`projects/`, `subagents/`, `tool-results/`) and the project-folder naming lives here,
+behind an interface (`listSessions`, `watch`, `subagentsOf`, `openLog`). When Claude Code changes its layout, one module changes. A second adapter (Codex's logs, a remote
 station's mirror) would implement the same interface.
 
-### Catalog: which sessions exist, and which are running
+### Catalog: which sessions exist, and what each is doing
 
-Built from a directory watch on `projects/` (new files, growth) and the registry (`sessions/*.json` appearing and
-disappearing, each pid checked for life). Each entry: `id`, `project`, `cwd`, `title`, `size`, `mtime`,
-`state: running | recent | idle`, `subagents`. `running` comes from the registry; `recent` (written in the last few
-minutes) is the fallback when the registry is absent or unreadable. Changes are pushed: `session-added`,
-`session-changed` (size, state, title), `session-removed`. It never reads a log's body except its head and tail for the
-title and `cwd`, as `findSessions` does now.
+Built from a directory watch on `projects/` (new files, growth). Each entry: `id`, `project`, `cwd`, `title`, `size`,
+`mtime`, `state`, `subagents`. The **state comes from the log itself**, read from its tail with the core parser
+whenever the file grows:
+
+| State | When |
+| -- | -- |
+| `working` | A turn is open (a prompt with no end after it) and the log was written within the **stall limit** (default 30 minutes: a long thinking pause, a slow tool, a question waiting for the user) |
+| `waiting` | The last turn ended, and the log was written within the **recent limit** (default 2 hours): the agent handed back and the user hasn't answered yet |
+| `idle` | Neither: quiet past the limits, or a turn open past the stall limit (a crash, a killed process) |
+
+The limits are server options. The state is an estimate built from documented ground, and the Catalog says so
+(`state` with `since`, the time of the record it was decided from). Changes are pushed: `session-added`,
+`session-changed` (size, state, title), `session-removed`. Beyond the tail it reads only a log's head (title, `cwd`),
+as `findSessions` does now.
 
 ### Hub: one tail per file, any number of readers
 
@@ -169,7 +179,7 @@ Logs hold everything a session saw: code, paths, anything pasted, sometimes secr
 | -- | -- | -- |
 | Lines on the wire, parsed in the browser | Parsing on the server and sending events | One parser, already tested on 873 logs; the server stays cheap and format-agnostic; the browser needs the records for the stats anyway |
 | WebSocket for the viewer, SSE kept | SSE only | One multiplexed connection; subscriptions change without reconnecting; no 6-connection ceiling. SSE stays for the simple, curl-able case |
-| The registry for "running", mtime as fallback | mtime only | Exact; a thinking session isn't "dead". Undocumented, hence the fallback and an adapter around it |
+| The state from the log's content (open turn, its end) and its times | Claude Code's process registry; mtime alone | Documented ground only, decided 2026-11-29; the content tells a thinking pause (open turn) from a finished turn, which times alone can't |
 | One tail per file in a Hub | A tail per connection | Viewers cost nothing extra; one place for generations, the turn index and back-pressure |
 | A turn index, `from: { turns: -N }` | Sending the history whole | 12 MB per reconnect is the main cost today; a seek replaces it |
 | A separate server package | Growing `core/node` | The browser package shouldn't carry a server; the server can take `ws` |
@@ -182,8 +192,8 @@ Logs hold everything a session saw: code, paths, anything pasted, sometimes secr
 | A half-written last line | Held until its newline (as now) |
 | The file truncated or replaced | New generation → `reset` → the client starts over |
 | The file deleted | `session-removed`; open subscriptions get `error: gone` |
-| Claude Code crashes | Its registry entry stays, but the pid is dead (or reused: `procStart` differs) → `idle` |
-| The registry missing or changed shape | ClaudeHome falls back to mtime; the Catalog marks `state` as estimated |
+| Claude Code crashes mid-turn | The turn stays open: `working` until the stall limit, then `idle` |
+| A turn longer than the stall limit (a very long tool, a question the user answers after an hour) | Shown `idle` until the next record arrives, then right again; the limit is an option |
 | The tab sleeps, the network drops | Reconnect with backoff, re-subscribe from the resume token: only the missed lines |
 | The server restarts | Same: tokens stay valid while the file's generation is unchanged |
 | A slow viewer | Bounded queue → `lagged` → it resumes from its offset |
@@ -191,10 +201,10 @@ Logs hold everything a session saw: code, paths, anything pasted, sometimes secr
 
 ## The phases
 
-1. **CVJ-23 · Foundation:** the `@conversationjs/server` package (core/node moved into it), ClaudeHome with the
-   registry, the Catalog, the Hub, protocol v1 over WebSocket and SSE, `TranscriptClient`, `useLiveSessions`, and
-   `useLiveSession`. The demo's session list becomes live, with `running` badges. Tests against temporary directories
-   that mimic Claude Code's layout, including a fake registry.
+1. **CVJ-23 · Foundation:** the `@conversationjs/server` package (core/node moved into it), ClaudeHome, the
+   Catalog with each session's state from its log, the Hub, protocol v1 over WebSocket and SSE, `TranscriptClient`, `useLiveSessions`, and
+   `useLiveSession`. The demo's session list becomes live, with working / waiting badges. Tests against temporary
+   directories that mimic Claude Code's layout.
 2. **CVJ-24 · Efficient and complete:** the turn index and `from: { turns: -N }`, resume tokens across reconnects
    and restarts, back-pressure, compression, and sub-agents streamed and drawn under their calls (with CVJ-19's
    stats).
@@ -203,12 +213,9 @@ Logs hold everything a session saw: code, paths, anything pasted, sometimes secr
 
 Each phase ends usable. Phase 1 alone replaces the prototype for one machine.
 
-## Open questions
+## Decided (2026-11-29)
 
-1. **The `ws` dependency** in the server package (the browser and core stay dependency-free). *Suggested: yes.*
-2. **Remote viewing** (jira-sdlc's other stations, PC2, the hub) in the near term, or later? It decides whether
-   phase 3's token access moves up. *Suggested: later; SSH tunnels cover it meanwhile.*
-3. **Reading the registry** (`~/.claude/sessions/*.json`, undocumented), with mtime as the fallback. *Suggested: yes;
-   never the `.key` files.*
-4. **Moving `core/node` into a new package now**, before anything is published. *Suggested: yes; it only gets
-   costlier later.*
+1. **`ws`** in the server package: yes. The browser and core stay dependency-free.
+2. **Remote viewing:** later (phase 3). SSH tunnels to a station's loopback server cover it meanwhile.
+3. **Claude Code's process registry:** not used. The state comes from the logs (above).
+4. **`core/node` moves to `@conversationjs/server` now**, before anything is published.
