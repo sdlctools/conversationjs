@@ -174,6 +174,14 @@ export interface Line {
     lineNo?: number;
     /** A `result` line that reports an error. */
     error?: boolean;
+    /** The block (a tool call: its header and result) this line belongs to. */
+    block?: string;
+    /**
+     * On a block's first line, when the block was shortened: its full lines
+     * (the whole command, every result line), built when asked for. A
+     * renderer shows them in place of the block's lines.
+     */
+    expand?: () => readonly Line[];
 }
 
 export type Status =

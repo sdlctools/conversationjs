@@ -40,7 +40,7 @@ A `Frame` is everything the terminal shows at that moment:
 
 Each `Line` has a `kind` (`prompt`, `text`, `thinking`, `tool`, `result`, `diff-add`, `diff-del`, `diff-ctx`, `more`,
 `notice`, `error`, `blank`) and styled `spans` (`bold`, `italic`, `code`, `dim`, `link`). `tool` lines also carry
-`{ name, state: 'running' | 'done' | 'error' }`.
+`{ name, state: 'running' | 'done' | 'error' }`. A tool call's lines share a `block` id, and when they were shortened, its first line's `expand()` builds the full lines (the whole command, every result line) on demand.
 
 For stills, tests and server rendering, `frameAt(jsonl, ms)` and `finalFrame(jsonl)` are pure.
 

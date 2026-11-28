@@ -58,6 +58,15 @@ The presentational part, which you can feed any frame (including `frameAt(jsonl,
 | `label`                      | `'Claude Code session'` | the accessible name                                                             |
 | `transcriptForScreenReaders` | `true`                  | the settled transcript as a visually hidden list                                |
 | `showTokens`                 | `true`                  | the conversation's token count at the bottom right, as Claude Code shows it     |
+| `expandable`                 | `true`                  | tool calls are short; a click shows one's full command and output, Ctrl+O all   |
+
+### Expanding a tool call
+
+Tool calls are shown short: the first line of the command, a few result lines, then "… +N lines (ctrl+o to expand)".
+A click on a call (its header, or its "… +N lines") shows its full command and every output line, as Claude Code shows
+them; another click shortens it again. Ctrl+O in the focused terminal expands or collapses all of them. The full lines
+are built only when asked for (`line.expand()` in `@conversationjs/core`), so a long output costs nothing until it is
+opened.
 
 ### Scrolling
 

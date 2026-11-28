@@ -31,6 +31,8 @@ export const DEFAULT_LIMITS: Limits = { resultLines: 4, diffLines: 16, argChars:
 export interface ToolContext {
     cwd: string | undefined;
     limits: Limits;
+    /** Show everything: the whole command, every result line (a block expanded). */
+    expanded?: boolean;
     /** A path relative to the session's working directory. */
     path: (path: unknown) => string;
 }
@@ -150,7 +152,7 @@ const compactArgs = (input: Record<string, unknown>, ctx: ToolContext): string =
     truncate(
         Object.entries(input)
             .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
-            .map(([key, value]) => `${key}: ${typeof value === 'string' ? JSON.stringify(oneLine(value, 60)) : String(value)}`)
+            .map(([key, value]) => `${key}: ${typeof value === 'string' ? JSON.stringify(ctx.expanded ? value : oneLine(value, 60)) : String(value)}`)
             .join(', '),
         ctx.limits.argChars,
     );
@@ -176,7 +178,7 @@ const edit: ToolPresenter = {
 
 export const BUILTIN_TOOLS: ToolPresenters = {
     Bash: {
-        arg: (input, ctx) => oneLine(str(input.command), ctx.limits.argChars),
+        arg: (input, ctx) => (ctx.expanded ? str(input.command).trim() : oneLine(str(input.command), ctx.limits.argChars)),
         result: (result, _input, ctx) => {
             const detail = obj(result.detail);
             if (typeof detail.stdout === 'string' || typeof detail.stderr === 'string') {
@@ -198,6 +200,8 @@ export const BUILTIN_TOOLS: ToolPresenters = {
             const file = obj(detail.file);
             if (detail.type === 'image') return resultLines([`Read image (${formatBytes(num(file.originalSize) ?? 0)})`], ctx);
             const lines = num(file.numLines) ?? textLines(result.text).length;
+            // Expanded: what was read, as the model saw it.
+            if (ctx.expanded && result.text.trim()) return resultLines([`Read ${plural(lines, 'line')}`, ...textLines(result.text)], ctx);
             return resultLines([`Read ${plural(lines, 'line')}`], ctx);
         },
     },
@@ -330,14 +334,34 @@ const GENERIC: Required<Pick<ToolPresenter, 'arg' | 'result'>> = {
 };
 
 /** A tool call as lines: its header, and — once the result is in — the result under it. */
+/** No limit: what an expanded block shows. */
+const UNLIMITED: Limits = { resultLines: Infinity, diffLines: Infinity, argChars: Infinity, promptLines: Infinity };
+
+/**
+ * A tool call as lines: its header, and — once the result is in — the
+ * result under it. Every line carries the call's `block` id; when the lines
+ * were shortened (a long command, "… +N lines"), the header's `expand()`
+ * builds the full ones.
+ */
 export const presentTool = (event: ToolEvent, presenters: ToolPresenters, ctx: ToolContext, running: boolean): Line[] => {
     const presenter = presenters[event.name] ?? {};
     const title = presenter.title?.(event.input, ctx) ?? mcpTitle(event.name) ?? event.name;
     const arg = (presenter.arg ?? GENERIC.arg)(event.input, ctx);
     const state: ToolState = running ? 'running' : event.result?.isError ? 'error' : 'done';
-    const header: Line = { kind: 'tool', first: true, tool: { name: title, state }, spans: arg ? [{ text: arg }] : [] };
+    const block = event.id;
+    const header: Line = { kind: 'tool', first: true, block, tool: { name: title, state }, spans: arg ? [{ text: arg }] : [] };
     if (running || !event.result) return [header];
-    return [header, ...(presenter.result ?? GENERIC.result)(event.result, event.input, ctx)];
+    const body = (presenter.result ?? GENERIC.result)(event.result, event.input, ctx).map((line): Line => ({ ...line, block }));
+    if (!ctx.expanded) {
+        const full = { ...ctx, expanded: true, limits: UNLIMITED };
+        const fullArg = (presenter.arg ?? GENERIC.arg)(event.input, full);
+        const shortened = fullArg !== arg || body.some((line) => line.kind === 'more') || (event.name === 'Read' && event.result.text.trim() !== '');
+        if (shortened) {
+            let built: Line[] | undefined;
+            header.expand = () => (built ??= presentTool(event, presenters, full, false));
+        }
+    }
+    return [header, ...body];
 };
 
 export const toolContext = (cwd: string | undefined, limits: Limits): ToolContext => ({
