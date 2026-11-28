@@ -80,6 +80,13 @@ export interface ToolResult {
     ts: number;
 }
 
+/*
+  On the first event of each assistant message (main conversation):
+  `outputTokens`, what the message generated, and `totalTokens`, the
+  conversation's size once it was written: the request's input + cache read
+  + cache write + output. `totalTokens` is the number Claude Code shows at
+  the bottom right of its terminal ("565296 tokens").
+*/
 interface EventBase {
     /** Stable within one session: the record's uuid plus a block index. */
     id: string;
@@ -90,8 +97,8 @@ interface EventBase {
 export type TranscriptEvent =
     | (EventBase & { type: 'prompt'; text: string; images: number })
     | (EventBase & { type: 'command'; name: string; args: string; output?: string })
-    | (EventBase & { type: 'text'; text: string; outputTokens?: number })
-    | (EventBase & { type: 'thinking'; text: string; outputTokens?: number })
+    | (EventBase & { type: 'text'; text: string; outputTokens?: number; totalTokens?: number })
+    | (EventBase & { type: 'thinking'; text: string; outputTokens?: number; totalTokens?: number })
     | (EventBase & {
           type: 'tool';
           toolUseId: string;
@@ -100,6 +107,7 @@ export type TranscriptEvent =
           /** Undefined until the result's record has been read. */
           result?: ToolResult;
           outputTokens?: number;
+          totalTokens?: number;
       })
     | (EventBase & { type: 'interrupt' })
     | (EventBase & { type: 'turn-end'; durationMs?: number })
@@ -189,6 +197,12 @@ export interface Frame {
     cursor: boolean;
     /** The blink phase, for running tools' bullets. */
     blinkOn: boolean;
+    /**
+     * The conversation's size in tokens as of what is on screen — Claude
+     * Code's bottom-right counter: the last request's input + cache read +
+     * cache write + output. Undefined before the first request.
+     */
+    tokens?: number;
     /**
      * A string that changes whenever anything visible changes — compare it to
      * skip re-rendering identical frames.

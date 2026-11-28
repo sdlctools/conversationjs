@@ -21,21 +21,22 @@ let last = performance.now();
 requestAnimationFrame(function tick(now) {
     player.advance(now - last); // wall-clock ms; playback speed is applied inside
     last = now;
-    draw(player.frame());       // your renderer
+    draw(player.frame()); // your renderer
     requestAnimationFrame(tick);
 });
 ```
 
 A `Frame` is everything the terminal shows at that moment:
 
-| Field | |
-| --- | --- |
-| `committed`, `committedCount` | settled transcript lines. The array is append-only and its line objects never change, so you can memoise per line |
-| `transient` | lines being drawn right now: text streaming in, a tool call running |
-| `status` | `idle`, `working` (`glyph`, `verb`, `seconds`, `tokens`), or `done` (`verb`, `seconds`) |
-| `input`, `cursor` | the prompt box: what is typed so far, and whether the cursor is drawn |
-| `blinkOn` | the blink phase for running tools' bullets |
-| `key` | changes whenever anything visible changes, so you can skip identical frames |
+| Field                         |                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `committed`, `committedCount` | settled transcript lines. The array is append-only and its line objects never change, so you can memoise per line                                  |
+| `transient`                   | lines being drawn right now: text streaming in, a tool call running                                                                                |
+| `status`                      | `idle`, `working` (`glyph`, `verb`, `seconds`, `tokens`), or `done` (`verb`, `seconds`)                                                            |
+| `input`, `cursor`             | the prompt box: what is typed so far, and whether the cursor is drawn                                                                              |
+| `blinkOn`                     | the blink phase for running tools' bullets                                                                                                         |
+| `tokens`                      | the conversation's size as of what is on screen: Claude Code's bottom-right counter (the last request's input + cache read + cache write + output) |
+| `key`                         | changes whenever anything visible changes, so you can skip identical frames                                                                        |
 
 Each `Line` has a `kind` (`prompt`, `text`, `thinking`, `tool`, `result`, `diff-add`, `diff-del`, `diff-ctx`, `more`,
 `notice`, `error`, `blank`) and styled `spans` (`bold`, `italic`, `code`, `dim`, `link`). `tool` lines also carry
@@ -45,14 +46,14 @@ For stills, tests and server rendering, `frameAt(jsonl, ms)` and `finalFrame(jso
 
 ## Sources
 
-| Source | |
-| --- | --- |
-| `fromText(jsonl)` | a whole log as a string |
-| `fromUrl(url, { follow?, interval? })` | streamed while it downloads. With `follow`, it keeps polling with `Range` requests |
-| `fromFile(file)` | a picked or dropped `File`, read once |
-| `fromFileHandle(handle, { interval? })` | **a local file followed as it grows** (File System Access API: Chrome, Edge) |
-| `fromEventSource(url)` | **a log streamed by the tail server** (below); resumes from the last byte after a reconnect |
-| `fromRecords(records)` | parsed records, e.g. a scripted session |
+| Source                                  |                                                                                             |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `fromText(jsonl)`                       | a whole log as a string                                                                     |
+| `fromUrl(url, { follow?, interval? })`  | streamed while it downloads. With `follow`, it keeps polling with `Range` requests          |
+| `fromFile(file)`                        | a picked or dropped `File`, read once                                                       |
+| `fromFileHandle(handle, { interval? })` | **a local file followed as it grows** (File System Access API: Chrome, Edge)                |
+| `fromEventSource(url)`                  | **a log streamed by the tail server** (below); resumes from the last byte after a reconnect |
+| `fromRecords(records)`                  | parsed records, e.g. a scripted session                                                     |
 
 A source is `{ live, start(sink) => stop }`, so writing your own (WebSocket, API) is a few lines.
 
@@ -73,8 +74,8 @@ The player treats a growing log naturally:
 ```ts
 new Player({
     speed: 1,
-    loop: false,             // play a finished log again
-    history: 'animate',      // 'instant' | number of last turns to animate
+    loop: false, // play a finished log again
+    history: 'animate', // 'instant' | number of last turns to animate
     maxLag: 15_000,
     showThinking: false,
     timing: { typeChar: 38, streamChar: 12, toolRun: 1300 /* … see DEFAULT_TIMING */ },
@@ -100,15 +101,17 @@ import { scriptToJsonl, fromText } from '@conversationjs/core';
 
 const jsonl = scriptToJsonl({
     cwd: '/work/app',
-    turns: [{
-        prompt: 'Add retries to the import job',
-        steps: [
-            { say: "I'll read the job first." },
-            { tool: 'Read', input: { file_path: '/work/app/src/job.ts' }, lines: 48 },
-            { tool: 'Edit', input: { file_path: '/work/app/src/job.ts', old_string: 'retries: 0', new_string: 'retries: 4' }, line: 12 },
-            { say: 'Done.' },
-        ],
-    }],
+    turns: [
+        {
+            prompt: 'Add retries to the import job',
+            steps: [
+                { say: "I'll read the job first." },
+                { tool: 'Read', input: { file_path: '/work/app/src/job.ts' }, lines: 48 },
+                { tool: 'Edit', input: { file_path: '/work/app/src/job.ts', old_string: 'retries: 0', new_string: 'retries: 4' }, line: 12 },
+                { say: 'Done.' },
+            ],
+        },
+    ],
 });
 ```
 
@@ -125,11 +128,11 @@ import { computeStats, StatsTracker, fromEventSource } from '@conversationjs/cor
 
 // Final: a whole log at once
 const stats = computeStats(jsonl);
-stats.cost.usd;            // API-equivalent dollars
-stats.context.current;     // the last request's prompt: the conversation's size now
-stats.context.percent;     // … of the model's window
-stats.turns;               // per-turn requests, tokens, cost, context, duration
-stats.requests;            // every request: a timeline for charts
+stats.cost.usd; // API-equivalent dollars
+stats.context.current; // the last request's prompt: the conversation's size now
+stats.context.percent; // … of the model's window
+stats.turns; // per-turn requests, tokens, cost, context, duration
+stats.requests; // every request: a timeline for charts
 
 // Live: as the log is written
 const tracker = new StatsTracker({ windowK: 0.65 });
@@ -151,7 +154,7 @@ How it counts (after jira-sdlc-web's `core/run_costs.py`):
   tiers, fast mode, US-only inference and web search. Pass `prices` to override. A model without prices has no cost,
   never $0 (`cost.complete`, `cost.unpricedModels`). On a Pro/Max plan, read it as a share of your usage, not a bill;
   set `windowK` (dollars per 1% of your 5-hour window) to get `cost.fiveHourWindowPercent`.
-- **`claude -p` stream-json:** each assistant event carries the usage from its message's *start*, so its output count is
+- **`claude -p` stream-json:** each assistant event carries the usage from its message's _start_, so its output count is
   a small fraction of the real one (about 1.6% across 167 runs measured). Context and cache figures are complete. Once
   the final `result` arrives, `cost.usd` comes from its totals (`cost.basis: 'reported'`), and `tokens.outputComplete`
   is false.
@@ -174,9 +177,9 @@ import { transcriptsVitePlugin, transcriptMiddleware, serveTranscripts, findSess
   having it in a shared config exposes nobody's sessions. Pass `enabled: true | false` to decide in code (from your own
   flag or Vite's `--mode`). It never runs in a build (`apply: 'serve'`).
 - `transcriptMiddleware()` is connect-style (Express and similar). It serves:
-  - `GET /sessions`: the newest logs (`id`, `project`, `title`, `cwd`, `size`, `mtime`)
-  - `GET /sessions/:project/:id`: a log's text
-  - `GET /sessions/:project/:id/stream`: the log as Server-Sent Events (`history`, `history-end`, then `append`)
+    - `GET /sessions`: the newest logs (`id`, `project`, `title`, `cwd`, `size`, `mtime`)
+    - `GET /sessions/:project/:id`: a log's text
+    - `GET /sessions/:project/:id/stream`: the log as Server-Sent Events (`history`, `history-end`, then `append`)
 - `npx conversationjs serve [--port 4777]` and `npx conversationjs list [--project <dir>]` do the same from the command
   line.
 

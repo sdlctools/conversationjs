@@ -30,6 +30,9 @@ export const StatsPanel = ({ now, total }: { now: StatsPoint; total: Conversatio
                         <strong data-testid="stats-now-context">{tokens(now.context)}</strong>
                         {now.window ? ` of ${tokens(now.window)} (${percent(now.percent)})` : ''}
                     </Row>
+                    <Row label="Claude Code shows">
+                        <span data-testid="stats-now-tokens">{now.tokens} tokens</span>
+                    </Row>
                     <Row label="Turn · requests">
                         {now.turn} · {now.requests}
                     </Row>
@@ -53,6 +56,7 @@ export const StatsPanel = ({ now, total }: { now: StatsPoint; total: Conversatio
                             {usd(reported.costUsd)} ({reported.source})
                         </Row>
                     )}
+                    <Row label="Claude Code shows">{context.tokens} tokens</Row>
                     <Row label="Context now · peak">
                         {tokens(context.current)} · {tokens(context.peak)}
                         {context.window ? ` of ${tokens(context.window)}` : ''}

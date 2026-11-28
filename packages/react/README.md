@@ -57,6 +57,7 @@ The presentational part, which you can feed any frame (including `frameAt(jsonl,
 | `chrome`                     | `true`                  | draw the title bar                                                              |
 | `label`                      | `'Claude Code session'` | the accessible name                                                             |
 | `transcriptForScreenReaders` | `true`                  | the settled transcript as a visually hidden list                                |
+| `showTokens`                 | `true`                  | the conversation's token count at the bottom right, as Claude Code shows it     |
 
 ### Scrolling
 
@@ -83,9 +84,9 @@ every hook option and every `Terminal` prop, and `labels` for translation. A `re
 ```tsx
 // In step with a replay: the figures as of the moment on screen, and for the whole log
 const { frame, stats } = useTranscriptPlayer(source, { stats: true });
-stats?.now.context;        // the context as it was at this point of the replay
-stats?.now.percent;        // … of the model's window
-stats?.total.cost.usd;     // everything read so far
+stats?.now.context; // the context as it was at this point of the replay
+stats?.now.percent; // … of the model's window
+stats?.total.cost.usd; // everything read so far
 
 // Without a replay: a finished log's figures, or a live one's, kept current
 const { stats, status } = useConversationStats(source, { windowK: 0.65 });

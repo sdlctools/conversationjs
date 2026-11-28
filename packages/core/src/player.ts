@@ -209,6 +209,8 @@ export class Player {
     private receivedAt = 0;
     private committed: Line[] = [];
     private turn: Turn | undefined;
+    /** Claude Code's counter as of the last message committed. */
+    private tokens: number | undefined;
     private ended = false;
     private historyBuffer: TranscriptEvent[] = [];
     private listeners = new Set<PlayerListener>();
@@ -480,6 +482,7 @@ export class Player {
         this.into = 0;
         this.committed = [];
         this.turn = undefined;
+        this.tokens = undefined;
         this.waitingSince = undefined;
     }
 
@@ -588,6 +591,7 @@ export class Player {
     private commit(phase: Phase) {
         const event = phase.event;
         if (!event) return;
+        if ('totalTokens' in event && event.totalTokens !== undefined) this.tokens = event.totalTokens;
         switch (phase.kind) {
             case 'type':
                 if (event.type === 'prompt') {
@@ -708,7 +712,8 @@ export class Player {
             input,
             cursor,
             blinkOn,
-            key: `${this.committed.length}|${transientKey}|${statusKey}|${input.length}|${cursor ? 1 : 0}|${blinking && blinkOn ? 1 : 0}`,
+            tokens: this.tokens,
+            key: `${this.committed.length}|${transientKey}|${statusKey}|${input.length}|${cursor ? 1 : 0}|${blinking && blinkOn ? 1 : 0}|${this.tokens ?? ''}`,
         };
     }
 

@@ -302,3 +302,46 @@ describe('figures in step with playback', () => {
         expect(player.stats!.at(player.playbackTs!).requests).toBe(13);
     });
 });
+
+describe("Claude Code's token counter", () => {
+    it('is the last request’s prompt plus its reply', () => {
+        const stats = computeStats(jsonl([prompt(0), reply(1, 'm1', usage(2, 562_498, 1461, 1335))]));
+        expect(stats.context).toMatchObject({ current: 563_961, tokens: 565_296 });
+        expect(new StatsTracker().at(0).tokens).toBe(0);
+    });
+
+    it('reaches the terminal as each message finishes playing, as Claude Code updates it when a reply is done', () => {
+        const player = new Player({ stats: true });
+        player.write(SAMPLE);
+        player.end();
+        expect(player.frame().tokens).toBeUndefined();
+        player.advance(12_000);
+        const midway = player.frame().tokens!;
+        // One of the requests' counts: the last message fully played. The stats at this moment already count the one playing.
+        expect(player.stats!.snapshot().requests.map((request) => request.tokens)).toContain(midway);
+        expect(midway).toBeLessThanOrEqual(player.stats!.at(player.playbackTs!).tokens);
+        player.advance(player.duration);
+        expect(player.frame().tokens).toBe(player.stats!.snapshot().context.tokens);
+        expect(player.frame().tokens).toBeGreaterThan(midway);
+    });
+
+    it('is not lost when a message starts with an empty (redacted) thinking block', () => {
+        const thinking: RawRecord = {
+            ...reply(1, 'm1', usage(2, 1000, 10, 50)),
+            message: {
+                id: 'm1',
+                role: 'assistant',
+                model: 'claude-opus-5-5',
+                content: [{ type: 'thinking', thinking: '' }],
+                usage: usage(2, 1000, 10, 50) as never,
+            },
+        };
+        const text = reply(1, 'm1', usage(2, 1000, 10, 50));
+        const player = new Player();
+        player.addRecords([prompt(0), thinking, text]);
+        player.end();
+        player.advance(player.duration);
+        expect(player.events.find((event) => event.type === 'text')).toMatchObject({ outputTokens: 50, totalTokens: 1062 });
+        expect(player.frame().tokens).toBe(1062);
+    });
+});

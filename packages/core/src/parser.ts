@@ -229,12 +229,15 @@ export class TranscriptParser {
         else if (record.type === 'summary' && typeof record.summary === 'string' && meta.title === undefined) meta.title = record.summary;
     }
 
-    private tokensFor(record: RawRecord): number | undefined {
+    /** A message's token figures, the first time one of its records is read. */
+    private tokensFor(record: RawRecord): { outputTokens: number; totalTokens: number } | undefined {
         const id = record.message?.id;
-        const tokens = record.message?.usage?.output_tokens;
-        if (!id || typeof tokens !== 'number' || this.messageTokens.has(id)) return undefined;
-        this.messageTokens.set(id, tokens);
-        return tokens;
+        const usage = record.message?.usage as Record<string, unknown> | undefined;
+        const output = usage?.output_tokens;
+        if (!id || !usage || typeof output !== 'number' || this.messageTokens.has(id)) return undefined;
+        const count = (key: string) => (typeof usage[key] === 'number' ? (usage[key] as number) : 0);
+        this.messageTokens.set(id, output);
+        return { outputTokens: output, totalTokens: count('input_tokens') + count('cache_read_input_tokens') + count('cache_creation_input_tokens') + output };
     }
 
     private assistant(record: RawRecord, ts: number) {
@@ -245,7 +248,7 @@ export class TranscriptParser {
         const take = () => {
             const value = tokens;
             tokens = undefined;
-            return value;
+            return value ?? {};
         };
         blocks.forEach((block, index) => {
             const eventId = `${id}:${index}`;
@@ -254,10 +257,10 @@ export class TranscriptParser {
                 if (!text || text === '(no content)') return;
                 this.turnOpen = true;
                 if (record.isApiErrorMessage) this.push({ type: 'error', id: eventId, ts, text });
-                else this.push({ type: 'text', id: eventId, ts, text, outputTokens: take() });
+                else this.push({ type: 'text', id: eventId, ts, text, ...take() });
             } else if (block.type === 'thinking' && typeof block.thinking === 'string') {
                 this.turnOpen = true;
-                if (block.thinking.trim()) this.push({ type: 'thinking', id: eventId, ts, text: block.thinking.trim(), outputTokens: take() });
+                if (block.thinking.trim()) this.push({ type: 'thinking', id: eventId, ts, text: block.thinking.trim(), ...take() });
             } else if (block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
                 this.turnOpen = true;
                 const event: ToolEvent = {
@@ -267,12 +270,14 @@ export class TranscriptParser {
                     toolUseId: block.id,
                     name: block.name,
                     input: (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>,
-                    outputTokens: take(),
+                    ...take(),
                 };
                 this.tools.set(block.id, event);
                 this.push(event);
             }
         });
+        // No event took the figures (an empty thinking block, as redacted thinking is): a later record of the message will.
+        if (tokens !== undefined && record.message?.id) this.messageTokens.delete(record.message.id);
         if (record.message?.stop_reason === 'end_turn' && record.message.id) this.pendingEnd = record.message.id;
     }
 

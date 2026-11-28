@@ -298,6 +298,12 @@
 .cvj-dim {
     color: var(--cvj-dim);
 }
+.cvj-gap {
+    text-align: end;
+}
+.cvj-tokens {
+    color: var(--cvj-dim);
+}
 .cvj-prompt {
     display: grid;
     grid-template-columns: 2ch minmax(0, 1fr);

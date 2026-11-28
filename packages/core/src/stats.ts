@@ -67,6 +67,8 @@ export interface RequestSample {
     usage: TokenUsage;
     /** The whole prompt it sent: input + cache read + cache writes. */
     context: number;
+    /** `context` + output: the conversation's size once the reply was written — Claude Code's bottom-right counter. */
+    tokens: number;
     thinkingTokens: number;
     speed: string;
     webSearches: number;
@@ -201,8 +203,10 @@ export interface ConversationStats {
         fiveHourWindowPercent?: number;
     };
     context: {
-        /** The last request's prompt: the conversation's size now. */
+        /** The last request's prompt (input + cache read + cache write): what the model was sent. */
         current: number;
+        /** `current` + the last reply's output: the conversation's size now, as Claude Code's counter shows it. */
+        tokens: number;
         peak: number;
         /** The model's context window, when known. */
         window?: number;
@@ -233,6 +237,8 @@ export interface StatsPoint {
     turn: number;
     requests: number;
     context: number;
+    /** Claude Code's counter as of then: the last request's context + its output. */
+    tokens: number;
     window?: number;
     percent?: number;
     usage: TokenUsage;
@@ -488,6 +494,7 @@ export class StatsTracker {
                 turn: this.turn,
                 usage,
                 context: promptTokens(usage),
+                tokens: promptTokens(usage) + usage.output,
                 thinkingTokens,
                 speed,
                 webSearches,
@@ -500,7 +507,15 @@ export class StatsTracker {
             else this.main.push(sample);
         } else {
             // The same message again (another content block): its usage replaces what was counted.
-            Object.assign(pending.sample, { usage, context: promptTokens(usage), thinkingTokens, speed, webSearches, costUsd });
+            Object.assign(pending.sample, {
+                usage,
+                context: promptTokens(usage),
+                tokens: promptTokens(usage) + usage.output,
+                thinkingTokens,
+                speed,
+                webSearches,
+                costUsd,
+            });
         }
         this.count(pending, model);
         if (!subagent) this.afterMainRequest(pending.sample);
@@ -674,6 +689,7 @@ export class StatsTracker {
             },
             context: {
                 current: last?.context ?? 0,
+                tokens: last?.tokens ?? 0,
                 peak: this.peak,
                 window,
                 percent: window && last ? (last.context / window) * 100 : undefined,
@@ -779,6 +795,7 @@ export class StatsTracker {
             turn: sample?.turn ?? 0,
             requests: sample?.total.requests ?? 0,
             context,
+            tokens: sample?.tokens ?? 0,
             window,
             percent: window ? (context / window) * 100 : undefined,
             usage: { ...(sample?.total.usage ?? emptyUsage()) },

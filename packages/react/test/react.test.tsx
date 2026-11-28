@@ -20,6 +20,14 @@ describe('the terminal', () => {
         expect(container.querySelector('.cvj-screen > .cvj-prompt')).toHaveAttribute('aria-hidden', 'true');
     });
 
+    it("shows Claude Code's token counter at the bottom right, unless asked not to", () => {
+        const frame = frameAt(SAMPLE, 60_000);
+        const { rerender } = render(<Terminal frame={frame} />);
+        expect(screen.getByTestId('cvj-tokens')).toHaveTextContent(new RegExp(`^${frame.tokens} tokens$`));
+        rerender(<Terminal frame={frame} showTokens={false} />);
+        expect(screen.queryByTestId('cvj-tokens')).toBeNull();
+    });
+
     it('gives screen readers the settled transcript as a list', () => {
         const frame = frameAt(SAMPLE, 60_000);
         render(<Terminal frame={frame} />);

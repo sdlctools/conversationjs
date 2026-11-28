@@ -44,6 +44,8 @@ export interface TerminalProps {
     label?: string;
     /** Give screen readers the settled transcript as a list (default true). */
     transcriptForScreenReaders?: boolean;
+    /** Show the conversation's token count at the bottom right, as Claude Code does (default true). */
+    showTokens?: boolean;
     className?: string;
     style?: CSSProperties;
 }
@@ -176,6 +178,7 @@ export const Terminal = ({
     chrome = true,
     label = 'Claude Code session',
     transcriptForScreenReaders = true,
+    showTokens = true,
     className,
     style,
 }: TerminalProps) => {
@@ -231,7 +234,14 @@ export const Terminal = ({
                 </div>
                 <div aria-hidden>
                     <StatusLine frame={frame} />
-                    <div className="cvj-gap" />
+                    {/* The row above the prompt: Claude Code's token counter, at its right. */}
+                    <div className="cvj-gap">
+                        {showTokens && frame.tokens !== undefined && (
+                            <span className="cvj-tokens" data-testid="cvj-tokens">
+                                {frame.tokens} tokens
+                            </span>
+                        )}
+                    </div>
                 </div>
                 <div className="cvj-prompt" aria-hidden>
                     <span className="cvj-gutter">❯</span>
