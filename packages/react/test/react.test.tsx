@@ -1,0 +1,66 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { frameAt, fromText, Terminal, TranscriptPlayer, useTranscriptPlayer } from '../src/index';
+import { setReducedMotion } from './setup';
+
+const SAMPLE = readFileSync(resolve(__dirname, '../../../fixtures/sample-session.jsonl'), 'utf8');
+
+describe('the terminal', () => {
+    it('draws a frame: prompt, a running tool with its bullet blinking, the status line', () => {
+        // ~5s in: the Read call is running.
+        const frame = frameAt(SAMPLE, 5_000);
+        const { container } = render(<Terminal frame={frame} title="~/stepline — claude" />);
+        expect(screen.getByRole('figure', { name: 'Claude Code session' })).toBeInTheDocument();
+        expect(container.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent('Add retries to the image import job, with a test');
+        expect(container.querySelector('[data-state="running"]')).toHaveTextContent('Read(src/jobs/importImages.ts)');
+        expect(screen.getByTestId('cvj-status')).toHaveTextContent(/esc to interrupt/);
+        expect(container.querySelector('.cvj-screen')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('gives screen readers the settled transcript as a list', () => {
+        const frame = frameAt(SAMPLE, 60_000);
+        render(<Terminal frame={frame} />);
+        const list = screen.getByRole('list');
+        expect(list).toHaveTextContent('You: Add retries to the image import job, with a test');
+        expect(
+            within(list)
+                .getAllByRole('listitem')
+                .map((item) => item.textContent),
+        ).toContain('Update(src/jobs/importImages.ts)');
+    });
+});
+
+describe('the hook and the drop-in player', () => {
+    it('plays the log on animation frames, typing the prompt first', async () => {
+        const { result } = renderHook(() => useTranscriptPlayer(SAMPLE));
+        await waitFor(() => expect(result.current.frame.input.length).toBeGreaterThan(3), { timeout: 4000 });
+        expect(result.current.status).toBe('playing');
+        expect(result.current.meta.title).toBe('Retries for the image import job');
+    });
+
+    it('seeks and skips to the end while paused', () => {
+        const { result } = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false }));
+        expect(result.current.status).toBe('paused');
+        act(() => result.current.skipToEnd());
+        expect(result.current.frame.status).toMatchObject({ kind: 'done', seconds: 25 });
+        expect(result.current.status).toBe('ended');
+        act(() => result.current.seek(0));
+        expect(result.current.frame.committedCount).toBe(0);
+    });
+
+    it('starts paused on the finished session for a reader who asks for less motion', async () => {
+        setReducedMotion(true);
+        const source = fromText(SAMPLE);
+        render(<TranscriptPlayer source={source} title="~/stepline — claude" />);
+        expect(screen.getByRole('button', { name: 'Play the session' })).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByTestId('cvj-status')).toHaveTextContent('for 25s'));
+    });
+
+    it('can be paused and played', async () => {
+        render(<TranscriptPlayer source={SAMPLE} labels={{ pause: 'Pause', play: 'Play' }} />);
+        act(() => screen.getByRole('button', { name: 'Pause' }).click());
+        expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+    });
+});

@@ -1,0 +1,394 @@
+import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import {
+    fromEventSource,
+    fromFile,
+    fromFileHandle,
+    fromUrl,
+    Terminal,
+    TranscriptPlayer,
+    useTranscriptPlayer,
+    type HistoryMode,
+    type TranscriptSource,
+} from '@conversationjs/react';
+
+/*
+  The example app: pick a Claude Code session log — the bundled sample, one
+  of your own sessions (followed live through the dev server's tail
+  endpoint), a file (read once, or followed as it grows), or a URL — and
+  watch it play. The left column is `useTranscriptPlayer` + `Terminal` with
+  custom controls; further down, the drop-in `<TranscriptPlayer>`.
+*/
+
+type Choice =
+    | { kind: 'sample' }
+    | { kind: 'session'; project: string; id: string; title: string }
+    | { kind: 'file'; file: File }
+    | { kind: 'handle'; handle: FileSystemFileHandle }
+    | { kind: 'url'; url: string; follow: boolean };
+
+interface SessionInfo {
+    id: string;
+    project: string;
+    size: number;
+    mtime: number;
+    title?: string;
+    cwd?: string;
+}
+
+declare global {
+    interface Window {
+        showOpenFilePicker?: (options?: { types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<FileSystemFileHandle[]>;
+    }
+    interface DataTransferItem {
+        getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
+    }
+}
+
+const API = '/__transcripts';
+const canFollowFiles = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
+
+const sourceFor = (choice: Choice): TranscriptSource => {
+    switch (choice.kind) {
+        case 'sample':
+            return fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`);
+        case 'session':
+            return fromEventSource(`${API}/sessions/${encodeURIComponent(choice.project)}/${encodeURIComponent(choice.id)}/stream`);
+        case 'file':
+            return fromFile(choice.file);
+        case 'handle':
+            return fromFileHandle(choice.handle, { interval: 700 });
+        case 'url':
+            return fromUrl(choice.url, { follow: choice.follow });
+    }
+};
+
+const labelFor = (choice: Choice): string => {
+    switch (choice.kind) {
+        case 'sample':
+            return '~/stepline — claude';
+        case 'session':
+            return choice.title;
+        case 'file':
+            return choice.file.name;
+        case 'handle':
+            return `${choice.handle.name} (following)`;
+        case 'url':
+            return choice.url;
+    }
+};
+
+const clock = (ms: number) => {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const ago = (mtime: number) => {
+    const s = Math.round((Date.now() - mtime) / 1000);
+    if (s < 60) return `${s}s ago`;
+    if (s < 3600) return `${Math.round(s / 60)}m ago`;
+    if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+    return `${Math.round(s / 86400)}d ago`;
+};
+
+const useSessions = () => {
+    const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
+    const [error, setError] = useState<string>();
+    const load = () => {
+        fetch(`${API}/sessions?limit=25`)
+            .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
+            .then((list: SessionInfo[]) => {
+                setSessions(list);
+                setError(undefined);
+            })
+            .catch(() => setError('The session list needs the dev server (npm run dev).'));
+    };
+    useEffect(load, []);
+    return { sessions, error, reload: load };
+};
+
+const HISTORY_OPTIONS: { label: string; value: HistoryMode }[] = [
+    { label: 'Replay everything', value: 'animate' },
+    { label: 'Replay the last turn', value: 1 },
+    { label: 'Replay the last 3 turns', value: 3 },
+    { label: 'Show history at once', value: 'instant' },
+];
+
+export const App = () => {
+    const [choice, setChoice] = useState<Choice>({ kind: 'sample' });
+    const [speed, setSpeed] = useState(1);
+    const [historyIndex, setHistoryIndex] = useState(0);
+    const [loop, setLoop] = useState(true);
+    const [showThinking, setShowThinking] = useState(false);
+    const [scrollback, setScrollback] = useState(false);
+    const [rows, setRows] = useState(22);
+    const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+    const [url, setUrl] = useState('');
+    const [followUrl, setFollowUrl] = useState(false);
+    const [dragging, setDragging] = useState(false);
+    const { sessions, error: sessionsError, reload } = useSessions();
+
+    const source = useMemo(() => sourceFor(choice), [choice]);
+    const history = HISTORY_OPTIONS[historyIndex]!.value;
+    const controls = useTranscriptPlayer(source, { speed, history, loop, showThinking });
+    const { frame, status, meta, position, duration, live } = controls;
+
+    const sample = useMemo(() => fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`), []);
+
+    const pick = (next: Choice, nextHistory?: number) => {
+        if (nextHistory !== undefined) setHistoryIndex(nextHistory);
+        setChoice(next);
+    };
+
+    const openToFollow = async () => {
+        const [handle] =
+            (await window.showOpenFilePicker?.({ types: [{ description: 'Claude Code session log', accept: { 'application/x-ndjson': ['.jsonl'] } }] })) ?? [];
+        if (handle) pick({ kind: 'handle', handle }, 1);
+    };
+
+    const onDrop = async (event: DragEvent) => {
+        event.preventDefault();
+        setDragging(false);
+        const item = [...event.dataTransfer.items].find((entry) => entry.kind === 'file');
+        if (!item) return;
+        const file = item.getAsFile();
+        const handle = await item.getAsFileSystemHandle?.();
+        if (handle && handle.kind === 'file') pick({ kind: 'handle', handle: handle as FileSystemFileHandle }, 1);
+        else if (file) pick({ kind: 'file', file }, 0);
+    };
+
+    const seekable = !live || status === 'ended';
+
+    return (
+        <div className={`app app-${theme}`}>
+            <header className="app-header">
+                <h1>
+                    conversation<span>js</span>
+                </h1>
+                <p>Claude Code session logs, replayed as a live terminal — a finished session, or one still being written.</p>
+            </header>
+
+            <main className="app-main">
+                <section
+                    className="stage"
+                    onDragOver={(event) => (event.preventDefault(), setDragging(true))}
+                    onDragLeave={() => setDragging(false)}
+                    onDrop={onDrop}
+                >
+                    <Terminal
+                        frame={frame}
+                        title={labelFor(choice)}
+                        rows={rows}
+                        scrollback={scrollback}
+                        theme={theme}
+                        className={dragging ? 'is-dragging' : undefined}
+                    />
+
+                    <div className="transport">
+                        <button type="button" onClick={controls.toggle} className="primary">
+                            {controls.playing ? 'Pause' : 'Play'}
+                        </button>
+                        <button type="button" onClick={controls.restart}>
+                            Restart
+                        </button>
+                        <button type="button" onClick={controls.skipToEnd}>
+                            Skip to now
+                        </button>
+                        <input
+                            type="range"
+                            aria-label="Position"
+                            min={0}
+                            max={Math.max(1, duration)}
+                            value={Math.min(position, duration)}
+                            disabled={!seekable}
+                            onChange={(event) => controls.seek(Number(event.target.value))}
+                        />
+                        <span className="time">
+                            {clock(position)} / {clock(duration)}
+                        </span>
+                        <span className={`chip chip-${status}`}>
+                            {live && status === 'waiting' ? 'live · waiting' : live && status === 'playing' ? 'live' : status}
+                        </span>
+                    </div>
+                    {controls.error !== undefined && <p className="error">{String(controls.error)}</p>}
+
+                    <dl className="meta">
+                        {meta.title && (
+                            <>
+                                <dt>Title</dt>
+                                <dd>{meta.title}</dd>
+                            </>
+                        )}
+                        {meta.cwd && (
+                            <>
+                                <dt>Directory</dt>
+                                <dd>{meta.cwd}</dd>
+                            </>
+                        )}
+                        {meta.gitBranch && (
+                            <>
+                                <dt>Branch</dt>
+                                <dd>{meta.gitBranch}</dd>
+                            </>
+                        )}
+                        {meta.model && (
+                            <>
+                                <dt>Model</dt>
+                                <dd>{meta.model}</dd>
+                            </>
+                        )}
+                        <dt>Events</dt>
+                        <dd>{controls.player?.events.length ?? 0}</dd>
+                    </dl>
+                </section>
+
+                <aside className="panel">
+                    <h2>Source</h2>
+                    <div className="sources">
+                        <button type="button" className={choice.kind === 'sample' ? 'active' : ''} onClick={() => pick({ kind: 'sample' }, 0)}>
+                            Bundled sample
+                        </button>
+                        <label className="file-button">
+                            Open a .jsonl file…
+                            <input
+                                type="file"
+                                accept=".jsonl,application/x-ndjson,application/json"
+                                onChange={(event) => event.target.files?.[0] && pick({ kind: 'file', file: event.target.files[0] }, 0)}
+                            />
+                        </label>
+                        <button
+                            type="button"
+                            onClick={openToFollow}
+                            disabled={!canFollowFiles}
+                            title={canFollowFiles ? '' : 'Needs the File System Access API (Chrome, Edge)'}
+                        >
+                            Follow a file as it grows…
+                        </button>
+                        <p className="hint">…or drop a .jsonl file on the terminal.</p>
+                        <form
+                            className="url-form"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                if (url.trim()) pick({ kind: 'url', url: url.trim(), follow: followUrl }, followUrl ? 1 : 0);
+                            }}
+                        >
+                            <input
+                                type="url"
+                                placeholder="https://…/session.jsonl"
+                                value={url}
+                                onChange={(event) => setUrl(event.target.value)}
+                                aria-label="Log URL"
+                            />
+                            <label>
+                                <input type="checkbox" checked={followUrl} onChange={(event) => setFollowUrl(event.target.checked)} /> follow
+                            </label>
+                            <button type="submit">Load</button>
+                        </form>
+                    </div>
+
+                    <h2>
+                        Your Claude Code sessions{' '}
+                        <button type="button" className="link" onClick={reload}>
+                            refresh
+                        </button>
+                    </h2>
+                    {sessionsError && <p className="hint">{sessionsError}</p>}
+                    {sessions && sessions.length === 0 && <p className="hint">No sessions in ~/.claude/projects.</p>}
+                    <ul className="sessions">
+                        {sessions?.map((session) => {
+                            const active = choice.kind === 'session' && choice.id === session.id;
+                            const recent = Date.now() - session.mtime < 120_000;
+                            return (
+                                <li key={`${session.project}/${session.id}`}>
+                                    <button
+                                        type="button"
+                                        className={active ? 'active' : ''}
+                                        onClick={() =>
+                                            pick({ kind: 'session', project: session.project, id: session.id, title: session.title ?? session.id }, 1)
+                                        }
+                                    >
+                                        <span className="session-title">
+                                            {recent && <span className="dot" title="Written in the last two minutes" />}
+                                            {session.title ?? session.id.slice(0, 8)}
+                                        </span>
+                                        <span className="session-sub">
+                                            {(session.cwd ?? session.project).replace(/^\/home\/[^/]+/, '~')} · {ago(session.mtime)} ·{' '}
+                                            {Math.round(session.size / 1024)} KB
+                                        </span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+
+                    <h2>Playback</h2>
+                    <div className="settings">
+                        <label>
+                            Speed
+                            <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+                                {[0.5, 1, 2, 4, 8, 16].map((value) => (
+                                    <option key={value} value={value}>
+                                        {value}×
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            History
+                            <select value={historyIndex} onChange={(event) => setHistoryIndex(Number(event.target.value))}>
+                                {HISTORY_OPTIONS.map((option, index) => (
+                                    <option key={option.label} value={index}>
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            Rows
+                            <input type="number" min={6} max={60} value={rows} onChange={(event) => setRows(Number(event.target.value) || 18)} />
+                        </label>
+                        <label className="check">
+                            <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} /> Loop a finished log
+                        </label>
+                        <label className="check">
+                            <input type="checkbox" checked={showThinking} onChange={(event) => setShowThinking(event.target.checked)} /> Show thinking
+                        </label>
+                        <label className="check">
+                            <input type="checkbox" checked={scrollback} onChange={(event) => setScrollback(event.target.checked)} /> Scrollback
+                        </label>
+                        <label className="check">
+                            <input type="checkbox" checked={theme === 'light'} onChange={(event) => setTheme(event.target.checked ? 'light' : 'dark')} /> Light
+                            theme
+                        </label>
+                    </div>
+                </aside>
+            </main>
+
+            <section className="dropin">
+                <div>
+                    <h2>The drop-in component</h2>
+                    <p>
+                        <code>{'<TranscriptPlayer>'}</code> is the hook and the terminal in one, with a pause button in the title bar. This one replays the
+                        bundled sample in a loop, as on a landing page.
+                    </p>
+                    <pre>{`import { TranscriptPlayer, fromUrl } from '@conversationjs/react';
+import '@conversationjs/react/styles.css';
+
+const sample = fromUrl('/sample-session.jsonl');
+
+<TranscriptPlayer source={sample} title="~/stepline — claude"
+  rows={14} loop theme="light" />`}</pre>
+                    <h2>Following a live session</h2>
+                    <pre>{`// vite.config.ts — stream ~/.claude/projects to the dev server
+import { transcriptsVitePlugin } from '@conversationjs/core/node';
+plugins: [react(), transcriptsVitePlugin()]
+
+// in the app
+const live = useMemo(() =>
+  fromEventSource(\`/__transcripts/sessions/\${project}/\${id}/stream\`), [project, id]);
+const { frame } = useTranscriptPlayer(live, { history: 1 });
+return <Terminal frame={frame} />;`}</pre>
+                </div>
+                <TranscriptPlayer source={sample} title="~/stepline — claude" rows={14} loop theme="light" showRestart />
+            </section>
+        </div>
+    );
+};

@@ -1,0 +1,77 @@
+# conversationjs
+
+**Claude Code session logs, replayed as a live terminal.** Load a session's JSONL file, from a finished session or from one
+still being written, and it plays in the browser the way Claude Code drew it. The prompt is typed, a spinner with a
+whimsical verb runs while the agent works, its words stream in, and each tool call blinks until its result lands. The
+turn ends on "✻ Churned for 54s".
+
+Inspired by [agent-log-gif](https://github.com/ysamlan/agent-log-gif), which renders session logs to GIFs. This library
+does the same thing live, in the DOM, and can follow a log as it grows.
+
+```
+packages/core      @conversationjs/core   parser, player, sources; Node tail server + CLI (zero dependencies)
+packages/react     @conversationjs/react  useTranscriptPlayer hook, <Terminal>, <TranscriptPlayer>
+examples/react-demo                       Vite app: sample, files, URLs, and your own sessions followed live
+fixtures/                                 a made-up session in Claude Code's exact log format
+```
+
+## Quick start (this repo)
+
+```sh
+npm install
+npm run dev          # the example app on http://127.0.0.1:5180
+npm test             # 38 tests (Node >= 22.18 to develop): parser, player, tools, tail server, React
+npm run check:packages   # build + publint + are-the-types-wrong
+```
+
+The example app's dev server lists your sessions from `~/.claude/projects` (localhost only). Pick one that is running
+and watch it live.
+
+## Using it
+
+```tsx
+import { useMemo } from 'react';
+import { TranscriptPlayer, fromUrl } from '@conversationjs/react';
+import '@conversationjs/react/styles.css';
+
+export const Demo = () => {
+    const source = useMemo(() => fromUrl('/session.jsonl'), []);
+    return <TranscriptPlayer source={source} title="~/app — claude" loop />;
+};
+```
+
+Following a session while it runs:
+
+```ts
+// vite.config.ts — exposes ~/.claude/projects on the dev server, localhost only
+import { transcriptsVitePlugin } from '@conversationjs/core/node';
+export default defineConfig({ plugins: [react(), transcriptsVitePlugin()] });
+```
+
+```tsx
+const live = useMemo(() => fromEventSource(`/__transcripts/sessions/${project}/${id}/stream`), [project, id]);
+const { frame, status } = useTranscriptPlayer(live, { history: 1 }); // replay the last turn, then follow
+return <Terminal frame={frame} />;
+```
+
+Or without a dev server: `npx conversationjs serve` (port 4777), or follow a file picked in Chromium with
+`fromFileHandle(handle)`.
+
+See [`packages/core/README.md`](packages/core/README.md) and [`packages/react/README.md`](packages/react/README.md) for
+the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is packaged this way.
+
+## Packaging, in short
+
+- **Two packages under one npm scope.** `core` is framework-agnostic with no dependencies. `react` depends on it and
+  re-exports it, so React users need only one import. A Vue or Svelte binding, or a web component, would be another
+  thin package over `core`.
+- **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 20.19 can `require()` ESM, so a CJS build isn't worth the dual
+  package hazard.
+- **`exports` maps** with explicit subpaths. `@conversationjs/core` is browser-safe. `@conversationjs/core/node` holds
+  the Node-only parts: the tail server, the session finder, the Vite plugin and the `conversationjs` CLI. That keeps
+  `node:fs` away from browser bundles.
+- **CSS shipped as a file** (`@conversationjs/react/styles.css`), themed with `--cvj-*` custom properties. No CSS-in-JS
+  runtime, it is SSR-safe, and it is easy to override.
+- **`'use client'`** is at the top of the React bundle, so it works in React Server Component apps (Next.js).
+- **`sideEffects`** is set: `false` for core, and only the CSS for react. Bundlers can tree-shake what you don't use.
+- Checked with **publint** and **are-the-types-wrong** (`npm run check:packages`).

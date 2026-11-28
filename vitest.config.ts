@@ -1,0 +1,17 @@
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+
+// Tests run against the sources, never a stale build in dist/.
+const coreSource = fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url));
+
+export default defineConfig({
+    test: {
+        projects: [
+            { test: { name: 'core', root: 'packages/core', environment: 'node', include: ['test/**/*.test.ts'] } },
+            {
+                resolve: { alias: { '@conversationjs/core': coreSource } },
+                test: { name: 'react', root: 'packages/react', environment: 'jsdom', include: ['test/**/*.test.tsx'], setupFiles: ['test/setup.ts'] },
+            },
+        ],
+    },
+});

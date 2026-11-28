@@ -1,0 +1,329 @@
+/*
+  @conversationjs/react — the terminal's look.
+
+  Theme it with custom properties on `.cvj-terminal` (or any ancestor):
+
+    .my-page .cvj-terminal { --cvj-bg: #0b0b10; --cvj-accent: #e0805f; --cvj-font-size: 12px; }
+*/
+
+.cvj-terminal {
+    --cvj-font: ui-monospace, 'JetBrains Mono', 'SF Mono', 'Cascadia Code', Menlo, Consolas, 'Liberation Mono', monospace;
+    --cvj-font-size: 13px;
+    --cvj-line-height: 1.55;
+    --cvj-radius: 12px;
+
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--cvj-border);
+    border-radius: var(--cvj-radius);
+    background: var(--cvj-bg);
+    color: var(--cvj-fg);
+    box-shadow: var(--cvj-shadow);
+    overflow: hidden;
+    text-align: start;
+}
+
+.cvj-theme-dark {
+    --cvj-bg: #1a1a1f;
+    --cvj-titlebar-bg: #222228;
+    --cvj-fg: #e8e6e3;
+    --cvj-dim: #8e8c88;
+    --cvj-border: #34343c;
+    --cvj-accent: #d77757;
+    --cvj-accent-light: #ffd9c7;
+    --cvj-success: #4eba65;
+    --cvj-error: #ff6b80;
+    --cvj-prompt-bg: #2c2c33;
+    --cvj-add-bg: rgba(78, 186, 101, 0.16);
+    --cvj-del-bg: rgba(255, 107, 128, 0.16);
+    --cvj-code: #b1b9f9;
+    --cvj-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+}
+
+.cvj-theme-light {
+    --cvj-bg: #ffffff;
+    --cvj-titlebar-bg: #f6f5f3;
+    --cvj-fg: #1f1e1c;
+    --cvj-dim: #6f6c67;
+    --cvj-border: #e2e0dc;
+    --cvj-accent: #c15f3c;
+    --cvj-accent-light: #f3b79f;
+    --cvj-success: #2c8a43;
+    --cvj-error: #c4283f;
+    --cvj-prompt-bg: #f0efec;
+    --cvj-add-bg: rgba(44, 138, 67, 0.12);
+    --cvj-del-bg: rgba(196, 40, 63, 0.1);
+    --cvj-code: #5a4fcf;
+    --cvj-shadow: 0 18px 40px -16px rgba(30, 25, 20, 0.25);
+    color-scheme: light;
+}
+
+/* The window */
+.cvj-titlebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 8px 0 12px;
+    background: var(--cvj-titlebar-bg);
+    border-bottom: 1px solid var(--cvj-border);
+    font:
+        12px/1.4 system-ui,
+        sans-serif;
+    color: var(--cvj-dim);
+}
+.cvj-dots {
+    display: inline-flex;
+    gap: 6px;
+}
+.cvj-dots i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--cvj-border);
+}
+.cvj-title {
+    flex: 1;
+    text-align: center;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.cvj-actions {
+    display: inline-flex;
+    gap: 2px;
+    min-width: 46px;
+    justify-content: flex-end;
+}
+.cvj-button {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cvj-dim);
+    cursor: pointer;
+}
+.cvj-button:hover {
+    background: var(--cvj-prompt-bg);
+    color: var(--cvj-fg);
+}
+.cvj-button:focus-visible {
+    outline: 2px solid var(--cvj-accent);
+    outline-offset: 1px;
+}
+
+/* The screen */
+.cvj-screen {
+    padding: 8px 14px 12px;
+    font-family: var(--cvj-font);
+    font-size: var(--cvj-font-size);
+    line-height: var(--cvj-line-height);
+    overflow-wrap: anywhere;
+}
+.cvj-transcript {
+    height: calc(var(--cvj-rows, 18) * var(--cvj-line-height) * 1em);
+}
+/* Bottom-aligned; every line keeps its height, so a full screen pushes the oldest out at the top. */
+.cvj-transcript-fixed {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+.cvj-transcript-scroll {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+.cvj-transcript-scroll .cvj-lines {
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+.cvj-lines > * {
+    flex-shrink: 0;
+}
+
+.cvj-line {
+    display: grid;
+    grid-template-columns: 2ch 1fr;
+    white-space: pre-wrap;
+    min-height: calc(var(--cvj-line-height) * 1em);
+}
+.cvj-gutter {
+    user-select: none;
+}
+.cvj-blank {
+    display: block;
+}
+.cvj-prompt.cvj-line,
+.cvj-line.cvj-prompt {
+    background: var(--cvj-prompt-bg);
+    margin: 0 -14px;
+    padding: 0 14px;
+}
+.cvj-line.cvj-prompt .cvj-gutter {
+    color: var(--cvj-dim);
+}
+.cvj-thinking {
+    color: var(--cvj-dim);
+}
+.cvj-error {
+    color: var(--cvj-error);
+}
+.cvj-tool-name {
+    font-weight: 700;
+}
+.cvj-tool-running .cvj-bullet {
+    color: var(--cvj-dim);
+}
+.cvj-tool-done .cvj-bullet {
+    color: var(--cvj-success);
+}
+.cvj-tool-error .cvj-bullet {
+    color: var(--cvj-error);
+}
+.cvj-result {
+    grid-template-columns: 5ch 1fr;
+    padding-inline-start: 2ch;
+    color: var(--cvj-dim);
+}
+.cvj-result-error {
+    color: var(--cvj-error);
+}
+.cvj-diff {
+    grid-template-columns: 5ch 2ch 1fr;
+    padding-inline-start: 5ch;
+    white-space: pre-wrap;
+}
+.cvj-lineno {
+    color: var(--cvj-dim);
+    text-align: end;
+    padding-inline-end: 1ch;
+    user-select: none;
+}
+.cvj-diff-add {
+    background: var(--cvj-add-bg);
+}
+.cvj-diff-add .cvj-sign {
+    color: var(--cvj-success);
+}
+.cvj-diff-del {
+    background: var(--cvj-del-bg);
+}
+.cvj-diff-del .cvj-sign {
+    color: var(--cvj-error);
+}
+.cvj-diff-ctx {
+    color: var(--cvj-dim);
+}
+.cvj-more {
+    display: block;
+    padding-inline-start: 7ch;
+    color: var(--cvj-dim);
+}
+.cvj-notice {
+    display: block;
+    color: var(--cvj-dim);
+}
+
+/* Inline styles */
+.cvj-s-bold {
+    font-weight: 700;
+}
+.cvj-s-italic {
+    font-style: italic;
+}
+.cvj-s-code {
+    color: var(--cvj-code);
+}
+.cvj-s-dim {
+    color: var(--cvj-dim);
+}
+.cvj-s-link {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* The pinned foot: status, gap, prompt */
+.cvj-status,
+.cvj-gap {
+    height: calc(var(--cvj-line-height) * 1em);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cvj-status-working {
+    color: var(--cvj-accent);
+}
+.cvj-status-done {
+    color: var(--cvj-dim);
+}
+.cvj-glyph {
+    display: inline-block;
+    width: 2ch;
+}
+/* The verb shimmers, a bright band sweeping across it. */
+.cvj-verb {
+    background: linear-gradient(90deg, var(--cvj-accent) 0%, var(--cvj-accent) 35%, var(--cvj-accent-light) 50%, var(--cvj-accent) 65%, var(--cvj-accent) 100%);
+    background-size: 300% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: cvj-shimmer 1.6s linear infinite;
+}
+@keyframes cvj-shimmer {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: 0% 0;
+    }
+}
+.cvj-dim {
+    color: var(--cvj-dim);
+}
+.cvj-prompt {
+    display: grid;
+    grid-template-columns: 2ch 1fr;
+    border: 1px solid var(--cvj-border);
+    border-radius: 6px;
+    padding: 1px 10px;
+    margin: 0 -6px;
+    white-space: pre-wrap;
+    max-height: calc(var(--cvj-line-height) * 4em);
+    overflow: hidden;
+}
+.cvj-prompt .cvj-gutter {
+    color: var(--cvj-dim);
+}
+.cvj-cursor {
+    color: var(--cvj-dim);
+}
+
+.cvj-visually-hidden {
+    position: absolute !important;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cvj-verb {
+        animation: none;
+        background: none;
+        color: var(--cvj-accent);
+    }
+}

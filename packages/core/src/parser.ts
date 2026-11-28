@@ -1,0 +1,352 @@
+import type { RawContentBlock, RawRecord, SessionMeta, ToolEvent, ToolResult, TranscriptEvent } from './types';
+
+/*
+  Reads a Claude Code session log, a chunk at a time, into events.
+
+  A log is JSONL: one record per line, appended while the session runs. The
+  parser takes text in arbitrary chunks (a line may be split across two),
+  so it can follow a file that is still being written. Records are
+  normalised as they arrive:
+
+  - An assistant message is logged one content block per line (all sharing
+    `message.id`); each block becomes its own event.
+  - A tool's result arrives later, on a `user` record carrying a
+    `tool_result`; it is attached to the tool's event, which is *updated*
+    rather than added — a player waits on it.
+  - Harness noise (meta records, system reminders, sidechains, hook output)
+    is dropped; slash commands, interruptions, compaction and API errors
+    become events of their own.
+  - A turn ends at `system/turn_duration`, or — for logs that lack it — when
+    the next prompt arrives or the log ends.
+*/
+
+export interface ParserChange {
+    /** Events added since the last change, in order. */
+    added: readonly TranscriptEvent[];
+    /** Events already seen that changed (a tool's result arrived, a turn's duration became known). */
+    updated: readonly TranscriptEvent[];
+}
+
+const INTERRUPT_RE = /^\[Request interrupted by user/;
+/** Wrappers whose whole message is harness talk, not the user's words. */
+const NOISE_RE =
+    /^<(system-reminder|task-notification|local-command-caveat|user-prompt-submit-hook|command-message|local-command-stdout|local-command-stderr|bash-stdout|bash-stderr|tool-use-error|post-tool-use-hook)\b/;
+
+const tag = (text: string, name: string): string | undefined => {
+    const match = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text);
+    return match ? match[1] : undefined;
+};
+
+/** The user's words as Claude Code shows them: pasted blocks collapsed, reminders removed. */
+export const cleanPromptText = (raw: string): string => {
+    let pasted = 0;
+    return raw
+        .replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '')
+        .replace(/<pasted_content\b[^>]*>([\s\S]*?)<\/pasted_content\b[^>]*>/g, (_all, body: string) => {
+            pasted += 1;
+            const lines = body.trim().split('\n').length;
+            return `[Pasted text #${pasted} +${lines} lines]`;
+        })
+        .replace(/[ \t]+$/gm, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+};
+
+const blockText = (content: string | readonly RawContentBlock[] | undefined): { text: string; images: number } => {
+    if (content === undefined) return { text: '', images: 0 };
+    if (typeof content === 'string') return { text: content, images: 0 };
+    let images = 0;
+    const texts: string[] = [];
+    for (const block of content) {
+        if (block.type === 'text' && typeof block.text === 'string') texts.push(block.text);
+        else if (block.type === 'image') images += 1;
+    }
+    return { text: texts.join('\n'), images };
+};
+
+export class TranscriptParser {
+    readonly events: TranscriptEvent[] = [];
+    readonly meta: SessionMeta = {};
+    /** Lines that were not valid JSON (a log cut mid-write is normal; this counts the rest). */
+    badLines = 0;
+
+    private buffer = '';
+    private seen = new Set<string>();
+    private tools = new Map<string, ToolEvent>();
+    private messageTokens = new Map<string, number>();
+    private lastTs = 0;
+    /** The current turn has assistant activity and has not ended. */
+    private turnOpen = false;
+    /** An assistant message ended its turn (`end_turn`): the turn ends at the next record from elsewhere. */
+    private pendingEnd: string | undefined;
+    private added: TranscriptEvent[] = [];
+    private updated = new Set<TranscriptEvent>();
+
+    /** Feed raw text; complete lines are parsed, a trailing partial line waits for the rest. */
+    write(chunk: string): ParserChange {
+        this.buffer += chunk;
+        let newline = this.buffer.indexOf('\n');
+        while (newline !== -1) {
+            const line = this.buffer.slice(0, newline);
+            this.buffer = this.buffer.slice(newline + 1);
+            this.line(line);
+            newline = this.buffer.indexOf('\n');
+        }
+        return this.drain();
+    }
+
+    /** The log is complete: parse any last line without a newline and close an open turn. */
+    end(): ParserChange {
+        if (this.buffer.trim()) this.line(this.buffer);
+        this.buffer = '';
+        this.closeTurn(this.lastTs);
+        return this.drain();
+    }
+
+    /** Add records already parsed (from an API, a test, a scripted session). */
+    addRecords(records: readonly RawRecord[]): ParserChange {
+        for (const record of records) this.record(record);
+        return this.drain();
+    }
+
+    private drain(): ParserChange {
+        const change = { added: this.added, updated: [...this.updated].filter((event) => !this.added.includes(event)) };
+        this.added = [];
+        this.updated = new Set();
+        return change;
+    }
+
+    private line(line: string) {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+        let record: unknown;
+        try {
+            record = JSON.parse(trimmed);
+        } catch {
+            this.badLines += 1;
+            return;
+        }
+        if (record && typeof record === 'object' && !Array.isArray(record)) this.record(record as RawRecord);
+    }
+
+    private push(event: TranscriptEvent) {
+        this.events.push(event);
+        this.added.push(event);
+    }
+
+    private touch(event: TranscriptEvent) {
+        this.updated.add(event);
+    }
+
+    private closeTurn(ts: number, durationMs?: number) {
+        this.pendingEnd = undefined;
+        if (!this.turnOpen) return;
+        this.turnOpen = false;
+        this.push({ type: 'turn-end', id: `turn-end-${this.events.length}`, ts, durationMs });
+    }
+
+    private record(record: RawRecord) {
+        if (record.uuid) {
+            if (this.seen.has(record.uuid)) return;
+            this.seen.add(record.uuid);
+        }
+        this.readMeta(record);
+        if (record.isSidechain) return;
+
+        const parsedTs = record.timestamp ? Date.parse(record.timestamp) : Number.NaN;
+        const ts = Number.isFinite(parsedTs) ? parsedTs : this.lastTs;
+        if (ts > this.lastTs) this.lastTs = ts;
+
+        // A message that ended its turn: the turn closes once something else is logged.
+        if (this.pendingEnd !== undefined && !(record.type === 'assistant' && record.message?.id === this.pendingEnd)) {
+            if (record.type === 'system' && record.subtype === 'turn_duration') {
+                this.pendingEnd = undefined;
+            } else if (record.type === 'assistant' || record.type === 'user' || record.type === 'system') {
+                this.closeTurn(this.lastTsBefore(ts));
+            }
+        }
+
+        switch (record.type) {
+            case 'assistant':
+                this.assistant(record, ts);
+                break;
+            case 'user':
+                this.user(record, ts);
+                break;
+            case 'system':
+                this.system(record, ts);
+                break;
+        }
+    }
+
+    private lastTsBefore(ts: number): number {
+        const last = this.events.at(-1);
+        return last ? last.ts : ts;
+    }
+
+    private readMeta(record: RawRecord) {
+        const meta = this.meta;
+        if (typeof record.sessionId === 'string') meta.sessionId ??= record.sessionId;
+        if (typeof record.cwd === 'string') meta.cwd = record.cwd;
+        if (typeof record.gitBranch === 'string') meta.gitBranch = record.gitBranch;
+        if (typeof record.version === 'string') meta.version = record.version;
+        const model = record.message?.model;
+        if (record.type === 'assistant' && typeof model === 'string' && !model.startsWith('<')) meta.model = model;
+        if (record.type === 'custom-title' && typeof record.customTitle === 'string') meta.title = record.customTitle;
+        else if (record.type === 'ai-title' && typeof record.aiTitle === 'string' && meta.title === undefined) meta.title = record.aiTitle;
+        else if (record.type === 'summary' && typeof record.summary === 'string' && meta.title === undefined) meta.title = record.summary;
+    }
+
+    private tokensFor(record: RawRecord): number | undefined {
+        const id = record.message?.id;
+        const tokens = record.message?.usage?.output_tokens;
+        if (!id || typeof tokens !== 'number' || this.messageTokens.has(id)) return undefined;
+        this.messageTokens.set(id, tokens);
+        return tokens;
+    }
+
+    private assistant(record: RawRecord, ts: number) {
+        const content = record.message?.content;
+        const blocks: readonly RawContentBlock[] = typeof content === 'string' ? [{ type: 'text', text: content }] : (content ?? []);
+        const id = record.uuid ?? `a${this.events.length}`;
+        let tokens = this.tokensFor(record);
+        const take = () => {
+            const value = tokens;
+            tokens = undefined;
+            return value;
+        };
+        blocks.forEach((block, index) => {
+            const eventId = `${id}:${index}`;
+            if (block.type === 'text' && typeof block.text === 'string') {
+                const text = block.text.trim();
+                if (!text || text === '(no content)') return;
+                this.turnOpen = true;
+                if (record.isApiErrorMessage) this.push({ type: 'error', id: eventId, ts, text });
+                else this.push({ type: 'text', id: eventId, ts, text, outputTokens: take() });
+            } else if (block.type === 'thinking' && typeof block.thinking === 'string') {
+                this.turnOpen = true;
+                if (block.thinking.trim()) this.push({ type: 'thinking', id: eventId, ts, text: block.thinking.trim(), outputTokens: take() });
+            } else if (block.type === 'tool_use' && typeof block.id === 'string' && typeof block.name === 'string') {
+                this.turnOpen = true;
+                const event: ToolEvent = {
+                    type: 'tool',
+                    id: eventId,
+                    ts,
+                    toolUseId: block.id,
+                    name: block.name,
+                    input: (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>,
+                    outputTokens: take(),
+                };
+                this.tools.set(block.id, event);
+                this.push(event);
+            }
+        });
+        if (record.message?.stop_reason === 'end_turn' && record.message.id) this.pendingEnd = record.message.id;
+    }
+
+    private user(record: RawRecord, ts: number) {
+        if (record.isMeta || record.isCompactSummary) return;
+        const content = record.message?.content;
+        const id = record.uuid ?? `u${this.events.length}`;
+
+        if (Array.isArray(content) && content.some((block) => block.type === 'tool_result')) {
+            for (const block of content) {
+                if (block.type !== 'tool_result') continue;
+                const tool = this.tools.get(String(block.tool_use_id));
+                if (!tool) continue;
+                const { text, images } = blockText(block.content as string | readonly RawContentBlock[] | undefined);
+                const result: ToolResult = { text, isError: block.is_error === true, images, ts };
+                if (record.toolUseResult !== undefined) result.detail = record.toolUseResult;
+                tool.result = result;
+                this.touch(tool);
+            }
+            return;
+        }
+
+        const { text: rawText, images } = blockText(content as string | readonly RawContentBlock[] | undefined);
+        const text = rawText.trim();
+        if (INTERRUPT_RE.test(text)) {
+            // The interruption ends the turn itself: no "Churned for…" after it.
+            this.push({ type: 'interrupt', id, ts });
+            this.turnOpen = false;
+            this.pendingEnd = undefined;
+            return;
+        }
+
+        const commandName = tag(text, 'command-name');
+        if (commandName !== undefined) {
+            this.closeTurn(this.lastTsBefore(ts));
+            this.push({ type: 'command', id, ts, name: commandName.trim(), args: (tag(text, 'command-args') ?? '').trim() });
+            return;
+        }
+        const bashInput = tag(text, 'bash-input');
+        if (bashInput !== undefined) {
+            this.closeTurn(this.lastTsBefore(ts));
+            this.push({ type: 'command', id, ts, name: '!', args: bashInput.trim() });
+            return;
+        }
+        const output = tag(text, 'local-command-stdout') ?? tag(text, 'bash-stdout');
+        if (output !== undefined) {
+            this.commandOutput(output);
+            return;
+        }
+        if (NOISE_RE.test(text)) return;
+
+        const cleaned = cleanPromptText(text);
+        if (!cleaned && images === 0) return;
+        this.closeTurn(this.lastTsBefore(ts));
+        this.push({ type: 'prompt', id, ts, text: cleaned, images });
+    }
+
+    private commandOutput(output: string) {
+        const last = this.events.at(-1);
+        const clean = output.replace(/\u001b\[[0-9;]*m/g, '').trim();
+        if (last?.type === 'command' && clean) {
+            last.output = last.output ? `${last.output}\n${clean}` : clean;
+            this.touch(last);
+        }
+    }
+
+    private system(record: RawRecord, ts: number) {
+        switch (record.subtype) {
+            case 'turn_duration': {
+                const durationMs = typeof record.durationMs === 'number' ? record.durationMs : undefined;
+                if (this.turnOpen) {
+                    this.closeTurn(ts, durationMs);
+                    return;
+                }
+                // The turn was already closed (by `end_turn`): give it its duration.
+                for (let index = this.events.length - 1; index >= 0; index -= 1) {
+                    const event = this.events[index]!;
+                    if (event.type === 'turn-end') {
+                        if (event.durationMs === undefined) {
+                            event.durationMs = durationMs;
+                            this.touch(event);
+                        }
+                        return;
+                    }
+                    if (event.type === 'prompt') return;
+                }
+                return;
+            }
+            case 'compact_boundary':
+                this.closeTurn(this.lastTsBefore(ts));
+                this.push({ type: 'compact', id: record.uuid ?? `c${this.events.length}`, ts });
+                return;
+            case 'local_command':
+                if (typeof record.content === 'string') {
+                    const output = tag(record.content, 'local-command-stdout') ?? tag(record.content, 'local-command-stderr');
+                    if (output !== undefined) this.commandOutput(output);
+                }
+                return;
+        }
+    }
+}
+
+/** Parse a whole log at once. */
+export const parseTranscript = (jsonl: string): { events: TranscriptEvent[]; meta: SessionMeta } => {
+    const parser = new TranscriptParser();
+    parser.write(jsonl);
+    parser.end();
+    return { events: parser.events, meta: parser.meta };
+};

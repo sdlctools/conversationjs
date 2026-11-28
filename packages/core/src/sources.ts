@@ -1,0 +1,256 @@
+import type { RawRecord } from './types';
+
+/*
+  Sources: where a log comes from. A source pushes text into a sink — any
+  chunking, lines may be split — and says when the history (what was there
+  when it was opened) is done and whether the log has ended. A source that
+  follows a growing log never ends; stopping it is the caller's job.
+
+  Browser sources live here. A local file can be followed in Chromium
+  through the File System Access API (`fromFileHandle`); anywhere else,
+  run the Node tail server (`@conversationjs/core/node`) and use
+  `fromEventSource`.
+*/
+
+export interface TranscriptSink {
+    /** Raw JSONL text. `history` marks what was already in the log when it was opened. */
+    write(chunk: string, options?: { history?: boolean }): void;
+    /** Parsed records (for scripted sessions and APIs that hand over objects). */
+    records?(records: readonly RawRecord[], options?: { history?: boolean }): void;
+    /** Everything that was in the log at the start has been written. */
+    historyEnd(): void;
+    /** The log is complete. */
+    end(): void;
+    error(error: unknown): void;
+}
+
+export interface TranscriptSource {
+    /** Start delivering into `sink`; the function returned stops it. */
+    start(sink: TranscriptSink): () => void;
+    /** Whether it follows a log that is still being written. */
+    readonly live: boolean;
+    /** For a UI: a file name, a URL. */
+    readonly label?: string;
+}
+
+const DEFAULT_INTERVAL = 1000;
+
+/** A whole log, as text. */
+export const fromText = (text: string, label?: string): TranscriptSource => ({
+    live: false,
+    label,
+    start(sink) {
+        sink.write(text, { history: true });
+        sink.historyEnd();
+        sink.end();
+        return () => {};
+    },
+});
+
+/** Parsed records — a scripted session (`scriptToRecords`), or a log fetched as JSON. */
+export const fromRecords = (records: readonly RawRecord[], label?: string): TranscriptSource => ({
+    live: false,
+    label,
+    start(sink) {
+        if (sink.records) sink.records(records, { history: true });
+        else sink.write(records.map((record) => JSON.stringify(record)).join('\n') + '\n', { history: true });
+        sink.historyEnd();
+        sink.end();
+        return () => {};
+    },
+});
+
+/** Reads a byte stream into the sink, decoding UTF-8 across chunk boundaries. Resolves to the bytes read. */
+const pump = async (
+    stream: ReadableStream<Uint8Array>,
+    sink: TranscriptSink,
+    decoder: TextDecoder,
+    history: boolean,
+    stopped: () => boolean,
+): Promise<number> => {
+    const reader = stream.getReader();
+    let bytes = 0;
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done || stopped()) break;
+            bytes += value.byteLength;
+            const text = decoder.decode(value, { stream: true });
+            if (text) sink.write(text, { history });
+        }
+    } finally {
+        reader.releaseLock();
+    }
+    return bytes;
+};
+
+/** A local file the user picked or dropped — read once (to follow one as it grows, see `fromFileHandle`). */
+export const fromFile = (file: Blob & { name?: string }): TranscriptSource => ({
+    live: false,
+    label: file.name,
+    start(sink) {
+        let stopped = false;
+        void pump(file.stream(), sink, new TextDecoder(), true, () => stopped)
+            .then(() => {
+                if (stopped) return;
+                sink.historyEnd();
+                sink.end();
+            })
+            .catch((error: unknown) => !stopped && sink.error(error));
+        return () => {
+            stopped = true;
+        };
+    },
+});
+
+export interface FollowOptions {
+    /** How often to look for new lines, in ms. */
+    interval?: number;
+}
+
+/**
+ * **A local file followed as it grows** (Chromium's File System Access API):
+ * get a handle from `showOpenFilePicker()` or a drop's
+ * `getAsFileSystemHandle()`, and new lines appear as Claude Code writes them.
+ */
+export const fromFileHandle = (handle: FileSystemFileHandle, options: FollowOptions = {}): TranscriptSource => ({
+    live: true,
+    label: handle.name,
+    start(sink) {
+        let stopped = false;
+        let offset = 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const decoder = new TextDecoder();
+        const read = async (history: boolean) => {
+            const file = await handle.getFile();
+            if (file.size < offset) {
+                sink.error(new Error(`${handle.name} got shorter; it was replaced or truncated`));
+                stopped = true;
+                return;
+            }
+            if (file.size === offset) return;
+            const slice = file.slice(offset);
+            offset += await pump(slice.stream(), sink, decoder, history, () => stopped);
+        };
+        const poll = () => {
+            if (stopped) return;
+            timer = setTimeout(() => {
+                read(false)
+                    .then(poll)
+                    .catch((error: unknown) => !stopped && sink.error(error));
+            }, options.interval ?? DEFAULT_INTERVAL);
+        };
+        read(true)
+            .then(() => {
+                if (stopped) return;
+                sink.historyEnd();
+                poll();
+            })
+            .catch((error: unknown) => !stopped && sink.error(error));
+        return () => {
+            stopped = true;
+            if (timer) clearTimeout(timer);
+        };
+    },
+});
+
+export interface UrlOptions extends FollowOptions {
+    /** Keep polling for new lines with `Range` requests (the server must serve the growing file). */
+    follow?: boolean;
+    init?: RequestInit;
+}
+
+/** A log at a URL — streamed in as it downloads, and optionally followed with `Range` requests. */
+export const fromUrl = (url: string, options: UrlOptions = {}): TranscriptSource => ({
+    live: options.follow === true,
+    label: url,
+    start(sink) {
+        const controller = new AbortController();
+        let stopped = false;
+        let offset = 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const decoder = new TextDecoder();
+        const isStopped = () => stopped;
+        const fail = (error: unknown) => {
+            if (!stopped && !(error instanceof DOMException && error.name === 'AbortError')) sink.error(error);
+        };
+        const poll = () => {
+            if (stopped) return;
+            timer = setTimeout(async () => {
+                try {
+                    const response = await fetch(url, {
+                        ...options.init,
+                        signal: controller.signal,
+                        headers: { ...options.init?.headers, Range: `bytes=${offset}-` },
+                    });
+                    if (response.status === 206 && response.body) {
+                        offset += await pump(response.body, sink, decoder, false, isStopped);
+                    } else if (response.status === 200) {
+                        // The server ignored the range: take what is past the offset.
+                        const bytes = new Uint8Array(await response.arrayBuffer());
+                        if (bytes.byteLength > offset) {
+                            const text = decoder.decode(bytes.subarray(offset), { stream: true });
+                            offset = bytes.byteLength;
+                            if (text) sink.write(text);
+                        }
+                    } else if (response.status !== 416) {
+                        throw new Error(`${url}: ${response.status} ${response.statusText}`);
+                    }
+                    poll();
+                } catch (error) {
+                    fail(error);
+                }
+            }, options.interval ?? DEFAULT_INTERVAL);
+        };
+        fetch(url, { ...options.init, signal: controller.signal })
+            .then(async (response) => {
+                if (!response.ok || !response.body) throw new Error(`${url}: ${response.status} ${response.statusText}`);
+                offset = await pump(response.body, sink, decoder, true, isStopped);
+                if (stopped) return;
+                sink.historyEnd();
+                if (options.follow) poll();
+                else sink.end();
+            })
+            .catch(fail);
+        return () => {
+            stopped = true;
+            controller.abort();
+            if (timer) clearTimeout(timer);
+        };
+    },
+});
+
+/**
+ * **A log streamed by the tail server** (`@conversationjs/core/node`) as
+ * Server-Sent Events: `history` chunks, `history-end`, then `append` chunks
+ * as the file grows. Reconnects resume from the last byte received.
+ */
+export const fromEventSource = (url: string, init?: EventSourceInit): TranscriptSource => ({
+    live: true,
+    label: url,
+    start(sink) {
+        const source = new EventSource(url, init);
+        const data = (event: MessageEvent<string>) => {
+            try {
+                return JSON.parse(event.data) as string;
+            } catch {
+                return '';
+            }
+        };
+        source.addEventListener('history', (event) => sink.write(data(event as MessageEvent<string>), { history: true }));
+        source.addEventListener('history-end', () => sink.historyEnd());
+        source.addEventListener('append', (event) => sink.write(data(event as MessageEvent<string>)));
+        source.addEventListener('end', () => {
+            sink.end();
+            source.close();
+        });
+        source.addEventListener('failure', (event) => {
+            sink.error(new Error(data(event as MessageEvent<string>) || 'The tail server failed'));
+            source.close();
+        });
+        source.onerror = () => {
+            if (source.readyState === EventSource.CLOSED) sink.error(new Error(`Lost the connection to ${url}`));
+        };
+        return () => source.close();
+    },
+});

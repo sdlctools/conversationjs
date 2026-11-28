@@ -1,0 +1,129 @@
+# Design
+
+## The pipeline
+
+```
+  JSONL text ──► TranscriptParser ──► events ──► Player ──► Frame ──► renderer
+  (any chunks)    (records → events)   (normalised)  (phases on a clock)   (Terminal, or yours)
+       ▲
+  a source: fromText / fromUrl / fromFile / fromFileHandle / fromEventSource ◄── Node tail server
+```
+
+### 1. Records → events (`parser.ts`)
+
+A Claude Code log is append-only JSONL, and the parser takes it in arbitrary chunks (a line may arrive in two pieces).
+What the real logs taught us:
+
+- An assistant message is logged **one content block per line**, all sharing `message.id`. Each block becomes its own
+  event, and a message's `usage.output_tokens` is counted once.
+- A tool's result arrives later, on a `user` record with a `tool_result`, plus Claude Code's structured `toolUseResult`
+  (a patch, a line count, stdout). It is **attached to the tool's event**, which is reported as updated, not added.
+- A turn ends at `system/turn_duration`, or after an `end_turn` message once something else is logged, or at the next
+  prompt or the end of the log. Older logs don't have `turn_duration`.
+- Harness noise is dropped: `isMeta`, `<system-reminder>`, `<task-notification>`, hook output, sidechains, duplicate
+  uuids. Slash commands (with their output), `! bash` input, interruptions, compaction and API errors become events.
+- `<pasted_content …>` collapses to `[Pasted text #1 +13 lines]`, as Claude Code shows it. The closing tag carries the
+  id too.
+
+It was checked against 705 real local logs (77,601 events). There were no exceptions and no unparsed lines, and every
+tool call found its result.
+
+### 2. Events → phases → frames (`player.ts`)
+
+Each event becomes a few **phases** with lengths in ms:
+
+| Event | Phases |
+| --- | --- |
+| prompt | `type` (per character, capped) → `think` |
+| text / thinking | `stream` (per character, capped) → `settle` |
+| tool | `run` (blinking; **blocks until the result is logged**) → `settle` |
+| turn-end | `commit` → `rest` |
+| others | `commit` → `settle` |
+
+`advance(dt)` moves a cursor through the phases. A finished phase **commits** its lines to an append-only transcript.
+`frame()` is the committed lines plus whatever the current phase is drawing. Phases are appended as records arrive, so
+the same code replays a finished log or follows a live one:
+
+- **Blocking:** a `run` phase whose tool has no result yet holds the cursor, and the bullet keeps blinking.
+- **Waiting:** at the head of the log, the spinner keeps going and the counter runs in real time from the newest
+  record.
+- **Catching up:** if the unplayed backlog exceeds `maxLag`, the rate scales by `backlog / maxLag`. A long history then
+  drains in roughly `maxLag · ln(backlog / maxLag)` instead of replaying in full.
+- **History:** records written with `{ history: true }` can be shown at once or only partly animated.
+
+The counter interpolates between events' real timestamps across all of an event's phases, so "(47s · ↓ 1.2k tokens)"
+reflects what the session really took. The finished line uses `turn_duration`. Blinking, the spinner glyph and the
+waiting counter run on wall time, so they look the same at any speed. Verbs are picked by hashing the turn's first event
+id, so a replay is deterministic.
+
+`frame.key` changes only when something visible changes, so the React hook re-renders at most at the spinner's 8 fps
+while working and almost never while waiting.
+
+### 3. Drawing (`@conversationjs/react`)
+
+`Terminal` follows agent-log-gif's layout model. A transcript, bottom-aligned with older lines leaving at the top (or
+scrollable), sits above a pinned foot: the status line, a gap, then the prompt box. The prompt never moves. Without
+scrollback only the last `rows` lines are in the DOM. Settled lines are memoised, since their objects never change.
+
+## Live sources
+
+| Where the log is | How to follow it |
+| --- | --- |
+| Local disk, Chromium | `fromFileHandle(handle)`: polls `getFile()` and reads only the new bytes |
+| Local disk, any browser | the tail server (`transcriptsVitePlugin`, `transcriptMiddleware`, `npx conversationjs serve`) + `fromEventSource` |
+| Any HTTP server that honours `Range` | `fromUrl(url, { follow: true })` |
+
+The tail server sends whole lines only, so byte offsets are line-aligned and UTF-8 is never split. Each SSE message's
+`id` is its end offset, so a reconnecting `EventSource` resumes exactly where it stopped. It answers only localhost
+`Host`s, gives CORS only to localhost origins, validates path segments, and leaves file paths out of its listings.
+
+## Packaging
+
+- npm workspaces: `packages/core`, `packages/react`, `examples/react-demo`. One version for both packages for now.
+- **ESM only** (`"type": "module"`), with `.d.ts`, built with **tsdown**. A dual CJS build isn't worth the dual
+  package hazard now that Node ≥ 20.19 can `require()` ESM.
+- `exports`: `@conversationjs/core` (browser-safe), `@conversationjs/core/node` (`node` condition only),
+  `@conversationjs/react`, `@conversationjs/react/styles.css`.
+- `@conversationjs/react` has `react >= 18` as a peer and `@conversationjs/core` as a dependency, which it re-exports.
+  Its bundle starts with `'use client'`.
+- `sideEffects: false` (core) and `["**/*.css"]` (react).
+- `npm run check:packages` = build + `publint` + `attw --profile esm-only`. Both packages pass. For react,
+  `./styles.css` is excluded from the types check because a CSS file has no types.
+- The example app develops against the sources (Vite aliases). `npm run dev:dist -w @conversationjs/example-react`
+  runs it against the built packages, as a consumer would.
+
+## Publishing
+
+Settled: the npm scope is `@conversationjs` (the org exists), and the code lives at
+[github.com/sdlctools/conversationjs](https://github.com/sdlctools/conversationjs). `repository`, `homepage` and `bugs`
+are set in both packages. CI (`.github/workflows/ci.yml`) runs the typecheck, the tests, the package checks and the
+example build on Node 22 and 24, then runs the built packages on Node 20.19, the lowest their `engines` allows.
+Developing needs Node ≥ 22.18 (`.nvmrc`), because vitest and tsdown require it.
+
+Publishing is by hand for now:
+
+```sh
+npm login                       # an account in the conversationjs org
+npm run check:packages          # build + publint + are-the-types-wrong
+npm publish -w @conversationjs/core      # core first: react depends on it
+npm publish -w @conversationjs/react
+```
+
+Both packages carry `publishConfig.access: public`, which a scoped package needs. To release again, bump `version` in
+both `package.json` files and react's dependency on core together.
+
+Still open:
+
+1. **License holder.** The MIT `LICENSE` files say "conversationjs contributors". Put in the right name.
+2. **Provenance.** `npm publish --provenance` works only from CI and needs a public repository. It's worth adding when
+   the repo goes public, along with Changesets if releases become frequent.
+3. **Name and trademark.** The packages describe themselves as replaying *Claude Code* logs, which is fine, but don't
+   put "Claude" in a package name without checking Anthropic's brand guidelines.
+
+## Ideas not built yet
+
+- A **web component** (`<claude-transcript src="…">`) or a vanilla `mount(element, source)`, for pages without React,
+  plus an IIFE build for a `<script>` tag.
+- Virtualised scrollback for very long sessions (it currently keeps at most `maxScrollback` lines in the DOM).
+- Codex CLI logs. agent-log-gif reads them too; it would be a second parser emitting the same events.
+- Sub-agent sidechains, shown nested under their `Task` call.

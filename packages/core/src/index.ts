@@ -1,0 +1,62 @@
+/**
+ * @conversationjs/core — Claude Code session logs, replayed as a terminal.
+ *
+ * Read a log (`TranscriptParser`), play it on a clock (`Player`), feed it
+ * from text, a URL, a file or a live tail (`from*` sources), and draw the
+ * frames however you like (`@conversationjs/react` draws them in React).
+ */
+export * from './types';
+export { TranscriptParser, parseTranscript, cleanPromptText, type ParserChange } from './parser';
+export {
+    Player,
+    createPlayer,
+    frameAt,
+    finalFrame,
+    DEFAULT_TIMING,
+    SPINNER_GLYPHS,
+    WORKING_VERBS,
+    DONE_VERBS,
+    type Timing,
+    type PlayerOptions,
+    type HistoryMode,
+    type PlayerListener,
+} from './player';
+export {
+    BUILTIN_TOOLS,
+    DEFAULT_LIMITS,
+    presentTool,
+    toolContext,
+    resultLines,
+    diffLines,
+    moreLine,
+    type Limits,
+    type ToolContext,
+    type ToolPresenter,
+    type ToolPresenters,
+} from './tools';
+export {
+    fromText,
+    fromRecords,
+    fromFile,
+    fromFileHandle,
+    fromUrl,
+    fromEventSource,
+    type TranscriptSource,
+    type TranscriptSink,
+    type FollowOptions,
+    type UrlOptions,
+} from './sources';
+export { scriptToRecords, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep } from './script';
+export {
+    markdownLines,
+    inlineSpans,
+    plainLines,
+    lineText,
+    revealLines,
+    charCount,
+    formatDuration,
+    formatTokens,
+    formatBytes,
+    relativePath,
+    truncate,
+} from './text';
