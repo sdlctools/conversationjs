@@ -57,7 +57,7 @@ What it showed:
 ### The trial on a real session (2026-11-29)
 
 The user's own log in `examples/` (uncommitted), with the user's consent, after `conversationjs-redact` (one credential
-masked). 16.7 MB, 31 prompts, 3,602 transcript lines, 22.2 min of playback. The GIFs and stills stayed in `/tmp`.
+masked). 16.7 MB, 31 prompts, 3,602 transcript lines, 22.2 min of playback. The GIFs and stills are in `examples/gif-export-trial/`, which is gitignored.
 
 | what             | size    | distinct frames | GIF     | time (4 processes) |
 | ---------------- | ------- | --------------- | ------- | ------------------ |
