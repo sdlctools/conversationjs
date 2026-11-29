@@ -1,7 +1,7 @@
 # Live conversation streaming: design
 
-2026-11-29 · **agreed** (the open questions answered the same day; see Decisions), nothing built yet · board: CVJ-22
-(this design), CVJ-23…CVJ-25 (the phases)
+2026-11-29 · **agreed** (the open questions answered the same day; see Decisions) · phases 1 and 2 **built** (CVJ-23,
+CVJ-24), phase 3 to come (CVJ-25)
 
 ## The goal
 
@@ -18,17 +18,17 @@ The first version shipped a working prototype: `core/node` (`tailFile`, an SSE `
 the opt-in Vite plugin, a CLI), `fromEventSource` in the browser, and a player that follows a growing log. It works,
 and this session was watched live through it. It doesn't scale past that demo:
 
-| Prototype | Problem |
-| -- | -- |
-| Every SSE connection starts its own file tail | N viewers × M sessions = N×M watchers on the same files |
-| Every connect resends the whole file | This session's log is **12.3 MB**; a reconnect, a second tab, a refresh: 12 MB each, then parsed whole |
-| "Running" is guessed from the file's mtime | A session thinking for two minutes looks dead; a finished one written a minute ago looks alive |
-| The session list is pulled (`GET /sessions`) | Nothing tells the page a session started or ended |
-| Sub-agents are ignored | Their work lives in other files (below); a live session's sub-agents are invisible |
-| One SSE connection per session | Browsers allow **6** HTTP/1.1 connections per origin: a dashboard of 6 sessions starves the page |
-| Ad-hoc events (`history`, `append`, …), no version | No way to evolve the wire format without breaking clients |
-| Consent is an env var; trust is "the Host header says localhost" | Fine on one laptop; nothing to build remote viewing (another station) on |
-| Node code lives in `@conversationjs/core/node` | The browser package carries the server; the server can't take dependencies |
+| Prototype                                                        | Problem                                                                                                |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Every SSE connection starts its own file tail                    | N viewers × M sessions = N×M watchers on the same files                                                |
+| Every connect resends the whole file                             | This session's log is **12.3 MB**; a reconnect, a second tab, a refresh: 12 MB each, then parsed whole |
+| "Running" is guessed from the file's mtime                       | A session thinking for two minutes looks dead; a finished one written a minute ago looks alive         |
+| The session list is pulled (`GET /sessions`)                     | Nothing tells the page a session started or ended                                                      |
+| Sub-agents are ignored                                           | Their work lives in other files (below); a live session's sub-agents are invisible                     |
+| One SSE connection per session                                   | Browsers allow **6** HTTP/1.1 connections per origin: a dashboard of 6 sessions starves the page       |
+| Ad-hoc events (`history`, `append`, …), no version               | No way to evolve the wire format without breaking clients                                              |
+| Consent is an env var; trust is "the Host header says localhost" | Fine on one laptop; nothing to build remote viewing (another station) on                               |
+| Node code lives in `@conversationjs/core/node`                   | The browser package carries the server; the server can't take dependencies                             |
 
 ## Facts it rests on (verified on this machine, 2026-11-29, Claude Code 2.1.332)
 
@@ -80,11 +80,11 @@ Built from a directory watch on `projects/` (new files, growth). Each entry: `id
 `mtime`, `state`, `subagents`. The **state comes from the log itself**, read from its tail with the core parser
 whenever the file grows:
 
-| State | When |
-| -- | -- |
+| State     | When                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `working` | A turn is open (a prompt with no end after it) and the log was written within the **stall limit** (default 30 minutes: a long thinking pause, a slow tool, a question waiting for the user) |
-| `waiting` | The last turn ended, and the log was written within the **recent limit** (default 2 hours): the agent handed back and the user hasn't answered yet |
-| `idle` | Neither: quiet past the limits, or a turn open past the stall limit (a crash, a killed process) |
+| `waiting` | The last turn ended, and the log was written within the **recent limit** (default 2 hours): the agent handed back and the user hasn't answered yet                                          |
+| `idle`    | Neither: quiet past the limits, or a turn open past the stall limit (a crash, a killed process)                                                                                             |
 
 The limits are server options. The state is an estimate built from documented ground, and the Catalog says so
 (`state` with `since`, the time of the record it was decided from). Changes are pushed: `session-added`,
@@ -110,17 +110,18 @@ as `findSessions` does now.
 The server sends **log lines, not parsed events**. Parsing stays in one place, the browser's core, which the player and
 the stats already use. The server parses only to index turns. A message is JSON:
 
-| Message | Direction | Fields |
-| -- | -- | -- |
-| `hello` | server → | `protocol: 1`, `server` version, capabilities |
-| `catalog` / `session-added` / `-changed` / `-removed` | server → | the Catalog's entries |
-| `subscribe` | → server | `session`, `from` (`{ offset, generation }` \| `{ turns: -N }` \| `"start"` \| `"end"`), `subagents: bool` |
-| `unsubscribe` | → server | `session` |
-| `lines` | server → | `session`, `agent?` (`toolUseId`), `text` (whole lines), `offset` (end byte), `generation`, `history: bool` |
-| `history-end` | server → | `session`: what was there at subscribe time has been sent |
-| `reset` | server → | `session`: the file was replaced; start over |
-| `lagged` | server → | `session`, `offset`: re-subscribe from here |
-| `error` | server → | `code`, `message` |
+| Message                                               | Direction | Fields                                                                                                                                 |
+| ----------------------------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `hello`                                               | server →  | `protocol: 1`, `server` version, capabilities                                                                                          |
+| `catalog` / `session-added` / `-changed` / `-removed` | server →  | the Catalog's entries                                                                                                                  |
+| `subscribe`                                           | → server  | `session`, `from` (`{ offset, generation }` \| `{ turns: -N }` \| `"start"` \| `"end"`), `subagents: bool`                             |
+| `unsubscribe`                                         | → server  | `session`                                                                                                                              |
+| `history-start`                                       | server →  | `session`, `offset`, `generation`, `skipped` (`bytes`, `turns`): where the history begins and what it left out                         |
+| `lines`                                               | server →  | `session`, `agent?` (`{ id, toolUseId }`: a sub-agent's log), `text` (whole lines), `offset` (end byte), `generation`, `history: bool` |
+| `history-end`                                         | server →  | `session`: what was there at subscribe time has been sent                                                                              |
+| `reset`                                               | server →  | `session`: the file was replaced; start over                                                                                           |
+| `lagged`                                              | server →  | `session`, `offset`: re-subscribe from here                                                                                            |
+| `error`                                               | server →  | `code`, `message`                                                                                                                      |
 
 The **resume token** is `{ generation, offset }`: a client that lost its connection (a sleeping tab, a server
 restart) re-subscribes from where it stopped and receives only what it missed. `protocol` is negotiated in `hello`. A
@@ -130,7 +131,7 @@ change that isn't backward compatible is v2, and the server can speak both.
 
 - **WebSocket, multiplexed (the viewer's):** one connection carries the catalog and any number of subscriptions. This
   avoids the 6-connection limit and allows subscribe/unsubscribe without reconnecting. Node has no built-in
-  WebSocket *server*, so the server package depends on [`ws`](https://github.com/websockets/ws), the standard one.
+  WebSocket _server_, so the server package depends on [`ws`](https://github.com/websockets/ws), the standard one.
 - **SSE, one session (embedding, curl):** `GET /v1/sessions/:id/stream?from=…`, the same messages as SSE events,
   `Last-Event-ID` = the resume token. For a page that shows one session, or a script.
 - **HTTP:** `GET /v1/sessions` (the catalog), `GET /v1/sessions/:id/log` (the raw file, `Range` supported, for a
@@ -175,41 +176,45 @@ Logs hold everything a session saw: code, paths, anything pasted, sometimes secr
 
 ## Decisions, and what was weighed
 
-| Decision | Instead of | Why |
-| -- | -- | -- |
-| Lines on the wire, parsed in the browser | Parsing on the server and sending events | One parser, already tested on 873 logs; the server stays cheap and format-agnostic; the browser needs the records for the stats anyway |
-| WebSocket for the viewer, SSE kept | SSE only | One multiplexed connection; subscriptions change without reconnecting; no 6-connection ceiling. SSE stays for the simple, curl-able case |
+| Decision                                                            | Instead of                                  | Why                                                                                                                                      |
+| ------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Lines on the wire, parsed in the browser                            | Parsing on the server and sending events    | One parser, already tested on 873 logs; the server stays cheap and format-agnostic; the browser needs the records for the stats anyway   |
+| WebSocket for the viewer, SSE kept                                  | SSE only                                    | One multiplexed connection; subscriptions change without reconnecting; no 6-connection ceiling. SSE stays for the simple, curl-able case |
 | The state from the log's content (open turn, its end) and its times | Claude Code's process registry; mtime alone | Documented ground only, decided 2026-11-29; the content tells a thinking pause (open turn) from a finished turn, which times alone can't |
-| One tail per file in a Hub | A tail per connection | Viewers cost nothing extra; one place for generations, the turn index and back-pressure |
-| A turn index, `from: { turns: -N }` | Sending the history whole | 12 MB per reconnect is the main cost today; a seek replaces it |
-| A separate server package | Growing `core/node` | The browser package shouldn't carry a server; the server can take `ws` |
-| Node | A Go/Rust daemon | It reuses the parser, ships through npm with the rest, and the load (a few files, a few viewers) doesn't need more |
+| One tail per file in a Hub                                          | A tail per connection                       | Viewers cost nothing extra; one place for generations, the turn index and back-pressure                                                  |
+| A turn index, `from: { turns: -N }`                                 | Sending the history whole                   | 12 MB per reconnect is the main cost today; a seek replaces it                                                                           |
+| A separate server package                                           | Growing `core/node`                         | The browser package shouldn't carry a server; the server can take `ws`                                                                   |
+| Node                                                                | A Go/Rust daemon                            | It reuses the parser, ships through npm with the rest, and the load (a few files, a few viewers) doesn't need more                       |
 
 ## Failure modes, and what happens
 
-| Case | Behaviour |
-| -- | -- |
-| A half-written last line | Held until its newline (as now) |
-| The file truncated or replaced | New generation → `reset` → the client starts over |
-| The file deleted | `session-removed`; open subscriptions get `error: gone` |
-| Claude Code crashes mid-turn | The turn stays open: `working` until the stall limit, then `idle` |
-| A turn longer than the stall limit (a very long tool, a question the user answers after an hour) | Shown `idle` until the next record arrives, then right again; the limit is an option |
-| The tab sleeps, the network drops | Reconnect with backoff, re-subscribe from the resume token: only the missed lines |
-| The server restarts | Same: tokens stay valid while the file's generation is unchanged |
-| A slow viewer | Bounded queue → `lagged` → it resumes from its offset |
-| A huge line (an image, a big tool result) | Sent whole (lines are atomic); a size cap per message is a server option, and the line is replaced by a placeholder record over it |
+| Case                                                                                             | Behaviour                                                                                                                          |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A half-written last line                                                                         | Held until its newline (as now)                                                                                                    |
+| The file truncated or replaced                                                                   | New generation → `reset` → the client starts over                                                                                  |
+| The file deleted                                                                                 | `session-removed`; open subscriptions get `error: gone`                                                                            |
+| Claude Code crashes mid-turn                                                                     | The turn stays open: `working` until the stall limit, then `idle`                                                                  |
+| A turn longer than the stall limit (a very long tool, a question the user answers after an hour) | Shown `idle` until the next record arrives, then right again; the limit is an option                                               |
+| The tab sleeps, the network drops                                                                | Reconnect with backoff, re-subscribe from the resume token: only the missed lines                                                  |
+| The server restarts                                                                              | Same: tokens stay valid while the file's generation is unchanged                                                                   |
+| A slow viewer                                                                                    | Bounded queue → `lagged` → it resumes from its offset                                                                              |
+| A huge line (an image, a big tool result)                                                        | Sent whole (lines are atomic); a size cap per message is a server option, and the line is replaced by a placeholder record over it |
 
 ## The phases
 
-1. **CVJ-23 · Foundation:** the `@conversationjs/server` package (core/node moved into it), ClaudeHome, the
+1. **CVJ-23 · Foundation (built):** the `@conversationjs/server` package (core/node moved into it), ClaudeHome, the
    Catalog with each session's state from its log, the Hub, protocol v1 over WebSocket and SSE, `TranscriptClient`, `useLiveSessions`, and
    `useLiveSession`. The demo's session list becomes live, with working / waiting badges. Tests against temporary
    directories that mimic Claude Code's layout.
-2. **CVJ-24 · Efficient and complete:** the turn index and `from: { turns: -N }`, resume tokens across reconnects
+2. **CVJ-24 · Efficient and complete (built):** the turn index and `from: { turns: -N }`, resume tokens across reconnects
    and restarts, back-pressure, compression, and sub-agents streamed and drawn under their calls (with CVJ-19's
    stats).
 3. **CVJ-25 · Beyond this laptop:** token access and the non-loopback bind, remote stations through SSH tunnels, the
    redaction hook, and the viewer app served by `conversationjs serve`.
+
+What phase 2 measured: this session's 14.8 MB log opens at its last turn as 0.35 MB, about 61 KB compressed. Two
+findings changed the parser for everyone: headless runs (`claude -p`) end without `turn_duration`, and a sub-agent's
+log links to its call through its `.meta.json` (live) or its call's result naming its `agentId` (after the fact).
 
 Each phase ends usable. Phase 1 alone replaces the prototype for one machine.
 

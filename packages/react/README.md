@@ -95,7 +95,7 @@ With [`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/se
 ```tsx
 const client = useTranscriptClient('/__conversationjs/v1/ws'); // one WebSocket for everything below
 const { sessions, state } = useLiveSessions(client); // newest first, each 'working' | 'waiting' | 'idle', live
-const source = useLiveSession(client, selectedId); // a TranscriptSource: the session's history, then live
+const source = useLiveSession(client, selectedId, { from: { turns: -3 }, subagents: true }); // its last 3 turns, then live
 const { frame, stats } = useTranscriptPlayer(source, { history: 1, stats: true }); // replay the last turn, then follow
 ```
 

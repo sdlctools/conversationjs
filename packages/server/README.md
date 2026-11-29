@@ -53,9 +53,20 @@ const { frame, stats } = useTranscriptPlayer(source, { history: 1, stats: true }
 | `GET <base>/v1/sessions/:id/stream?from=start\|end` | one session as Server-Sent Events; a reconnect resumes from `Last-Event-ID`                            |
 | `WS <base>/v1/ws`                                   | one connection for the list (`watch-catalog`) and any number of sessions (`subscribe` / `unsubscribe`) |
 
-The server sends **log lines**, not parsed events; parsing happens in the browser, in `@conversationjs/core`. Each
-`lines` message carries a resume token (`offset` + the file's `generation`). Re-subscribing with it sends only what was
-missed, so a sleeping tab or a restarted server costs nothing more. A truncated or replaced file sends `reset`.
+The server sends **log lines**, not parsed events; parsing happens in the browser, in `@conversationjs/core`.
+
+- **Start where you need:** `from: 'start' | 'end' | { turns: -N }`. A turn index (the offset of every prompt) turns
+  "the last turn" into a seek: a 14.8 MB running session opens as 0.35 MB. Each history begins with `history-start`,
+  which says what it skipped (`bytes`, `turns`), so totals can be labelled partial.
+- **Resume:** each `lines` message carries a resume token (`offset` + the file's `generation`). Re-subscribing with it
+  sends only what was missed, so a sleeping tab or a restarted server costs nothing more. A truncated or replaced file
+  sends `reset`.
+- **Slow readers:** history is sent no faster than the connection takes it. A connection that falls behind on live
+  lines gets `lagged` (with its token) and catches up from there. Over SSE the response ends and `EventSource`
+  resumes by itself.
+- **Compression:** permessage-deflate on the WebSocket, and gzip on SSE (flushed per event).
+- **Sub-agents:** with `subagents: true`, a session's sub-agents' logs (`<session>/subagents/`) stream too, each line
+  tagged with its agent and the `Agent` call that started it. New sub-agents are picked up as they start.
 
 ## How it works
 
