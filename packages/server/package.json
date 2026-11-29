@@ -13,6 +13,7 @@
         "server"
     ],
     "license": "MIT",
+    "author": "Valentin Kantor",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/sdlctools/conversationjs.git",
