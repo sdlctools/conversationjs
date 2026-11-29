@@ -32,13 +32,13 @@ tool call found its result.
 
 Each event becomes a few **phases** with lengths in ms:
 
-| Event | Phases |
-| --- | --- |
-| prompt | `type` (per character, capped) → `think` |
-| text / thinking | `stream` (per character, capped) → `settle` |
-| tool | `run` (blinking; **blocks until the result is logged**) → `settle` |
-| turn-end | `commit` → `rest` |
-| others | `commit` → `settle` |
+| Event           | Phases                                                             |
+| --------------- | ------------------------------------------------------------------ |
+| prompt          | `type` (per character, capped) → `think`                           |
+| text / thinking | `stream` (per character, capped) → `settle`                        |
+| tool            | `run` (blinking; **blocks until the result is logged**) → `settle` |
+| turn-end        | `commit` → `rest`                                                  |
+| others          | `commit` → `settle`                                                |
 
 `advance(dt)` moves a cursor through the phases. A finished phase **commits** its lines to an append-only transcript.
 `frame()` is the committed lines plus whatever the current phase is drawing. Phases are appended as records arrive, so
@@ -84,28 +84,30 @@ Two findings from real logs shaped it:
 
 ## Live sources
 
-| Where the log is | How to follow it |
-| --- | --- |
-| Local disk, Chromium | `fromFileHandle(handle)`: polls `getFile()` and reads only the new bytes |
-| Local disk, any browser | the tail server (`transcriptsVitePlugin`, `transcriptMiddleware`, `npx conversationjs serve`) + `fromEventSource` |
+| Where the log is                     | How to follow it                                                                                                                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local disk, Chromium                 | `fromFileHandle(handle)`: polls `getFile()` and reads only the new bytes                                                                                                                    |
+| Local disk, any browser              | `@conversationjs/server` (`conversationsVitePlugin`, `createConversationServer`, `npx conversationjs serve`) + `TranscriptClient` or `fromEventSource`: see `docs/design/live-streaming.md` |
+| Any HTTP server that honours `Range` | `fromUrl(url, { follow: true })`                                                                                                                                                            |
 
 **Reading someone's sessions is always an explicit act.** The Vite plugin is off unless opted in
 (`CONVERSATIONJS_SESSIONS=1`, or `enabled: true` in code), so a config committed to a shared repository exposes nobody's
 sessions by merely running `vite`. The example app opts in only under `npm run dev:sessions` (Vite's `--mode
 sessions`). With plain `npm run dev` it makes no request for sessions at all, and its sidebar says how to turn them on.
-`transcriptMiddleware`, `serveTranscripts` and `npx conversationjs serve` are explicit by nature: you call them.
-| Any HTTP server that honours `Range` | `fromUrl(url, { follow: true })` |
+`createConversationServer`, `serve` and `npx conversationjs serve` are explicit by nature: you call them.
 
-The tail server sends whole lines only, so byte offsets are line-aligned and UTF-8 is never split. Each SSE message's
-`id` is its end offset, so a reconnecting `EventSource` resumes exactly where it stopped. It answers only localhost
-`Host`s, gives CORS only to localhost origins, validates path segments, and leaves file paths out of its listings.
+The server (CVJ-23) shares one tail per log among all its readers and sends whole lines only, so offsets are
+line-aligned and UTF-8 is never split. Every message carries a resume token (offset and the file's generation), so a
+reconnect gets only what it missed. It answers only this machine's requests and pages (Host and Origin checks), and
+never sends file paths. The architecture, and why, is in `docs/design/live-streaming.md`.
 
 ## Packaging
 
 - npm workspaces: `packages/core`, `packages/react`, `examples/react-demo`. One version for both packages for now.
 - **ESM only** (`"type": "module"`), with `.d.ts`, built with **tsdown**. A dual CJS build isn't worth the dual
   package hazard now that Node ≥ 20.19 can `require()` ESM.
-- `exports`: `@conversationjs/core` (browser-safe), `@conversationjs/core/node` (`node` condition only),
+- `exports`: `@conversationjs/core` (browser-safe), `@conversationjs/server` (Node only; was `core/node` until
+  CVJ-23),
   `@conversationjs/react`, `@conversationjs/react/styles.css`.
 - `@conversationjs/react` has `react >= 18` as a peer and `@conversationjs/core` as a dependency, which it re-exports.
   Its bundle starts with `'use client'`.
@@ -140,7 +142,7 @@ Still open:
 1. **License holder.** The MIT `LICENSE` files say "conversationjs contributors". Put in the right name.
 2. **Provenance.** `npm publish --provenance` works only from CI and needs a public repository. It's worth adding when
    the repo goes public, along with Changesets if releases become frequent.
-3. **Name and trademark.** The packages describe themselves as replaying *Claude Code* logs, which is fine, but don't
+3. **Name and trademark.** The packages describe themselves as replaying _Claude Code_ logs, which is fine, but don't
    put "Claude" in a package name without checking Anthropic's brand guidelines.
 
 ## Ideas not built yet

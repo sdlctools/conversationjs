@@ -228,6 +228,54 @@ button.link {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.connection {
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 1px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+}
+.connection-open {
+    color: #4eba65;
+    border-color: #4eba6566;
+}
+.state {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--muted);
+    opacity: 0.45;
+}
+.state-working {
+    background: #4eba65;
+    opacity: 1;
+    box-shadow: 0 0 0 3px #4eba6533;
+    animation: pulse 1.6s ease-in-out infinite;
+}
+.state-waiting {
+    background: #e0a33a;
+    opacity: 1;
+}
+@keyframes pulse {
+    50% {
+        box-shadow: 0 0 0 5px #4eba6511;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .state-working {
+        animation: none;
+    }
+}
+.tag {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+}
 .dot {
     width: 8px;
     height: 8px;

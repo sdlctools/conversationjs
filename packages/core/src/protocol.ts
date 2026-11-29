@@ -1,0 +1,94 @@
+/*
+  Protocol v1: what crosses the wire between @conversationjs/server and the
+  browser (docs/design/live-streaming.md). Transport-agnostic: the same
+  messages travel over a WebSocket (multiplexed) or Server-Sent Events (one
+  session). Messages are JSON objects with a `type`.
+
+  The server sends log lines, not parsed events: parsing stays in this
+  package, which the player and the stats already use.
+*/
+
+export const PROTOCOL_VERSION = 1;
+
+/** What a session is doing, estimated from its log (the turn's state and the file's times). */
+export type SessionState =
+    /** A turn is open (a prompt with no end after it) and the log was written within the stall limit. */
+    | 'working'
+    /** The last turn ended, recently: the agent handed back and waits for the user (interactive sessions). */
+    | 'waiting'
+    /** Quiet past the limits, a turn left open past the stall limit, or a headless run that finished. */
+    | 'idle';
+
+export interface CatalogEntry {
+    /** The session's id (its log's file name). Unique across projects. */
+    id: string;
+    /** Claude Code's project folder name (`-home-me-app`). */
+    project: string;
+    /** The directory the session ran in, when the log says. */
+    cwd?: string;
+    /** `interactive` (someone at a terminal) or `headless` (`claude -p`, the SDK), from the log's `entrypoint`. */
+    kind?: 'interactive' | 'headless';
+    title?: string;
+    /** The log's size in bytes, and when it was last written (ms since the epoch). */
+    size: number;
+    mtime: number;
+    state: SessionState;
+    /** The time of the record the state was decided from (or the file's mtime). */
+    stateSince?: number;
+}
+
+/** Where a subscription starts: the whole log, only what comes next, or where a previous connection stopped. */
+export type From = 'start' | 'end' | ResumeToken;
+
+/**
+ * Where a client stopped: a byte offset (always at a line boundary) in a
+ * given generation of the file. A file truncated or replaced gets a new
+ * generation, and an old token no longer applies.
+ */
+export interface ResumeToken {
+    offset: number;
+    generation: string;
+}
+
+export type ServerMessage =
+    | { type: 'hello'; protocol: typeof PROTOCOL_VERSION; server: string; capabilities: string[] }
+    /** The newest sessions (up to the limit asked), after `watch-catalog`. */
+    | { type: 'catalog'; sessions: CatalogEntry[] }
+    | { type: 'session-added'; session: CatalogEntry }
+    | { type: 'session-changed'; session: CatalogEntry }
+    | { type: 'session-removed'; id: string }
+    /** Whole log lines, from `offset - bytes(text)` to `offset`. `history`: they were in the log when the subscription began. */
+    | { type: 'lines'; session: string; text: string; offset: number; generation: string; history: boolean }
+    /** Everything that was in the log at subscription time has been sent; what follows is live. */
+    | { type: 'history-end'; session: string; offset: number; generation: string }
+    /** The file was truncated or replaced: what was received no longer applies. Subscribe again from the start. */
+    | { type: 'reset'; session: string; generation: string }
+    | { type: 'error'; code: ErrorCode; message: string; session?: string };
+
+export type ErrorCode = 'not-found' | 'gone' | 'bad-request' | 'forbidden' | 'internal';
+
+export type ClientMessage =
+    /** Send the newest `limit` sessions, then every change. */
+    | { type: 'watch-catalog'; limit?: number }
+    | { type: 'unwatch-catalog' }
+    | { type: 'subscribe'; session: string; from?: From }
+    | { type: 'unsubscribe'; session: string };
+
+/** A resume token as one string (an SSE event id): `generation:offset`. */
+export const formatResumeToken = (token: ResumeToken): string => `${token.generation}:${token.offset}`;
+
+export const parseResumeToken = (text: string | null | undefined): ResumeToken | undefined => {
+    const match = /^(.+):(\d+)$/.exec(text ?? '');
+    return match ? { generation: match[1]!, offset: Number(match[2]) } : undefined;
+};
+
+/** Parses a message from the other side; undefined when it isn't one. */
+export const parseMessage = <T extends { type: string }>(data: unknown): T | undefined => {
+    if (typeof data !== 'string') return undefined;
+    try {
+        const message = JSON.parse(data) as unknown;
+        return message && typeof message === 'object' && typeof (message as { type?: unknown }).type === 'string' ? (message as T) : undefined;
+    } catch {
+        return undefined;
+    }
+};

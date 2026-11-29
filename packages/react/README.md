@@ -88,6 +88,19 @@ The same behaviour is available for any growing container: `useFollowOutput(ref,
 The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button). It takes
 every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls.
 
+## Live sessions
+
+With [`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/server) serving your Claude Code sessions:
+
+```tsx
+const client = useTranscriptClient('/__conversationjs/v1/ws'); // one WebSocket for everything below
+const { sessions, state } = useLiveSessions(client); // newest first, each 'working' | 'waiting' | 'idle', live
+const source = useLiveSession(client, selectedId); // a TranscriptSource: the session's history, then live
+const { frame, stats } = useTranscriptPlayer(source, { history: 1, stats: true }); // replay the last turn, then follow
+```
+
+The client reconnects by itself, and each open session resumes from the last lines it received.
+
 ## Stats
 
 ```tsx

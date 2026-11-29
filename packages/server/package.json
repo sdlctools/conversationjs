@@ -1,0 +1,59 @@
+{
+    "name": "@conversationjs/server",
+    "version": "0.1.0",
+    "description": "Serve Claude Code session logs to the browser, live: the session list with each session's state, and any session streamed as it is written. Node; pairs with @conversationjs/core and @conversationjs/react.",
+    "keywords": [
+        "claude",
+        "claude-code",
+        "transcript",
+        "jsonl",
+        "live",
+        "websocket",
+        "sse",
+        "server"
+    ],
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sdlctools/conversationjs.git",
+        "directory": "packages/server"
+    },
+    "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/server#readme",
+    "bugs": {
+        "url": "https://github.com/sdlctools/conversationjs/issues"
+    },
+    "type": "module",
+    "sideEffects": false,
+    "engines": {
+        "node": ">=20.19"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "bin": {
+        "conversationjs": "./dist/cli.js"
+    },
+    "scripts": {
+        "build": "tsdown",
+        "typecheck": "tsc -p .",
+        "prepublishOnly": "npm run build"
+    },
+    "dependencies": {
+        "@conversationjs/core": "0.1.0",
+        "ws": "^8.23.1"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}
