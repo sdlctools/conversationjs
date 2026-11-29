@@ -12,17 +12,17 @@ conversationjs is three packages: `@conversationjs/core`, `/react` and `/server`
 assembled on `feature/live-streaming`: phases 1 and 2 (CVJ-23, CVJ-24), `ARCHITECTURE.md` (CVJ-31), and two fixes are
 merged there. CVJ-32 fixed SSE "write after end". CVJ-33 made PR #3's CI pass: the Node 20.19 job used the removed
 `findSessions`, and a closed `ConversationServer` still accepted WebSocket upgrades, which raced the reconnect test.
-CI now runs Node 22, 24 and 26.
+Then CVJ-34 made Node 24 the minimum everywhere (the user's decision); CI runs 24 and 26.
 
-The epic is pushed, and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
+The epic is pushed up to CVJ-33 (CVJ-34 and the board after it are local, until the user asks to push), and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
 
-The user was asked which phase 3 card to start, and hasn't answered. **Don't start a phase 3 card before they
-choose.**
+**Next: CVJ-29 (redaction)**, chosen by the user 2026-11-29. Not started. It's a big feature, so per "Planning" below:
+write its design first (a section in `docs/design/live-streaming.md` or its own file), put the open questions to the
+user, and build only once they agree.
 
 **Don't commit `examples/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (untracked). The user put it there
-(2026-11-29) for the next feature, in their words "reducting existing conversation": probably redaction (CVJ-29), possibly
-reducing; confirm. It's a real conversation log, so
-the consent rule below applies. The user has given it for that feature; don't read it for anything else.
+(2026-11-29) as material for CVJ-29 ("reducting existing conversation", confirmed as redaction). It's a real
+conversation log, so the consent rule below applies. The user has given it for that feature; don't read it for anything else.
 
 ## How we work (agreed with the user)
 
@@ -47,30 +47,22 @@ the consent rule below applies. The user has given it for that feature; don't re
 ## Git state (checked 2026-11-29)
 
 - **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `25e001c` (PRs #1 and #2
-  merged). `feature/live-streaming` is pushed and up to date. **PR #3** is open into `development`: the user merges it.
+  merged). `feature/live-streaming` is pushed up to `2170c7a` (CVJ-33 and its handoff); CVJ-34 and later commits are
+  local only. **PR #3** is open into `development`: the user merges it.
 - **Local:** only `feature/live-streaming` besides `main`/`development`; no feature branches, no stash, one worktree.
 - **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
-- **Checks** on `feature/live-streaming` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (110 tests, five
-  runs under full CPU load), `npm run check:packages`, `npm run build:example` and the three `npm pack --dry-run` all 0.
-  CI on PR #3: see `gh pr checks 3`.
+- **Checks** on `feature/live-streaming` (2026-11-29, by exit code, after CVJ-34): `npm run typecheck`, `npm test` (110
+  tests; five runs under full CPU load before CVJ-34), the built-package step from `ci.yml`, `npm run check:packages`,
+  `npm run build:example` and the three `npm pack --dry-run` all 0. CI on PR #3 passed on `2170c7a` (Node 20.19, 22, 24, 26); see `gh pr checks 3` for later pushes.
 
 ## Open decisions (waiting on the user)
 
-1. **Which phase 3 card first?** CVJ-26 (token access), CVJ-28 (several stations on one page), CVJ-29 (redaction),
-   CVJ-27 (TLS, needs CVJ-26), CVJ-30 (viewer app). The user has since added a log for "reducting existing
-   conversation", which may point to CVJ-29 next; confirm before starting.
-   Recommended, not yet agreed: CVJ-28 if seeing the jira-sdlc stations together is the near-term goal (it works over
-   SSH tunnels without CVJ-26); otherwise CVJ-26.
-2. **Keep or drop CVJ-30** (a prebuilt dashboard served by `npx conversationjs serve`, for people with no front end)?
-   The user asked what it was for and got an answer, but didn't decide.
-   Recommended, not yet agreed: keep it as optional P3, or drop it if that audience doesn't matter.
-3. **License holder** (CVJ-5): the three MIT `LICENSE` files say "conversationjs contributors". This blocks
-   publishing (CVJ-6).
-4. **CVJ-22** (the design) is still "review" on the board, although the user approved building on it ("keep the
-   design on this branch and build phase 1 on top of it"). Recommended: mark it done.
-5. **The packages' Node floor.** `engines` says `>=20.19` and a CI job runs the built packages on 20.19, but Node 20
-   reached end of life in 2026-04. Raising the floor to `>=22.12` would drop that job; it's a promise to users, so it
-   needs the user's decision. Not yet asked.
+1. **License holder** (CVJ-5): the three MIT `LICENSE` files say "conversationjs contributors". Asked who should hold
+   the copyright, the user answered "MIT" (2026-11-29), which is already the license. Not resolved: ask whether
+   "conversationjs contributors" stays (then CVJ-5 is done) or a name goes there. This blocks publishing (CVJ-6).
+2. **CVJ-29's design questions**, once written (not yet).
+
+Settled 2026-11-29: CVJ-29 first; CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
 
 ## Done (details in `ARCHITECTURE.md` and git log)
 
@@ -87,14 +79,13 @@ the consent rule below applies. The user has given it for that feature; don't re
 
 ## To do, in order
 
-1. Get the answers to the open decisions above (1 first).
-2. Start the chosen phase 3 card: move it to in-progress on a `feature/CVJ-<n>-<slug>` branch from
-   `feature/live-streaming`, build it, check it by exit code, move it to review, then ask to merge.
-3. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority).
+1. CVJ-29: design, questions to the user, then build it on `feature/CVJ-29-redaction` from `feature/live-streaming`
+   (in-progress → review → ask to merge). Check everything by exit code.
+2. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority).
 
 ## Environment and gotchas
 
-- Node 24 here (development needs ≥ 22.18; the packages promise ≥ 20.19). `npm install` at the root; `npm run build`
+- Node 24 here; Node ≥ 24 is the minimum for development and for the packages (CVJ-34). `npm install` at the root; `npm run build`
   before scripts that import `packages/*/dist`.
 - **Prettier and YAML:** the repo's `.prettierrc` has `tabWidth: 4`, but `ci.yml` is indented 2. Format it with
   `npx prettier --tab-width 2`, or not at all.
