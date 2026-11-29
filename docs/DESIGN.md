@@ -140,10 +140,9 @@ both `package.json` files and react's dependency on core together.
 
 Still open:
 
-1. **License holder.** The MIT `LICENSE` files say "conversationjs contributors". Put in the right name.
-2. **Provenance.** `npm publish --provenance` works only from CI and needs a public repository. It's worth adding when
+1. **Provenance.** `npm publish --provenance` works only from CI and needs a public repository. It's worth adding when
    the repo goes public, along with Changesets if releases become frequent.
-3. **Name and trademark.** The packages describe themselves as replaying _Claude Code_ logs, which is fine, but don't
+2. **Name and trademark.** The packages describe themselves as replaying _Claude Code_ logs, which is fine, but don't
    put "Claude" in a package name without checking Anthropic's brand guidelines.
 
 ## Ideas not built yet
