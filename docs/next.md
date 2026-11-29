@@ -1,28 +1,30 @@
 # Where the work stands, and what comes next
 
-Handoff written 2026-11-29, after phase 2 of live streaming and `ARCHITECTURE.md` were merged into the epic branch;
-updated the same day after the epic was pushed and PR'd (#3) and its CI fixed (CVJ-32, CVJ-33). Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how
-everything fits), then [`docs/design/live-streaming.md`](design/live-streaming.md) (the epic's design), then this
-file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/next.md and continue."**
+Handoff written 2026-11-29 and last updated the same day, when the secrets part of redaction (CVJ-35) was pushed for
+a PR into `development`. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
+[`docs/design/`](design/) (`live-streaming.md`, `redaction.md`), then this file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/next.md and continue."**
 
 ## Where we stopped
 
-conversationjs is three packages: `@conversationjs/core`, `/react` and `/server`, plus the example app. It replays and
-**live-streams** Claude Code session logs as a terminal in the browser, with stats. The **live-streaming epic** is
-assembled on `feature/live-streaming`: phases 1 and 2 (CVJ-23, CVJ-24), `ARCHITECTURE.md` (CVJ-31), and two fixes are
-merged there. CVJ-32 fixed SSE "write after end". CVJ-33 made PR #3's CI pass: the Node 20.19 job used the removed
-`findSessions`, and a closed `ConversationServer` still accepted WebSocket upgrades, which raced the reconnect test.
-Then CVJ-34 made Node 24 the minimum everywhere (the user's decision); CI runs 24 and 26.
+conversationjs is four packages: `@conversationjs/core`, `/react`, `/server` and `/redact`, plus the example app. It
+replays and **live-streams** Claude Code session logs as a terminal in the browser, with stats, and **redacts** a log
+before it's shared.
 
-The epic is pushed (through CVJ-34 and CVJ-5), and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
-
-**Next: CVJ-29 (redaction)**, chosen by the user 2026-11-29. Not started. It's a big feature, so per "Planning" below:
-write its design first (a section in `docs/design/live-streaming.md` or its own file), put the open questions to the
-user, and build only once they agree.
+- **Live streaming** (the epic: CVJ-23, CVJ-24, CVJ-31 to CVJ-34) is in `development`, merged by the user as PR #3
+  (`2ebb245`). Node 24 is the minimum everywhere; CI runs 24 and 26.
+- **Redaction (CVJ-29)** has an agreed design, [`docs/design/redaction.md`](design/redaction.md). It's a standalone
+  tool, a pipeline step before uploading a log, not part of the server. By default it masks only secrets.
+    - **CVJ-35 is done:** the package `@conversationjs/redact`, its secret rules, `--mask` and `--mask-file`, and the
+      `conversationjs-redact` command.
+    - It is on `feature/CVJ-29-redaction`, pushed, with **PR #4** into `development` for the user to merge (CI green): the secrets
+      part only, as the user asked (2026-11-29).
+    - CVJ-36 (the optional layers) is not started: see "Not done yet".
 
 **Don't commit `examples/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (untracked). The user put it there
 (2026-11-29) as material for CVJ-29 ("reducting existing conversation", confirmed as redaction). It's a real
-conversation log, so the consent rule below applies. The user has given it for that feature; don't read it for anything else.
+conversation log, so the consent rule below applies. The user has given it for that feature; don't read it for
+anything else. **It holds a credential:** the contents of a Claude Code `~/.claude/sessions/*.key` file (a
+`peerToken`), twice, which an earlier session read. The redactor masks it; the user was told 2026-11-29.
 
 ## How we work (agreed with the user)
 
@@ -30,11 +32,12 @@ conversation log, so the consent rule below applies. The user has given it for t
   Message attribution: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Pushing:** only when the user asks. Each push so far was asked for; no standing permission.
 - **Branches** (2026-11-29):
-    - A standalone feature: `feature/<slug>` from `development`. Once approved, push it and open a PR into
-      `development` (`gh pr create --base development`).
-    - Part of the live-streaming epic: "create branch for each feature like feature/CVJ-X-slug then when approved
-      merge into feature/live-streaming". Merge with `--no-ff`, mark the card done, delete the branch.
-    - The user merges PRs into `development` themselves (PRs #1 and #2). Never merge a PR; never commit to `main`.
+    - A standalone feature: `feature/<slug>` from `development` (with its card id, as in `feature/CVJ-29-redaction`).
+      Once approved, push it and open a PR into `development` (`gh pr create --base development`).
+    - Part of an epic: "create branch for each feature like feature/CVJ-X-slug then when approved merge into
+      feature/live-streaming" (the live-streaming epic, now merged). Merge with `--no-ff`, mark the card done, delete
+      the branch. The epic then goes into `development` as one PR.
+    - The user merges PRs into `development` themselves (PRs #1, #2 and #3). Never merge a PR; never commit to `main`.
 - **Board:** each piece of work is a card (`CVJ-n`) in `KANBAN.jsonl`: in-progress when its branch starts, review when
   built, done when merged. "Split it into sub-features, so each one will go as a separate issue."
 - **Consent:** "I need to explicitly give consents to read my conversations" (2026-11-29). **Never run the server
@@ -46,20 +49,23 @@ conversation log, so the consent rule below applies. The user has given it for t
 
 ## Git state (checked 2026-11-29)
 
-- **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `25e001c` (PRs #1 and #2
-  merged). `feature/live-streaming` is pushed and up to date with this handoff. **PR #3** is open into `development`: the user merges it.
-- **Local:** only `feature/live-streaming` besides `main`/`development`; no feature branches, no stash, one worktree.
+- **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `2ebb245` (PRs #1, #2 and
+  #3 merged). `feature/CVJ-29-redaction` is pushed, with **PR #4** into `development` open (CI green on Node 24 and 26).
+- **Local:** `feature/CVJ-29-redaction` (CVJ-35 merged in), `development`, `main`. No stash, one worktree.
 - **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
-- **Checks** on `feature/live-streaming` (2026-11-29, by exit code, after CVJ-34): `npm run typecheck`, `npm test` (110
-  tests; five runs under full CPU load before CVJ-34), the built-package step from `ci.yml`, `npm run check:packages`,
-  `npm run build:example` and the three `npm pack --dry-run` all 0. CI on PR #3 passed on `2170c7a` (Node 20.19, 22, 24, 26); see `gh pr checks 3` for later pushes.
+- **Checks** on `feature/CVJ-29-redaction` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (147 tests),
+  `npm run check:packages` (now four packages), `npm run build:example` and the four `npm pack --dry-run` all 0.
 
 ## Open decisions (waiting on the user)
 
-1. **CVJ-29's design questions**, once written (not yet).
+- **PR #4 (redaction, secrets):** the user merges it.
+- **What next** after it: CVJ-36, CVJ-37 (GIF export), or another card. Not asked yet.
+- **A redacted copy of the user's log as a committed example:** "I would, but after we see how it goes" (decision 5
+  in the redaction design). Ask once the user has tried the tool.
 
 Settled 2026-11-29: CVJ-29 first; the LICENSE holder is the user's real name (CVJ-5, done; this unblocks publishing,
-CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
+CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34); redaction is a standalone tool that
+masks only secrets by default, with markers, not fakes.
 
 ## Done (details in `ARCHITECTURE.md` and git log)
 
@@ -72,13 +78,35 @@ CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
 - **server:** ClaudeHome, session state from the logs (working / waiting / idle), Catalog, shared tails, turn index
   (`from: { turns: -N }`), flow control (`lagged`), compression, sub-agents, WebSocket/SSE/HTTP with Host and Origin
   checks, CLI, opt-in Vite plugin.
-- **Docs:** README, package READMEs, `docs/DESIGN.md`, `docs/design/live-streaming.md`, `ARCHITECTURE.md`.
+- **redact** (CVJ-35): known-format and context secret rules with false-alarm filters (placeholders, numbers, paths,
+  code, counts of model tokens), custom patterns, numbered markers, byte-for-byte pass-through of unchanged lines, the
+  `conversationjs-redact` command with a per-rule summary. On the user's 16.7 MB log: 0.41 s, one real credential
+  masked, no false alarms, the player's output unchanged.
+- **Docs:** README, package READMEs, `docs/DESIGN.md`, `docs/design/live-streaming.md`, `docs/design/redaction.md`,
+  `ARCHITECTURE.md`.
 
-## To do, in order
+## Not done yet, in order
 
-1. CVJ-29: design, questions to the user, then build it on `feature/CVJ-29-redaction` from `feature/live-streaming`
-   (in-progress → review → ask to merge). Check everything by exit code.
-2. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority).
+1. **PR #4:** CI passed 2026-11-29. If the user asks for changes, make them on `feature/CVJ-29-redaction`. The merge is theirs.
+2. **CVJ-36, redaction's optional layers** (designed in `docs/design/redaction.md`, "Optional layers"), all off by
+   default:
+    - `--emails` and `--home`;
+    - `--viewable-only`: keep only the record types and fields the parser and presenters read, from one table, with a
+      parity test (the player's output from a redacted log equals the original's). The survey's findings for it are in
+      the design: account ids, file backups, raw API requests;
+    - `--drop images,thinking,tool-results,tool-inputs`, each leaving a visible marker.
+
+    Once the PR is merged, build it on a new `feature/CVJ-36-redact-layers` from `development`, then PR it.
+
+3. **CVJ-37, GIF export in the browser:** researched 2026-11-29 (the card has the findings). Next is a design doc,
+   `docs/design/export.md`, agreed with the user before building.
+4. **A redacted example** of the user's log, if they want one (see "Open decisions").
+5. **Small fix:** `packages/server/tsdown.config.ts` uses `external`, which tsdown now flags as deprecated. Move it to
+   `deps.neverBundle`. It's only a warning; CVJ-35 avoided it in the redact package.
+6. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority):
+    - P1: CVJ-6 (publish 0.1.0, now unblocked by CVJ-5);
+    - P2: CVJ-7, CVJ-8, CVJ-9, CVJ-10, CVJ-18, CVJ-26, CVJ-28;
+    - P3: CVJ-11 to CVJ-14, CVJ-19, CVJ-25, CVJ-27, CVJ-30.
 
 ## Environment and gotchas
 
@@ -93,7 +121,7 @@ CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
 - **Prettier reformats edited files**, so later exact-text edits fail: re-read before editing, or edit after
   formatting. Watch it re-indent fenced blocks inside Markdown list items (a Mermaid diagram was moved to top level
   for this).
-- tsdown emits `.mjs` for the Node platform: the server's config sets `fixedExtension: false`.
+- tsdown emits `.mjs` for the Node platform: the server's and redact's configs set `fixedExtension: false`.
 - In jsdom tests `import.meta.url` isn't a file URL: use `resolve(__dirname, …)`. Tests alias `@conversationjs/core`
   to its source (`vitest.config.ts`), never a stale `dist`.
 - `~/.claude/projects/*` folder names start with `-`: prefix with `./` in shell globs (`ls ./*/x.jsonl`).
@@ -105,8 +133,9 @@ CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
 - **Session-only, gone with this session, nothing needed from them:**
     - dev servers on 127.0.0.1:5180 (`npm run dev`, sessions off) and :5181 (live, reading only `/tmp/cvj-projects`);
     - `/tmp/cvj-projects` (simulated logs), `/tmp/mmd` (a Mermaid renderer used to check `ARCHITECTURE.md`'s diagrams);
-    - `/tmp/ccsurvey` (one-off analysis scripts over the user's real logs, local only), `/tmp/ref-agentloggif` (a clone of
-      the reference project).
+    - `/tmp/ccsurvey` (one-off analysis scripts over the user's real logs, local only), `/tmp/ref-agentloggif/repo` (a
+      clone of the reference project, agent-log-gif);
+    - `/tmp/cvj29` (the log survey and match-shape scripts, and `out/redacted.jsonl`, the user's log redacted).
 - **For the user's other project, not this one:** jira-sdlc-web's `core/run_costs.read_usage` reads per-message usage
   from `claude -p` stream-json. That usage is a start-of-message snapshot (output about 1.6% of real), so `tokens_cost`
   undercounts output. Reported to the user 2026-11-29; whether they filed it there is not known.
