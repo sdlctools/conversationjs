@@ -108,4 +108,4 @@ export {
     type ClientMessage,
     type ErrorCode,
 } from './protocol';
-export { TranscriptClient, type TranscriptClientOptions, type ConnectionState } from './client';
+export { TranscriptClient, webSocketUrl, type TranscriptClientOptions, type ConnectionState } from './client';

@@ -46,14 +46,15 @@ For stills, tests and server rendering, `frameAt(jsonl, ms)` and `finalFrame(jso
 
 ## Sources
 
-| Source                                  |                                                                                             |
-| --------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `fromText(jsonl)`                       | a whole log as a string                                                                     |
-| `fromUrl(url, { follow?, interval? })`  | streamed while it downloads. With `follow`, it keeps polling with `Range` requests          |
-| `fromFile(file)`                        | a picked or dropped `File`, read once                                                       |
-| `fromFileHandle(handle, { interval? })` | **a local file followed as it grows** (File System Access API: Chrome, Edge)                |
-| `fromEventSource(url)`                  | **a log streamed by the tail server** (below); resumes from the last byte after a reconnect |
-| `fromRecords(records)`                  | parsed records, e.g. a scripted session                                                     |
+| Source                                  |                                                                                                                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fromText(jsonl)`                       | a whole log as a string                                                                                                                                                                             |
+| `fromUrl(url, { follow?, interval? })`  | streamed while it downloads. With `follow`, it keeps polling with `Range` requests                                                                                                                  |
+| `fromFile(file)`                        | a picked or dropped `File`, read once                                                                                                                                                               |
+| `fromFileHandle(handle, { interval? })` | **a local file followed as it grows** (File System Access API: Chrome, Edge)                                                                                                                        |
+| `fromEventSource(url)`                  | one session streamed by `@conversationjs/server` (SSE, protocol v1); resumes after a reconnect                                                                                                      |
+| `new TranscriptClient(wsUrl).open(id)`  | **sessions from `@conversationjs/server` over one WebSocket**: the live session list (`client.sessions`, each working / waiting / idle) and any number of sessions, each resuming after a reconnect |
+| `fromRecords(records)`                  | parsed records, e.g. a scripted session                                                                                                                                                             |
 
 A source is `{ live, start(sink) => stop }`, so writing your own (WebSocket, API) is a few lines.
 

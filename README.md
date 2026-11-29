@@ -27,8 +27,14 @@ npm run check:packages   # build + publint + are-the-types-wrong
 ```
 
 **Your own sessions are off by default.** Plain `npm run dev` reads nothing from `~/.claude/projects`. Run
-`npm run dev:sessions` to opt in: the dev server then lists your sessions and streams the one you pick, so you can watch
-a running session live. It serves them to this machine only, and a build never includes the reader.
+`npm run dev:sessions` to opt in. The page then lists your sessions live, each marked working, waiting or idle, and
+streams the one you pick as Claude Code writes it (served to this machine only, never in a build). To try it without
+your own sessions, write a made-up one into a stand-in folder:
+
+```sh
+npm run build -w @conversationjs/core && node scripts/simulate-session.mjs --dir /tmp/cvj-projects --loop &
+CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions
+```
 
 ## Using it
 
@@ -43,27 +49,25 @@ export const Demo = () => {
 };
 ```
 
-Following a session while it runs:
+Following sessions while they run (`@conversationjs/server`):
 
 ```ts
-// vite.config.ts — serves ~/.claude/projects to the dev server's pages, localhost only.
+// vite.config.ts — serves ~/.claude/projects to the dev server's pages, this machine only.
 // Off unless the server is started with CONVERSATIONJS_SESSIONS=1 (or `enabled: true`).
-import { transcriptsVitePlugin } from '@conversationjs/server';
-export default defineConfig({ plugins: [react(), transcriptsVitePlugin()] });
-```
-
-```sh
-CONVERSATIONJS_SESSIONS=1 npx vite   # the opt-in
+import { conversationsVitePlugin } from '@conversationjs/server';
+export default defineConfig({ plugins: [react(), conversationsVitePlugin()] });
 ```
 
 ```tsx
-const live = useMemo(() => fromEventSource(`/__transcripts/sessions/${project}/${id}/stream`), [project, id]);
-const { frame, status } = useTranscriptPlayer(live, { history: 1 }); // replay the last turn, then follow
+const client = useTranscriptClient('/__conversationjs/v1/ws');
+const { sessions } = useLiveSessions(client); // live, each working / waiting / idle
+const source = useLiveSession(client, sessions[0]?.id); // its history, then live
+const { frame } = useTranscriptPlayer(source, { history: 1 }); // replay the last turn, then follow
 return <Terminal frame={frame} />;
 ```
 
-Or without a dev server: `npx conversationjs serve` (port 4777), or follow a file picked in Chromium with
-`fromFileHandle(handle)`.
+Or without a dev server: `npx conversationjs serve` (port 4777) and `useTranscriptClient('ws://127.0.0.1:4777/v1/ws')`,
+or follow a file picked in Chromium with `fromFileHandle(handle)`.
 
 See [`packages/core/README.md`](packages/core/README.md) and [`packages/react/README.md`](packages/react/README.md) for
 the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is packaged this way.

@@ -35,6 +35,14 @@ interface Subscription {
     historyDone: boolean;
 }
 
+/** A WebSocket URL from a relative path or an http(s) URL (`/x/v1/ws` → `ws://host/x/v1/ws` on a page). */
+export const webSocketUrl = (url: string, base: string | undefined = (globalThis as { location?: { href: string } }).location?.href): string => {
+    const absolute = base ? new URL(url, base) : new URL(url);
+    if (absolute.protocol === 'http:') absolute.protocol = 'ws:';
+    else if (absolute.protocol === 'https:') absolute.protocol = 'wss:';
+    return absolute.toString();
+};
+
 export class TranscriptClient {
     private socket: WebSocket | undefined;
     private readonly sessionsById = new Map<string, CatalogEntry>();
@@ -114,7 +122,7 @@ export class TranscriptClient {
         const Implementation = this.options.WebSocket ?? globalThis.WebSocket;
         if (!Implementation) throw new Error('No WebSocket available: pass one in the options');
         this.setState('connecting');
-        const socket = new Implementation(this.url);
+        const socket = new Implementation(webSocketUrl(this.url));
         this.socket = socket;
         socket.onopen = () => {
             this.delay = this.options.reconnect?.minMs ?? 500;
