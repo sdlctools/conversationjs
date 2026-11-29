@@ -1,6 +1,7 @@
 import type { From, ServerMessage } from '@conversationjs/core';
 import type { Catalog } from './catalog';
 import { FileTail, type TailChunk } from './tail';
+import { TurnIndex } from './turn-index';
 
 /*
   The Hub: subscriptions to session logs. One FileTail per log, shared by
@@ -27,6 +28,8 @@ interface Shared {
     ready: Promise<void>;
     refs: number;
     stopTimer?: ReturnType<typeof setTimeout>;
+    /** Where turns start, built the first time a subscription asks for turns, then kept current. */
+    index?: Promise<TurnIndex>;
 }
 
 export class Hub {
@@ -83,11 +86,23 @@ export class Hub {
         const tail = shared.tail;
         const historyEnd = tail.offset;
         let start = 0;
+        let index: TurnIndex | undefined;
         if (from === 'end') start = historyEnd;
-        else if (typeof from === 'object') {
+        else if (typeof from === 'object' && 'turns' in from) {
+            index = await this.indexOf(shared);
+            if (closed) return release;
+            start = Math.min(index.startOf(from.turns, historyEnd), historyEnd);
+        } else if (typeof from === 'object') {
             if (from.generation === tail.generation && from.offset >= 0 && from.offset <= historyEnd) start = from.offset;
             else send({ type: 'reset', session, generation: tail.generation });
         }
+        send({
+            type: 'history-start',
+            session,
+            offset: start,
+            generation: tail.generation,
+            skipped: { bytes: start, ...(index ? { turns: index.before(start) } : start === 0 ? { turns: 0 } : {}) },
+        });
         try {
             for await (const chunk of tail.readRange(start, historyEnd, this.options.chunkBytes)) {
                 if (closed) return release;
@@ -103,6 +118,19 @@ export class Hub {
         for (const chunk of held.splice(0)) if (chunk.offset > historyEnd) forward(chunk);
         live = true;
         return release;
+    }
+
+    /** The log's turn index: built once from what is there, then fed by the tail as it grows. */
+    private indexOf(shared: Shared): Promise<TurnIndex> {
+        shared.index ??= (async () => {
+            const index = new TurnIndex();
+            // Lines arriving while the history is scanned are indexed as they come (the index keeps itself sorted).
+            shared.tail.onChunk((chunk) => index.add(chunk.text, chunk.offset - Buffer.byteLength(chunk.text)));
+            const end = shared.tail.offset;
+            for await (const chunk of shared.tail.readRange(0, end)) index.add(chunk.text, chunk.offset - Buffer.byteLength(chunk.text));
+            return index;
+        })();
+        return shared.index;
     }
 
     private acquire(path: string): Shared {

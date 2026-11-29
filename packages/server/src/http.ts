@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { formatResumeToken, parseResumeToken, PROTOCOL_VERSION, type From, type ServerMessage } from '@conversationjs/core';
+import { formatResumeToken, parseFrom, parseResumeToken, PROTOCOL_VERSION, type From, type ServerMessage } from '@conversationjs/core';
 import type { Catalog } from './catalog';
 import type { Hub } from './hub';
 
@@ -10,7 +10,7 @@ import type { Hub } from './hub';
     GET /v1/sessions?limit=100      the catalog's newest sessions
     GET /v1/sessions/:id/log        a log's bytes (Range supported)
     GET /v1/sessions/:id/stream     a session as Server-Sent Events: protocol v1 messages, the event named by
-                                    the message's type; `from=start|end`, and a reconnect resumes from
+                                    the message's type; `from=start|end|turns:-N`, and a reconnect resumes from
                                     Last-Event-ID (the resume token of the last lines received)
 */
 
@@ -53,7 +53,7 @@ export const handleHttp = (req: IncomingMessage, res: ServerResponse, path: stri
     }
     if (parts[3] === 'stream') {
         const token = parseResumeToken(req.headers['last-event-id'] as string | undefined);
-        const from: From = token ?? (query.get('from') === 'end' ? 'end' : 'start');
+        const from: From = token ?? parseFrom(query.get('from')) ?? 'start';
         streamSession(req, res, id, from, ctx);
         return true;
     }

@@ -1,4 +1,4 @@
-import { parseMessage, type ServerMessage } from './protocol';
+import { parseMessage, type ServerMessage, type Skipped } from './protocol';
 import type { RawRecord } from './types';
 
 /*
@@ -23,6 +23,13 @@ export interface TranscriptSink {
     /** The log is complete. */
     end(): void;
     error(error: unknown): void;
+    /** What the source knows about the stream: e.g. that its history starts after some turns it skipped. */
+    info?(info: StreamInfo): void;
+}
+
+export interface StreamInfo {
+    /** The history doesn't start at the log's beginning: this much came before it. */
+    skipped?: Skipped;
 }
 
 export interface TranscriptSource {
@@ -238,6 +245,13 @@ export const fromEventSource = (url: string, init?: EventSourceInit): Transcript
         source.addEventListener('lines', (event) => {
             const lines = message(event);
             if (lines?.type === 'lines') sink.write(lines.text, { history: lines.history && !historyDone });
+        });
+        let told = false;
+        source.addEventListener('history-start', (event) => {
+            const start = message(event);
+            if (start?.type !== 'history-start' || told) return;
+            told = true;
+            if (start.skipped.bytes > 0) sink.info?.({ skipped: start.skipped });
         });
         source.addEventListener('history-end', () => {
             if (historyDone) return;

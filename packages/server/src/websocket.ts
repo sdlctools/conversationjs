@@ -17,13 +17,13 @@ export interface WebSocketContext {
     hub: Hub;
 }
 
-const isFrom = (value: unknown): value is From =>
-    value === 'start' ||
-    value === 'end' ||
-    (!!value &&
-        typeof value === 'object' &&
-        typeof (value as { offset?: unknown }).offset === 'number' &&
-        typeof (value as { generation?: unknown }).generation === 'string');
+const isFrom = (value: unknown): value is From => {
+    if (value === 'start' || value === 'end') return true;
+    if (!value || typeof value !== 'object') return false;
+    const from = value as { offset?: unknown; generation?: unknown; turns?: unknown };
+    if (typeof from.turns === 'number') return Number.isInteger(from.turns);
+    return typeof from.offset === 'number' && typeof from.generation === 'string';
+};
 
 export const createWebSockets = (ctx: WebSocketContext) => {
     const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });

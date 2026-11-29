@@ -37,8 +37,18 @@ export interface CatalogEntry {
     stateSince?: number;
 }
 
-/** Where a subscription starts: the whole log, only what comes next, or where a previous connection stopped. */
-export type From = 'start' | 'end' | ResumeToken;
+/**
+ * Where a subscription starts: the whole log, only what comes next, the
+ * last N turns (`{ turns: -N }`: from the Nth-last prompt), or where a
+ * previous connection stopped.
+ */
+export type From = 'start' | 'end' | { turns: number } | ResumeToken;
+
+/** What a history left out: the bytes before it, and the turns (prompts) among them, when known. */
+export interface Skipped {
+    bytes: number;
+    turns?: number;
+}
 
 /**
  * Where a client stopped: a byte offset (always at a line boundary) in a
@@ -57,6 +67,8 @@ export type ServerMessage =
     | { type: 'session-added'; session: CatalogEntry }
     | { type: 'session-changed'; session: CatalogEntry }
     | { type: 'session-removed'; id: string }
+    /** Before a subscription's history: where it starts, and what came before it in the log. */
+    | { type: 'history-start'; session: string; offset: number; generation: string; skipped: Skipped }
     /** Whole log lines, from `offset - bytes(text)` to `offset`. `history`: they were in the log when the subscription began. */
     | { type: 'lines'; session: string; text: string; offset: number; generation: string; history: boolean }
     /** Everything that was in the log at subscription time has been sent; what follows is live. */
@@ -80,6 +92,13 @@ export const formatResumeToken = (token: ResumeToken): string => `${token.genera
 export const parseResumeToken = (text: string | null | undefined): ResumeToken | undefined => {
     const match = /^(.+):(\d+)$/.exec(text ?? '');
     return match ? { generation: match[1]!, offset: Number(match[2]) } : undefined;
+};
+
+/** A `from` as one string (an SSE query parameter): `start`, `end`, `turns:-1`. */
+export const parseFrom = (text: string | null | undefined): From | undefined => {
+    if (text === 'start' || text === 'end') return text;
+    const turns = /^turns:(-?\d+)$/.exec(text ?? '');
+    return turns ? { turns: Number(turns[1]) } : undefined;
 };
 
 /** Parses a message from the other side; undefined when it isn't one. */

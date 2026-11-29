@@ -33,6 +33,8 @@ interface Subscription {
     from: From;
     token?: ResumeToken;
     historyDone: boolean;
+    /** The first history-start was passed on (a resume's is about the resume, not the session). */
+    told: boolean;
 }
 
 /** A WebSocket URL from a relative path or an http(s) URL (`/x/v1/ws` → `ws://host/x/v1/ws` on a page). */
@@ -85,7 +87,7 @@ export class TranscriptClient {
             live: true,
             label: session,
             start: (sink) => {
-                const subscription: Subscription = { sink, from: options.from ?? 'start', historyDone: false };
+                const subscription: Subscription = { sink, from: options.from ?? 'start', historyDone: false, told: false };
                 this.subscriptions.set(session, subscription);
                 this.send({ type: 'subscribe', session, from: subscription.from });
                 return () => {
@@ -166,6 +168,13 @@ export class TranscriptClient {
             case 'session-removed':
                 this.sessionsById.delete(message.id);
                 return this.sortSessions();
+            case 'history-start': {
+                const subscription = this.subscriptions.get(message.session);
+                if (!subscription || subscription.told) return;
+                subscription.told = true;
+                if (message.skipped.bytes > 0) subscription.sink.info?.({ skipped: message.skipped });
+                return;
+            }
             case 'lines': {
                 const subscription = this.subscriptions.get(message.session);
                 if (!subscription) return;

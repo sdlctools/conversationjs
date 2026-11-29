@@ -8,6 +8,7 @@ import { Catalog } from '../src/catalog';
 import { ClaudeHome } from '../src/claude-home';
 import { Hub } from '../src/hub';
 import { readLogInfo, stateOf } from '../src/log-info';
+import { TurnIndex } from '../src/turn-index';
 import { conversationsVitePlugin, serve } from '../src/server';
 
 // A fake ~/.claude/projects, written the way Claude Code writes it.
@@ -163,7 +164,7 @@ describe('the hub', () => {
         await hub.subscribe('s1', 'start', a.send);
         await hub.subscribe('s1', 'start', b.send);
         expect(hub.openTails).toBe(1);
-        expect(a.messages.map((m) => m.type)).toEqual(['lines', 'history-end']);
+        expect(a.messages.map((m) => m.type)).toEqual(['history-start', 'lines', 'history-end']);
         const more = reply('three');
         appendFileSync(path, more);
         await until(() => a.text().endsWith(more) && b.text().endsWith(more));
@@ -208,6 +209,60 @@ describe('the hub', () => {
         expect(hub.openTails).toBe(1);
         stop();
         await until(() => hub.openTails === 0);
+    });
+});
+
+describe('the turn index', () => {
+    it('finds where each prompt of the main conversation starts, by the parser’s rules', () => {
+        const lines = [
+            prompt('first'),
+            reply('ok', 'tool_use'),
+            line({ type: 'user', timestamp: at(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'x' }] } }),
+            line({ type: 'user', timestamp: at(), message: { role: 'user', content: '<command-name>/model</command-name>' } }),
+            line({ type: 'user', isSidechain: true, timestamp: at(), message: { role: 'user', content: 'a sub-agent’s prompt' } }),
+            line({ type: 'user', isMeta: true, timestamp: at(), message: { role: 'user', content: 'caveat' } }),
+            prompt('second'),
+        ];
+        const index = new TurnIndex();
+        index.add(lines.join(''), 0);
+        const second = Buffer.byteLength(lines.slice(0, 6).join(''));
+        expect(index.turns).toBe(2);
+        expect(index.startOf(-1, 1e9)).toBe(second);
+        expect(index.startOf(-2, 1e9)).toBe(0);
+        expect(index.startOf(-5, 1e9)).toBe(0);
+        expect(index.before(second)).toBe(1);
+    });
+});
+
+describe('opening a session at its last turns', () => {
+    it('sends only the last turns, says what it skipped, and keeps the index current as the log grows', async () => {
+        const dir = projectsDir();
+        const earlier = prompt('one') + reply('done one') + turnEnd() + prompt('two') + reply('done two') + turnEnd();
+        const last = prompt('three') + reply('working', 'tool_use');
+        const path = writeLog(dir, 's1', earlier + last);
+        const catalog = new Catalog(new ClaudeHome(dir), FAST);
+        await catalog.start();
+        const hub = new Hub(catalog, FAST);
+        closers.push(
+            () => hub.close(),
+            () => catalog.stop(),
+        );
+
+        const messages: ServerMessage[] = [];
+        await hub.subscribe('s1', { turns: -1 }, (m) => messages.push(m));
+        expect(messages[0]).toMatchObject({
+            type: 'history-start',
+            offset: Buffer.byteLength(earlier),
+            skipped: { bytes: Buffer.byteLength(earlier), turns: 2 },
+        });
+        expect(messages.flatMap((m) => (m.type === 'lines' ? [m.text] : [])).join('')).toBe(last);
+
+        appendFileSync(path, reply('done three') + turnEnd() + prompt('four'));
+        await until(() => messages.some((m) => m.type === 'lines' && m.text.includes('four')));
+        const again: ServerMessage[] = [];
+        await hub.subscribe('s1', { turns: -1 }, (m) => again.push(m));
+        expect(again[0]).toMatchObject({ type: 'history-start', skipped: { turns: 3 } });
+        expect(again.flatMap((m) => (m.type === 'lines' ? [m.text] : [])).join('')).toContain('four');
     });
 });
 

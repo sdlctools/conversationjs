@@ -1,6 +1,7 @@
 import { TranscriptParser } from './parser';
 import { charCount, hashString, markdownLines, plainLines, revealLines, truncate } from './text';
 import { BUILTIN_TOOLS, DEFAULT_LIMITS, moreLine, presentTool, toolContext, type Limits, type ToolPresenters } from './tools';
+import type { Skipped } from './protocol';
 import type { TranscriptSource } from './sources';
 import { StatsTracker, type StatsOptions } from './stats';
 import type { Frame, Line, RawRecord, SessionMeta, Status, ToolEvent, TranscriptEvent } from './types';
@@ -267,6 +268,9 @@ export class Player {
     /** What went wrong reading the source, if anything. */
     error: unknown = undefined;
 
+    /** The source's history started after this much of the log (e.g. `from: { turns: -1 }`): what the replay doesn't show. */
+    skipped: Skipped | undefined;
+
     /** Start reading `source` into this player; the function returned stops it. */
     connect(source: TranscriptSource): () => void {
         return source.start({
@@ -276,6 +280,12 @@ export class Player {
             end: () => this.end(),
             error: (error) => {
                 this.error = error;
+                this.notify();
+            },
+            info: (info) => {
+                if (!info.skipped) return;
+                this.skipped = info.skipped;
+                this.stats?.skip(info.skipped);
                 this.notify();
             },
         });

@@ -45,6 +45,7 @@ export {
     type TranscriptSink,
     type FollowOptions,
     type UrlOptions,
+    type StreamInfo,
 } from './sources';
 export { scriptToRecords, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep } from './script';
 export {
@@ -100,6 +101,8 @@ export {
     formatResumeToken,
     parseResumeToken,
     parseMessage,
+    parseFrom,
+    type Skipped,
     type SessionState,
     type CatalogEntry,
     type From,
