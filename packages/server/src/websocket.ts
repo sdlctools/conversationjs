@@ -74,7 +74,10 @@ export const createWebSockets = (ctx: WebSocketContext, marks: WaterMarks = {}) 
                         return send({ type: 'error', code: 'bad-request', message: 'subscribe needs a session and a valid from' });
                     }
                     unsubscribe(message.session);
-                    subscriptions.set(message.session, ctx.hub.subscribe(message.session, message.from ?? 'start', send, flow));
+                    subscriptions.set(
+                        message.session,
+                        ctx.hub.subscribe(message.session, message.from ?? 'start', send, flow, { subagents: message.subagents === true }),
+                    );
                     return;
                 }
                 case 'unsubscribe':

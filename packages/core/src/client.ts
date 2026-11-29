@@ -38,6 +38,7 @@ interface Subscription {
     historyDone: boolean;
     /** The first history-start was passed on (a resume's is about the resume, not the session). */
     told: boolean;
+    subagents: boolean;
 }
 
 /** A WebSocket URL from a relative path or an http(s) URL (`/x/v1/ws` → `ws://host/x/v1/ws` on a page). */
@@ -85,14 +86,20 @@ export class TranscriptClient {
     }
 
     /** A session as a source: its history from `from` (default the start), then live. */
-    open(session: string, options: { from?: From } = {}): TranscriptSource {
+    open(session: string, options: { from?: From; subagents?: boolean } = {}): TranscriptSource {
         return {
             live: true,
             label: session,
             start: (sink) => {
-                const subscription: Subscription = { sink, from: options.from ?? 'start', historyDone: false, told: false };
+                const subscription: Subscription = {
+                    sink,
+                    from: options.from ?? 'start',
+                    subagents: options.subagents === true,
+                    historyDone: false,
+                    told: false,
+                };
                 this.subscriptions.set(session, subscription);
-                this.send({ type: 'subscribe', session, from: subscription.from });
+                this.send({ type: 'subscribe', session, from: subscription.from, ...(subscription.subagents ? { subagents: true } : {}) });
                 return () => {
                     if (this.subscriptions.get(session) !== subscription) return;
                     this.subscriptions.delete(session);
@@ -134,7 +141,14 @@ export class TranscriptClient {
             this.setState('open');
             if (this.options.catalog !== false) this.send({ type: 'watch-catalog', limit: this.options.catalogLimit ?? 100 });
             // Every open session resumes where it stopped (or starts as asked, if it never received anything).
-            for (const [session, subscription] of this.subscriptions) this.send({ type: 'subscribe', session, from: subscription.token ?? subscription.from });
+            for (const [session, subscription] of this.subscriptions) {
+                this.send({
+                    type: 'subscribe',
+                    session,
+                    from: subscription.token ?? subscription.from,
+                    ...(subscription.subagents ? { subagents: true } : {}),
+                });
+            }
         };
         socket.onmessage = (event) => this.receive(parseMessage<ServerMessage>(event.data));
         socket.onclose = () => {
@@ -181,8 +195,13 @@ export class TranscriptClient {
             case 'lines': {
                 const subscription = this.subscriptions.get(message.session);
                 if (!subscription) return;
-                subscription.token = { offset: message.offset, generation: message.generation };
                 // After the first history, a resume's catch-up is new to this sink: it plays as live.
+                // A sub-agent's lines don't move the session's resume token: their offsets are their own file's.
+                if (message.agent) {
+                    subscription.sink.write(message.text, { history: message.history && !subscription.historyDone, agent: message.agent });
+                    return;
+                }
+                subscription.token = { offset: message.offset, generation: message.generation };
                 subscription.sink.write(message.text, { history: message.history && !subscription.historyDone });
                 return;
             }

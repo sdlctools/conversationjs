@@ -2,7 +2,7 @@ import { isSubagentRecord, TranscriptParser } from './parser';
 import { addUsage, contextWindowOf, emptyUsage, promptTokens, requestCost, type PriceTable, type TokenUsage } from './pricing';
 import type { Skipped } from './protocol';
 import type { TranscriptSource } from './sources';
-import type { RawRecord, SessionMeta, TranscriptEvent } from './types';
+import type { AgentRef, RawRecord, SessionMeta, TranscriptEvent } from './types';
 
 /*
   A conversation's figures: tokens, API-equivalent cost, the context's size
@@ -345,9 +345,9 @@ export class StatsTracker {
         });
     }
 
-    /** Feed JSONL text, in any chunks. */
-    write(chunk: string): void {
-        this.parser.write(chunk);
+    /** Feed JSONL text, in any chunks; `agent`: a sub-agent's log (its requests count as sub-agents'). */
+    write(chunk: string, options: { agent?: AgentRef } = {}): void {
+        this.parser.write(chunk, options);
     }
 
     /** Feed records already parsed. */
@@ -377,7 +377,7 @@ export class StatsTracker {
     /** Read `source` into the tracker; the function returned stops it. */
     connect(source: TranscriptSource, onError?: (error: unknown) => void): () => void {
         return source.start({
-            write: (chunk) => this.write(chunk),
+            write: (chunk, options) => this.write(chunk, { agent: options?.agent }),
             records: (records) => this.addRecords(records),
             historyEnd: () => {},
             end: () => this.end(),

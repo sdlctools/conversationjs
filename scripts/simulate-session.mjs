@@ -10,7 +10,7 @@
 // in project "-work-stepline", pausing between records as their timestamps say (divided by --speed).
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scriptToRecords } from '../packages/core/dist/index.js';
+import { scriptToLogs } from '../packages/core/dist/index.js';
 
 const args = process.argv.slice(2);
 const flag = (name, fallback) => {
@@ -30,6 +30,24 @@ const script = {
             prompt: 'Add retries to the image import job, with a test',
             steps: [
                 { say: "I'll read the job first.", after: 3 },
+                {
+                    agent: 'Find the tests that cover the import job',
+                    type: 'Explore',
+                    after: 2,
+                    steps: [
+                        { tool: 'Glob', input: { pattern: 'src/**/*.test.ts' }, detail: { numFiles: 14 }, after: 2 },
+                        {
+                            tool: 'Grep',
+                            input: { pattern: 'importImages', path: '/work/stepline/src' },
+                            detail: { mode: 'files_with_matches', numFiles: 2 },
+                            after: 2,
+                        },
+                        { tool: 'Read', input: { file_path: '/work/stepline/src/jobs/importImages.test.ts' }, lines: 31, after: 2 },
+                        { tool: 'Read', input: { file_path: '/work/stepline/src/jobs/fixtures.ts' }, lines: 18, after: 2 },
+                        { say: 'One test file covers the job; it has no retry case yet.', after: 2 },
+                    ],
+                    result: 'src/jobs/importImages.test.ts covers the job; no retry case yet.',
+                },
                 { tool: 'Read', input: { file_path: '/work/stepline/src/jobs/importImages.ts' }, lines: 48, after: 2 },
                 {
                     tool: 'Edit',
@@ -80,21 +98,46 @@ do {
     mkdirSync(project, { recursive: true });
     const path = join(project, `${id}.jsonl`);
     // Stamped from now, so the server sees a session written in real time.
-    const records = scriptToRecords({ ...script, sessionId: id, start: Date.now() });
+    const logs = scriptToLogs({ ...script, sessionId: id, start: Date.now() });
     writeFileSync(path, '');
-    console.log(`writing ${path} (${records.length} records, speed ×${speed})`);
+    // Every record, into its own log (the session's, or a sub-agent's beside it), in the order of its time.
+    const writes = [
+        ...logs.main.map((record) => ({ record, path })),
+        ...logs.agents.flatMap((agent) => {
+            const dir = join(project, id, 'subagents');
+            return agent.records.map((record, index) => ({
+                record,
+                path: join(dir, `agent-${agent.id}.jsonl`),
+                // Claude Code writes an agent's .meta.json (its call, its description) when it starts.
+                meta:
+                    index === 0
+                        ? {
+                              dir,
+                              file: join(dir, `agent-${agent.id}.meta.json`),
+                              body: { toolUseId: agent.toolUseId, description: agent.description, agentType: agent.agentType },
+                          }
+                        : undefined,
+            }));
+        }),
+    ]
+        .map((write, order) => ({ ...write, order, ts: write.record.timestamp ? Date.parse(write.record.timestamp) : undefined }))
+        .sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0) || a.order - b.order);
+    console.log(`writing ${path} (${logs.main.length} records, ${logs.agents.length} sub-agent(s), speed ×${speed})`);
     let previous;
-    for (const record of records) {
-        const ts = record.timestamp ? Date.parse(record.timestamp) : undefined;
-        if (previous !== undefined && ts !== undefined) await sleep(Math.max(0, ts - previous) / speed);
-        if (ts !== undefined) previous = ts;
+    for (const write of writes) {
+        if (previous !== undefined && write.ts !== undefined) await sleep(Math.max(0, write.ts - previous) / speed);
+        if (write.ts !== undefined) previous = write.ts;
+        if (write.meta) {
+            mkdirSync(write.meta.dir, { recursive: true });
+            writeFileSync(write.meta.file, JSON.stringify(write.meta.body));
+        }
         // Claude Code appends a line at a time; now and then a line arrives in two writes.
-        const line = `${JSON.stringify(record)}\n`;
+        const line = `${JSON.stringify(write.record)}\n`;
         if (line.length > 400 && Math.random() < 0.3) {
-            appendFileSync(path, line.slice(0, 200));
+            appendFileSync(write.path, line.slice(0, 200));
             await sleep(30);
-            appendFileSync(path, line.slice(200));
-        } else appendFileSync(path, line);
+            appendFileSync(write.path, line.slice(200));
+        } else appendFileSync(write.path, line);
     }
     console.log(`finished ${id}`);
     if (loop) await sleep(5000);

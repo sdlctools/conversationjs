@@ -1,3 +1,5 @@
+import type { AgentRef } from './types';
+
 /*
   Protocol v1: what crosses the wire between @conversationjs/server and the
   browser (docs/design/live-streaming.md). Transport-agnostic: the same
@@ -70,7 +72,16 @@ export type ServerMessage =
     /** Before a subscription's history: where it starts, and what came before it in the log. */
     | { type: 'history-start'; session: string; offset: number; generation: string; skipped: Skipped }
     /** Whole log lines, from `offset - bytes(text)` to `offset`. `history`: they were in the log when the subscription began. */
-    | { type: 'lines'; session: string; text: string; offset: number; generation: string; history: boolean }
+    | {
+          type: 'lines';
+          session: string;
+          text: string;
+          offset: number;
+          generation: string;
+          history: boolean;
+          /** Lines of a sub-agent's log (subscriptions with `subagents`): which one, and its call. Its offsets are its own file's. */
+          agent?: AgentRef;
+      }
     /** Everything that was in the log at subscription time has been sent; what follows is live. */
     | { type: 'history-end'; session: string; offset: number; generation: string }
     /**
@@ -89,7 +100,8 @@ export type ClientMessage =
     /** Send the newest `limit` sessions, then every change. */
     | { type: 'watch-catalog'; limit?: number }
     | { type: 'unwatch-catalog' }
-    | { type: 'subscribe'; session: string; from?: From }
+    /** `subagents`: also the session's sub-agents' logs, tagged with their `agent`. */
+    | { type: 'subscribe'; session: string; from?: From; subagents?: boolean }
     | { type: 'unsubscribe'; session: string };
 
 /** A resume token as one string (an SSE event id): `generation:offset`. */

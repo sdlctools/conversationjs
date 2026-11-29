@@ -241,6 +241,52 @@ describe('a slow reader', () => {
     });
 });
 
+describe('sub-agents', () => {
+    it('streams a session’s sub-agents’ logs tagged with their calls, history then live, and ones that start later', async () => {
+        const dir = projectsDir();
+        writeLog(dir, 's1', prompt('survey it') + reply('starting an agent', 'tool_use'));
+        const agents = join(dir, '-work-app', 's1', 'subagents');
+        mkdirSync(agents, { recursive: true });
+        const agentLine = (text: string, agentId: string) =>
+            line({
+                type: 'assistant',
+                isSidechain: true,
+                agentId,
+                timestamp: at(),
+                message: { id: `m${++n}`, role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text }] },
+            });
+        writeFileSync(join(agents, 'agent-a1.meta.json'), JSON.stringify({ toolUseId: 'toolu_1', description: 'Survey' }));
+        writeFileSync(join(agents, 'agent-a1.jsonl'), agentLine('reading', 'a1'));
+        const catalog = new Catalog(new ClaudeHome(dir), FAST);
+        await catalog.start();
+        const hub = new Hub(catalog, { ...FAST, agentPollMs: 50 });
+        closers.push(
+            () => hub.close(),
+            () => catalog.stop(),
+        );
+
+        const messages: ServerMessage[] = [];
+        await hub.subscribe('s1', 'start', (m) => messages.push(m), undefined, { subagents: true });
+        const agentLines = () =>
+            messages.flatMap((m) =>
+                m.type === 'lines' && m.agent
+                    ? [`${m.agent.id}/${m.agent.toolUseId}/${m.history}: ${JSON.parse(m.text.trim().split('\n').at(-1)!).message.content[0].text}`]
+                    : [],
+            );
+        await until(() => agentLines().length === 1);
+        expect(agentLines()).toEqual(['a1/toolu_1/true: reading']);
+
+        appendFileSync(join(agents, 'agent-a1.jsonl'), agentLine('found it', 'a1'));
+        await until(() => agentLines().length === 2);
+        writeFileSync(join(agents, 'agent-a2.meta.json'), JSON.stringify({ toolUseId: 'toolu_2' }));
+        writeFileSync(join(agents, 'agent-a2.jsonl'), agentLine('second agent', 'a2'));
+        await until(() => agentLines().length === 3);
+        expect(agentLines()).toEqual(['a1/toolu_1/true: reading', 'a1/toolu_1/false: found it', 'a2/toolu_2/true: second agent']);
+        // The session's own lines carry no agent, and its resume token isn't moved by the agents'.
+        expect(messages.filter((m) => m.type === 'lines' && !m.agent)).toHaveLength(1);
+    });
+});
+
 describe('the turn index', () => {
     it('finds where each prompt of the main conversation starts, by the parser’s rules', () => {
         const lines = [

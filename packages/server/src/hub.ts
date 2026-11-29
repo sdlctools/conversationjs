@@ -1,4 +1,5 @@
-import type { From, ServerMessage } from '@conversationjs/core';
+import type { AgentRef, From, ServerMessage } from '@conversationjs/core';
+import type { AgentFile } from './claude-home';
 import type { Catalog } from './catalog';
 import { FileTail, type TailChunk } from './tail';
 import { TurnIndex } from './turn-index';
@@ -33,6 +34,8 @@ export interface HubOptions {
     chunkBytes?: number;
     /** Poll interval for tails, in ms (default 1000). */
     pollMs?: number;
+    /** How often to look for new sub-agents of a subscribed session, in ms (default 1000). */
+    agentPollMs?: number;
 }
 
 interface Shared {
@@ -61,7 +64,13 @@ export class Hub {
      * Subscribes `send` to a session's log from `from`. Resolves to the
      * function that ends the subscription.
      */
-    async subscribe(session: string, from: From, send: (message: ServerMessage) => void, flow?: Flow): Promise<() => void> {
+    async subscribe(
+        session: string,
+        from: From,
+        send: (message: ServerMessage) => void,
+        flow?: Flow,
+        options: { subagents?: boolean } = {},
+    ): Promise<() => void> {
         const file = await this.catalog.file(session);
         if (!file) {
             send({ type: 'error', code: 'not-found', message: `No session ${session}`, session });
@@ -71,11 +80,13 @@ export class Hub {
         let closed = false;
         let live = false;
         const held: TailChunk[] = [];
+        let stopAgents: (() => void) | undefined;
         const release = () => {
             if (closed) return;
             closed = true;
             stopChunks();
             stopResets();
+            stopAgents?.();
             this.release(file.path);
         };
         // Where this subscriber has got to (for `lagged`).
@@ -145,7 +156,85 @@ export class Hub {
         send({ type: 'history-end', session, offset: historyEnd, generation: tail.generation });
         for (const chunk of held.splice(0)) if (chunk.offset > historyEnd) forward(chunk);
         live = true;
+        if (options.subagents)
+            stopAgents = this.followAgents(file.project, session, start === 0 ? 0 : await this.timeAt(tail, start), send, flow, () => closed);
         return release;
+    }
+
+    /** When the record at `offset` was written (ms since the epoch); 0 if it can't be read. */
+    private async timeAt(tail: FileTail, offset: number): Promise<number> {
+        for await (const chunk of tail.readRange(offset, Math.min(tail.offset, offset + 256 * 1024))) {
+            const first = chunk.text.slice(0, chunk.text.indexOf('\n'));
+            try {
+                const ts = Date.parse((JSON.parse(first) as { timestamp?: string }).timestamp ?? '');
+                return Number.isFinite(ts) ? ts : 0;
+            } catch {
+                return 0;
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * Streams a session's sub-agents' logs — those written since `since` —
+     * tagged with their `agent`, and the ones that appear while it runs.
+     * Each is followed through the shared tails, history then live.
+     */
+    private followAgents(
+        project: string,
+        session: string,
+        since: number,
+        send: (message: ServerMessage) => void,
+        flow: Flow | undefined,
+        closed: () => boolean,
+    ): () => void {
+        const following = new Map<string, () => void>();
+        let stopped = false;
+        const follow = async (agent: AgentFile) => {
+            const ref: AgentRef = { id: agent.id, ...(agent.toolUseId ? { toolUseId: agent.toolUseId } : {}) };
+            const shared = this.acquire(agent.path);
+            let live = false;
+            const held: TailChunk[] = [];
+            const lines = (chunk: TailChunk, history: boolean) =>
+                send({ type: 'lines', session, text: chunk.text, offset: chunk.offset, generation: chunk.generation, history, agent: ref });
+            const stopChunks = shared.tail.onChunk((chunk) => (live ? lines(chunk, false) : held.push(chunk)));
+            following.set(agent.id, () => {
+                stopChunks();
+                this.release(agent.path);
+            });
+            try {
+                await shared.ready;
+                await shared.tail.read();
+                const end = shared.tail.offset;
+                for await (const chunk of shared.tail.readRange(0, end, this.options.chunkBytes)) {
+                    if (flow) await flow.wait();
+                    if (stopped || closed()) return;
+                    lines(chunk, true);
+                }
+                for (const chunk of held.splice(0)) if (chunk.offset > end) lines(chunk, false);
+                live = true;
+            } catch {
+                // an agent's log that can't be read is left out; the session goes on
+            }
+        };
+        const look = async () => {
+            if (stopped || closed()) return;
+            for (const agent of await this.catalog.home.subagentsOf(project, session)) {
+                if (following.has(agent.id) || agent.mtime < since) continue;
+                following.set(agent.id, () => {});
+                void follow(agent);
+            }
+        };
+        void look();
+        // New sub-agents start while the session runs: look again now and then.
+        const timer = setInterval(() => void look(), this.options.agentPollMs ?? 1000);
+        timer.unref?.();
+        return () => {
+            stopped = true;
+            clearInterval(timer);
+            for (const stop of following.values()) stop();
+            following.clear();
+        };
     }
 
     /** The log's turn index: built once from what is there, then fed by the tail as it grows. */

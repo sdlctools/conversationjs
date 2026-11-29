@@ -1,4 +1,4 @@
-import type { RawContentBlock, RawRecord, SessionMeta, ToolEvent, ToolResult, TranscriptEvent } from './types';
+import type { AgentRef, RawContentBlock, RawRecord, SessionMeta, SubagentActivity, ToolEvent, ToolResult, TranscriptEvent } from './types';
 
 /*
   Reads a Claude Code session log, a chunk at a time, into events.
@@ -143,16 +143,77 @@ export class TranscriptParser {
     constructor(private readonly options: ParserOptions = {}) {}
 
     /** Feed raw text; complete lines are parsed, a trailing partial line waits for the rest. */
-    write(chunk: string): ParserChange {
-        this.buffer += chunk;
-        let newline = this.buffer.indexOf('\n');
+    write(chunk: string, options: { agent?: AgentRef } = {}): ParserChange {
+        // Each log has its own partial line: a sub-agent's chunks interleave with the main log's.
+        const key = options.agent?.id ?? '';
+        if (options.agent?.toolUseId) this.linkAgent(options.agent.id, options.agent.toolUseId);
+        let buffer = (key ? this.agentBuffers.get(key) : this.buffer) ?? '';
+        buffer += chunk;
+        let newline = buffer.indexOf('\n');
         while (newline !== -1) {
-            const line = this.buffer.slice(0, newline);
-            this.buffer = this.buffer.slice(newline + 1);
+            const line = buffer.slice(0, newline);
+            buffer = buffer.slice(newline + 1);
             this.line(line);
-            newline = this.buffer.indexOf('\n');
+            newline = buffer.indexOf('\n');
         }
+        if (key) this.agentBuffers.set(key, buffer);
+        else this.buffer = buffer;
         return this.drain();
+    }
+
+    /** A sub-agent's activity, by its id (filled as its log is read, whether or not its call is known yet). */
+    readonly subagents = new Map<string, SubagentActivity>();
+    private readonly agentBuffers = new Map<string, string>();
+    /** Sub-agent id → the call that started it. */
+    private readonly agentCalls = new Map<string, string>();
+    private readonly agentMessages = new Set<string>();
+
+    /** Ties a sub-agent to its `Agent` call: its activity shows on that call from now on. */
+    private linkAgent(agentId: string, toolUseId: string) {
+        this.agentCalls.set(agentId, toolUseId);
+        const tool = this.tools.get(toolUseId);
+        const activity = this.subagents.get(agentId);
+        if (tool && activity && tool.subagent !== activity) {
+            tool.subagent = activity;
+            this.touch(tool);
+        }
+    }
+
+    /** A record from a sub-agent's log: what it did, onto its activity (and its call, once known). */
+    private subagentRecord(record: RawRecord) {
+        const agentId = typeof record.agentId === 'string' ? record.agentId : undefined;
+        if (!agentId || record.type !== 'assistant') return;
+        let activity = this.subagents.get(agentId);
+        if (!activity) {
+            activity = { id: agentId, tools: [], tokens: 0 };
+            this.subagents.set(agentId, activity);
+        }
+        const ts = record.timestamp ? Date.parse(record.timestamp) : Number.NaN;
+        if (Number.isFinite(ts)) {
+            activity.startTs ??= ts;
+            activity.endTs = ts;
+        }
+        const message = record.message;
+        const id = message?.id;
+        if (id && !this.agentMessages.has(id) && typeof message?.usage?.output_tokens === 'number') {
+            this.agentMessages.add(id);
+            activity.tokens += message.usage.output_tokens;
+        }
+        const content = Array.isArray(message?.content) ? message.content : [];
+        for (const block of content) {
+            if (block.type === 'tool_use' && typeof block.name === 'string') {
+                activity.tools.push({
+                    name: block.name,
+                    input: (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>,
+                });
+            }
+        }
+        const call = this.agentCalls.get(agentId);
+        const tool = call ? this.tools.get(call) : undefined;
+        if (tool) {
+            tool.subagent = activity;
+            this.touch(tool);
+        }
     }
 
     /** The log is complete: parse any last line without a newline and close an open turn. */
@@ -220,7 +281,7 @@ export class TranscriptParser {
 
     private normalise(record: RawRecord) {
         this.readMeta(record);
-        if (isSubagentRecord(record)) return;
+        if (isSubagentRecord(record)) return this.subagentRecord(record);
 
         const parsedTs = record.timestamp ? Date.parse(record.timestamp) : Number.NaN;
         const ts = Number.isFinite(parsedTs) ? parsedTs : this.lastTs;
@@ -335,6 +396,9 @@ export class TranscriptParser {
                     const result: ToolResult = { text, isError: block.is_error === true, images, ts };
                     if (record.toolUseResult !== undefined) result.detail = record.toolUseResult;
                     tool.result = result;
+                    // An Agent call's result names its sub-agent: the link, for logs read without the server's tags.
+                    const agentId = (record.toolUseResult as { agentId?: unknown } | undefined)?.agentId;
+                    if (typeof agentId === 'string') this.linkAgent(agentId, tool.toolUseId);
                     this.touch(tool);
                 }
                 return;

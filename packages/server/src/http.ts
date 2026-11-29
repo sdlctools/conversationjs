@@ -12,7 +12,7 @@ import type { Hub } from './hub';
     GET /v1/sessions?limit=100      the catalog's newest sessions
     GET /v1/sessions/:id/log        a log's bytes (Range supported)
     GET /v1/sessions/:id/stream     a session as Server-Sent Events: protocol v1 messages, the event named by
-                                    the message's type; `from=start|end|turns:-N`, and a reconnect resumes from
+                                    the message's type; `from=start|end|turns:-N`, `subagents=1`, and a reconnect resumes from
                                     Last-Event-ID (the resume token of the last lines received)
 */
 
@@ -57,7 +57,7 @@ export const handleHttp = (req: IncomingMessage, res: ServerResponse, path: stri
     if (parts[3] === 'stream') {
         const token = parseResumeToken(req.headers['last-event-id'] as string | undefined);
         const from: From = token ?? parseFrom(query.get('from')) ?? 'start';
-        streamSession(req, res, id, from, ctx);
+        streamSession(req, res, id, from, ctx, /^(1|true)$/.test(query.get('subagents') ?? ''));
         return true;
     }
     json(res, 404, { error: 'Not found' });
@@ -85,7 +85,7 @@ const sendLog = async (req: IncomingMessage, res: ServerResponse, id: string, ct
     createReadStream(file.path, { start: 0, end: Math.max(0, file.size - 1) }).pipe(res);
 };
 
-const streamSession = (req: IncomingMessage, res: ServerResponse, id: string, from: From, ctx: HttpContext) => {
+const streamSession = (req: IncomingMessage, res: ServerResponse, id: string, from: From, ctx: HttpContext, subagents = false) => {
     // gzip when the browser takes it (they all do), flushed after every event so nothing waits in the compressor.
     const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) ? createGzip({ flush: constants.Z_SYNC_FLUSH }) : undefined;
     res.writeHead(200, {
@@ -119,7 +119,7 @@ const streamSession = (req: IncomingMessage, res: ServerResponse, id: string, fr
     );
     send({ type: 'hello', protocol: PROTOCOL_VERSION, server: '@conversationjs/server', capabilities: ['sse'] });
     let stop: (() => void) | undefined;
-    void ctx.hub.subscribe(id, from, send, flow).then((release) => {
+    void ctx.hub.subscribe(id, from, send, flow, { subagents: subagents }).then((release) => {
         if (gone) release();
         else stop = release;
     });

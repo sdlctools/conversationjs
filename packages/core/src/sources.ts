@@ -1,5 +1,5 @@
 import { parseMessage, type ServerMessage, type Skipped } from './protocol';
-import type { RawRecord } from './types';
+import type { AgentRef, RawRecord } from './types';
 
 /*
   Sources: where a log comes from. A source pushes text into a sink — any
@@ -14,8 +14,8 @@ import type { RawRecord } from './types';
 */
 
 export interface TranscriptSink {
-    /** Raw JSONL text. `history` marks what was already in the log when it was opened. */
-    write(chunk: string, options?: { history?: boolean }): void;
+    /** Raw JSONL text. `history` marks what was already in the log when it was opened; `agent`, a sub-agent's log. */
+    write(chunk: string, options?: { history?: boolean; agent?: AgentRef }): void;
     /** Parsed records (for scripted sessions and APIs that hand over objects). */
     records?(records: readonly RawRecord[], options?: { history?: boolean }): void;
     /** Everything that was in the log at the start has been written. */
@@ -244,7 +244,7 @@ export const fromEventSource = (url: string, init?: EventSourceInit): Transcript
         const message = (event: Event) => (event instanceof MessageEvent ? parseMessage<ServerMessage>(event.data) : undefined);
         source.addEventListener('lines', (event) => {
             const lines = message(event);
-            if (lines?.type === 'lines') sink.write(lines.text, { history: lines.history && !historyDone });
+            if (lines?.type === 'lines') sink.write(lines.text, { history: lines.history && !historyDone, ...(lines.agent ? { agent: lines.agent } : {}) });
         });
         let told = false;
         source.addEventListener('history-start', (event) => {

@@ -47,7 +47,7 @@ export {
     type UrlOptions,
     type StreamInfo,
 } from './sources';
-export { scriptToRecords, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep } from './script';
+export { scriptToRecords, scriptToLogs, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep, type ScriptAgentLog } from './script';
 export {
     markdownLines,
     inlineSpans,
