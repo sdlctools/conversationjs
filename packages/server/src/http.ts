@@ -2,6 +2,8 @@ import { createReadStream } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { formatResumeToken, parseFrom, parseResumeToken, PROTOCOL_VERSION, type From, type ServerMessage } from '@conversationjs/core';
 import type { Catalog } from './catalog';
+import { constants, createGzip } from 'node:zlib';
+import { flowFor, type WaterMarks } from './flow';
 import type { Hub } from './hub';
 
 /*
@@ -24,6 +26,7 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
 export interface HttpContext {
     catalog: Catalog;
     hub: Hub;
+    marks?: WaterMarks;
 }
 
 /** Handles a request under the base path (`path` without it); false if it isn't one of ours. */
@@ -83,28 +86,48 @@ const sendLog = async (req: IncomingMessage, res: ServerResponse, id: string, ct
 };
 
 const streamSession = (req: IncomingMessage, res: ServerResponse, id: string, from: From, ctx: HttpContext) => {
+    // gzip when the browser takes it (they all do), flushed after every event so nothing waits in the compressor.
+    const gzip = /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) ? createGzip({ flush: constants.Z_SYNC_FLUSH }) : undefined;
     res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-store, no-transform',
         Connection: 'keep-alive',
         'X-Accel-Buffering': 'no',
+        ...(gzip ? { 'Content-Encoding': 'gzip' } : {}),
     });
-    res.write('retry: 2000\n\n');
-    const send = (message: ServerMessage) => {
-        const id = message.type === 'lines' || message.type === 'history-end' ? `id: ${formatResumeToken(message)}\n` : '';
-        res.write(`${id}event: ${message.type}\ndata: ${JSON.stringify(message)}\n\n`);
+    gzip?.pipe(res);
+    const out = gzip ?? res;
+    const write = (text: string) => {
+        out.write(text);
+        gzip?.flush(constants.Z_SYNC_FLUSH);
     };
+    write('retry: 2000\n\n');
+    const send = (message: ServerMessage) => {
+        const eventId = message.type === 'lines' || message.type === 'history-end' ? `id: ${formatResumeToken(message)}\n` : '';
+        write(`${eventId}event: ${message.type}\ndata: ${JSON.stringify(message)}\n\n`);
+        // Fell behind: end the response; EventSource reconnects with the last id it got and resumes from there.
+        if (message.type === 'lagged') {
+            if (gzip) gzip.end();
+            else res.end();
+        }
+    };
+    let gone = false;
+    const flow = flowFor(
+        () => res.writableLength + (gzip?.writableLength ?? 0),
+        () => !gone,
+        ctx.marks,
+    );
     send({ type: 'hello', protocol: PROTOCOL_VERSION, server: '@conversationjs/server', capabilities: ['sse'] });
     let stop: (() => void) | undefined;
-    let gone = false;
-    void ctx.hub.subscribe(id, from, send).then((release) => {
+    void ctx.hub.subscribe(id, from, send, flow).then((release) => {
         if (gone) release();
         else stop = release;
     });
-    const heartbeat = setInterval(() => res.write(': keep-alive\n\n'), 15_000);
+    const heartbeat = setInterval(() => write(': keep-alive\n\n'), 15_000);
     req.on('close', () => {
         gone = true;
         clearInterval(heartbeat);
         stop?.();
+        gzip?.end();
     });
 };

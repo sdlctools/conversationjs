@@ -212,6 +212,35 @@ describe('the hub', () => {
     });
 });
 
+describe('a slow reader', () => {
+    it('gets its history no faster than it takes it, and is told when it falls behind live', async () => {
+        const dir = projectsDir();
+        const path = writeLog(dir, 's1', Array.from({ length: 40 }, (_, i) => reply(`line ${i} `.padEnd(200, '.'))).join(''));
+        const catalog = new Catalog(new ClaudeHome(dir), FAST);
+        await catalog.start();
+        const hub = new Hub(catalog, { ...FAST, chunkBytes: 1024 });
+        closers.push(
+            () => hub.close(),
+            () => catalog.stop(),
+        );
+
+        let waits = 0;
+        let full = false;
+        const messages: ServerMessage[] = [];
+        await hub.subscribe('s1', 'start', (m) => messages.push(m), { wait: async () => void (waits += 1), full: () => full });
+        const chunks = messages.filter((m) => m.type === 'lines').length;
+        expect(chunks).toBeGreaterThan(5);
+        expect(waits).toBe(chunks);
+
+        const end = messages.find((m) => m.type === 'history-end') as Extract<ServerMessage, { type: 'history-end' }>;
+        full = true;
+        appendFileSync(path, reply('one too many'));
+        await until(() => messages.some((m) => m.type === 'lagged'));
+        expect(messages.at(-1)).toEqual({ type: 'lagged', session: 's1', offset: end.offset, generation: end.generation });
+        await until(() => hub.openTails === 0);
+    });
+});
+
 describe('the turn index', () => {
     it('finds where each prompt of the main conversation starts, by the parser’s rules', () => {
         const lines = [
@@ -297,6 +326,22 @@ describe('the server: HTTP, SSE and the WebSocket', () => {
             socket.on('error', () => {});
         });
         expect(refused).toBe(403);
+    });
+
+    it('compresses: gzip over SSE, permessage-deflate over the WebSocket', async () => {
+        const { url } = await start();
+        const controller = new AbortController();
+        closers.push(() => controller.abort());
+        const sse = await fetch(`${url}/v1/sessions/s1/stream`, { signal: controller.signal, headers: { 'Accept-Encoding': 'gzip' } });
+        expect(sse.headers.get('content-encoding')).toBe('gzip');
+        const extensions = await new Promise<string>((done) => {
+            const socket = new WebSocketImpl(`${url.replace('http', 'ws')}/v1/ws`);
+            socket.on('open', () => {
+                done(socket.extensions);
+                socket.close();
+            });
+        });
+        expect(extensions).toContain('permessage-deflate');
     });
 
     it('streams one session as Server-Sent Events', async () => {

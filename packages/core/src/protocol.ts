@@ -73,6 +73,12 @@ export type ServerMessage =
     | { type: 'lines'; session: string; text: string; offset: number; generation: string; history: boolean }
     /** Everything that was in the log at subscription time has been sent; what follows is live. */
     | { type: 'history-end'; session: string; offset: number; generation: string }
+    /**
+     * The client fell behind (its connection couldn't take the live lines as
+     * fast as they came): the subscription ended at `offset`. Subscribe again
+     * from this token to catch up.
+     */
+    | { type: 'lagged'; session: string; offset: number; generation: string }
     /** The file was truncated or replaced: what was received no longer applies. Subscribe again from the start. */
     | { type: 'reset'; session: string; generation: string }
     | { type: 'error'; code: ErrorCode; message: string; session?: string };

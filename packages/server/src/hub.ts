@@ -14,6 +14,18 @@ import { TurnIndex } from './turn-index';
   nothing is lost or repeated.
 */
 
+/**
+ * How a subscriber's connection is doing, so the Hub sends no faster than
+ * it is read: `wait()` resolves when the connection can take more (the
+ * history waits on it before each chunk); `full()` says live lines are
+ * piling up (the subscription then ends with `lagged`, and the client
+ * resumes from where it stopped). Without one, sends are never held back.
+ */
+export interface Flow {
+    wait(): Promise<void>;
+    full(): boolean;
+}
+
 export interface HubOptions {
     /** Keep a tail this long after its last subscriber leaves, in ms (default 5000): a reload re-subscribes cheaply. */
     graceMs?: number;
@@ -49,7 +61,7 @@ export class Hub {
      * Subscribes `send` to a session's log from `from`. Resolves to the
      * function that ends the subscription.
      */
-    async subscribe(session: string, from: From, send: (message: ServerMessage) => void): Promise<() => void> {
+    async subscribe(session: string, from: From, send: (message: ServerMessage) => void, flow?: Flow): Promise<() => void> {
         const file = await this.catalog.file(session);
         if (!file) {
             send({ type: 'error', code: 'not-found', message: `No session ${session}`, session });
@@ -66,8 +78,19 @@ export class Hub {
             stopResets();
             this.release(file.path);
         };
-        const forward = (chunk: TailChunk) =>
+        // Where this subscriber has got to (for `lagged`).
+        let sent = 0;
+        const forward = (chunk: TailChunk) => {
+            if (closed) return;
+            if (flow?.full()) {
+                // The connection can't keep up: end here, and let the client resume from what it has.
+                send({ type: 'lagged', session, offset: sent, generation: chunk.generation });
+                release();
+                return;
+            }
+            sent = chunk.offset;
             send({ type: 'lines', session, text: chunk.text, offset: chunk.offset, generation: chunk.generation, history: false });
+        };
         const stopChunks = shared.tail.onChunk((chunk) => (live ? forward(chunk) : held.push(chunk)));
         const stopResets = shared.tail.onReset((generation) => {
             held.length = 0;
@@ -104,8 +127,12 @@ export class Hub {
             skipped: { bytes: start, ...(index ? { turns: index.before(start) } : start === 0 ? { turns: 0 } : {}) },
         });
         try {
+            sent = start;
             for await (const chunk of tail.readRange(start, historyEnd, this.options.chunkBytes)) {
+                // No faster than the connection takes it: a 15 MB history doesn't pile up in memory.
+                if (flow) await flow.wait();
                 if (closed) return release;
+                sent = chunk.offset;
                 send({ type: 'lines', session, text: chunk.text, offset: chunk.offset, generation: chunk.generation, history: true });
             }
         } catch {
@@ -114,6 +141,7 @@ export class Hub {
             return () => {};
         }
         if (closed) return release;
+        sent = historyEnd;
         send({ type: 'history-end', session, offset: historyEnd, generation: tail.generation });
         for (const chunk of held.splice(0)) if (chunk.offset > historyEnd) forward(chunk);
         live = true;

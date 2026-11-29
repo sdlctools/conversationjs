@@ -258,6 +258,8 @@ export const fromEventSource = (url: string, init?: EventSourceInit): Transcript
             historyDone = true;
             sink.historyEnd();
         });
+        // Falling behind needs nothing here: the server ends the stream at the last lines sent, and EventSource
+        // reconnects by itself with their id (Last-Event-ID), resuming from them.
         source.addEventListener('reset', () => {
             sink.error(new Error('The log was truncated or replaced; open it again'));
             source.close();

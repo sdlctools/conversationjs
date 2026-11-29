@@ -18,6 +18,9 @@ import type { TranscriptSink, TranscriptSource } from './sources';
 
 export type ConnectionState = 'connecting' | 'open' | 'closed';
 
+/** How long to let a lagging connection drain before catching up. */
+const LAG_RETRY_MS = 250;
+
 export interface TranscriptClientOptions {
     /** A WebSocket implementation (default: the global one). */
     WebSocket?: typeof WebSocket;
@@ -190,6 +193,19 @@ export class TranscriptClient {
                 if (subscription.historyDone) return;
                 subscription.historyDone = true;
                 subscription.sink.historyEnd();
+                return;
+            }
+            case 'lagged': {
+                // The connection couldn't keep up: the server ended the subscription at this token. Catch up from it
+                // a moment later; what was missed comes as history, paced by the server.
+                const subscription = this.subscriptions.get(message.session);
+                if (!subscription) return;
+                subscription.token = { offset: message.offset, generation: message.generation };
+                const retry = setTimeout(() => {
+                    if (this.subscriptions.get(message.session) === subscription)
+                        this.send({ type: 'subscribe', session: message.session, from: subscription.token! });
+                }, LAG_RETRY_MS);
+                (retry as { unref?: () => void }).unref?.();
                 return;
             }
             case 'reset': {
