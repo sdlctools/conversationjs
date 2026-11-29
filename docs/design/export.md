@@ -1,13 +1,24 @@
-# Export: a conversation as a GIF, in the browser (CVJ-37)
+# Export: a conversation as a GIF, in the browser and on the command line (CVJ-37)
 
 Status: **draft, not agreed.** The open questions at the end wait on the user. Nothing is built yet beyond a throwaway
 spike (below), which is not in the repo.
 
+## Decisions (the user)
+
+1. **Two versions, browser and command line** (2026-11-29): "we will develop a browser version as well as server-side
+   version. Like people who want to make this online, then they can make it online. If they prefer to do it in their
+   local PC, … there's a server-side utility, just like the … site we referenced, but our implementation."
+
 ## What it is
 
-A page takes a session log and produces an animated GIF of it playing, as the `Terminal` shows it. It runs entirely
-in the browser: no server, no upload, no Python. The GIF is something to put in a README, an issue or a chat, where a
-live player can't go.
+A session log goes in, and an animated GIF of it playing, as the `Terminal` shows it, comes out. The GIF is something
+to put in a README, an issue or a chat, where a live player can't go. It comes in two versions with one
+implementation:
+
+- **In the browser,** for a site that offers export online: no server, no upload, no Python. The log never leaves the
+  visitor's machine.
+- **On the command line** (`conversationjs-export`), for people who'd rather do it on their own PC, as
+  agent-log-gif's command does, but ours.
 
 The reference is agent-log-gif (github.com/ysamlan/agent-log-gif): Python and Pillow, whose web version runs that
 Python in Pyodide and shrinks the output with gifsicle-wasm (GPL) in a separate worker. Ours is TypeScript only, and
@@ -91,24 +102,50 @@ What it added:
 ### A package of its own: `@conversationjs/export`
 
 - **Depends on `@conversationjs/core` only.** `react` and `redact` don't depend on it, and it doesn't depend on them.
-- **Platform-neutral at its centre**, like `redact`'s library: it draws on any 2D context it is given (an
-  `OffscreenCanvas` in the browser; `@napi-rs/canvas` in Node, later) and returns bytes.
+- **Platform-neutral at its centre**, like `redact`'s library: the same code makes the frames, draws them and encodes
+  the GIF in a browser Worker and in Node. Only the edges differ (below).
 - **Its parts:**
     - `frames(player, { fps, from, to })`: the distinct frames and how long each is shown, from the player's virtual
       clock.
-    - `drawFrame(ctx, frame, layout, theme)`: one frame on a canvas.
+    - `drawFrame(frame, layout, theme, pixels)`: one frame into an RGBA buffer (see "Drawing" below).
     - `GifWriter`: the GIF's container (header, palette, frames at an offset, delays, loop), with gifenc's LZW for the
       pixels.
     - `exportGif(jsonl, options) → Promise<Blob>`, for the browser: runs all of the above in a Web Worker (the page
       stays responsive), reports progress, and can be cancelled (`AbortSignal`).
+- **`conversationjs-export`, its command** (Node), as `redact` has `conversationjs-redact`:
+  `conversationjs-export session.jsonl -o session.gif --turns 3 --theme light`. The same options as the page. It uses
+  the processes the machine has for a long session (the segments the trial proved), and can mask secrets first by
+  piping through `conversationjs-redact`.
 - **In `@conversationjs/react`:** `useGifExport()`, the state of an export (progress, the result, errors) around
   `exportGif`. `react` gets `export` as an optional peer dependency, so an app that doesn't export pays nothing.
 - **In the example app:** an "Export GIF" page with the session picked or dropped in, the options below, a progress
   bar, a preview of the result and a download.
 
-### One theme for the DOM and the canvas
+### Drawing: the same pixels everywhere
 
-Today the colours live only in `styles.css` (`--cvj-*`), which the canvas can't read in a Worker. Proposed: the
+With two versions, drawing text through the platform's canvas has two costs. Chrome, Firefox, Safari and a Node canvas
+each anti-alias text differently, so the same log would make slightly different GIFs. And Node would need a native
+canvas package: the one tried, `@napi-rs/canvas`, leaks the pixels it returns (the trial above).
+
+Proposed instead: **a terminal is a grid of cells, so frames are drawn from a glyph atlas.**
+
+- Each glyph is rasterized once, as an alpha mask per style (regular, bold, italic) and font size. A frame is the
+  cells' backgrounds plus the glyphs' masks tinted with their colour, written into an RGBA buffer by plain TypeScript.
+- **The atlas for the common characters is made at build time and shipped** (ASCII, Latin-1, box drawing, arrows,
+  Claude Code's glyphs), so the browser and Node draw them identically and Node needs no native package for them.
+- **Other characters** (CJK, emoji, rarer symbols) are rasterized on first use by the platform's canvas
+  (`OffscreenCanvas` in the browser; in Node an optional canvas package, or a box if there is none), wide ones over
+  two cells.
+- **The palette becomes exact:** the only colours are the theme's, and each foreground over each background at a
+  fixed number of alpha steps. Every pixel's palette index is known, with no colour search and no cache (the trial's
+  nondeterminism goes away).
+- It is also fast: only the rows that changed are drawn, and there's no per-frame readback from a canvas.
+
+To try before building: draw the sample from an atlas and compare with the canvas spike (looks, speed, size).
+
+### One theme for the DOM and the GIF
+
+Today the colours live only in `styles.css` (`--cvj-*`), which neither a Worker nor Node can read. Proposed: the
 themes become data in `core` (`THEMES.dark`, `THEMES.light`: colours, font, line height), the one source.
 `styles.css` keeps its custom properties, and a test checks that they equal the data, so they can't drift apart. An
 app's own `--cvj-*` overrides keep working for the DOM; for the GIF they are passed as a theme object.
@@ -116,10 +153,9 @@ app's own `--cvj-*` overrides keep working for the DOM; for the GIF they are pas
 ### Font
 
 The GIF has to look the same on every machine, so the font is bundled, not taken from the system. A monospace font,
-subset to the characters the transcript can contain plus Claude Code's glyphs, loaded in the Worker with `FontFace`.
-Candidates: JetBrains Mono (OFL; already the second choice in `--cvj-font`) or DejaVu Sans Mono (what the spike used;
-covers the most glyphs). A character the font lacks falls back to the system font, drawn in its cell so it can't
-shift the columns.
+rendered into the atlas at build time. Candidates: JetBrains Mono (OFL; already the second choice in `--cvj-font`) or
+DejaVu Sans Mono (what the spike used; covers the most glyphs). A character the font lacks falls back as above, drawn
+in its cell so it can't shift the columns.
 
 ### Options
 
@@ -140,23 +176,28 @@ CVJ-36 is built, "Hide my home directory".
 ### Not in the first version
 
 - **MP4/WebM** via WebCodecs (mediabunny, MPL-2.0): much smaller files, but not everywhere a GIF works.
-- **Node** (a `conversationjs-export` command) via `@napi-rs/canvas`: the same renderer, a different canvas.
 - **The verb's shimmer:** drawn in plain accent colour, as the DOM does with `prefers-reduced-motion`.
 
 ## Proposed split into issues
 
 1. The theme as data in `core`, with the test that keeps `styles.css` in step.
-2. The renderer: wrapping, layout, `drawFrame`, the bundled font; checked against the DOM `Terminal` by snapshots.
+2. The renderer: wrapping, layout, the glyph atlas and its build step, the font, `drawFrame`; checked against the DOM
+   `Terminal` by snapshots.
 3. The encoder: `frames`, the theme palette, `GifWriter` with offsets; checked by decoding its output.
-4. The browser part: the Worker, `exportGif`, progress and cancelling; `useGifExport` in `react`.
-5. The example page, with "Mask secrets first".
+4. The command, `conversationjs-export`: options, segments in parallel, progress on stderr.
+5. The browser part: the Worker (several for long exports), `exportGif`, progress and cancelling; `useGifExport` in
+   `react`.
+6. The example page, with "Mask secrets first".
+
+1–3 are shared; 4 and 5 are the two versions and can go in either order.
 
 ## Open questions (for the user)
 
-1. **First version:** the browser only, as the card says (Node and video later)? Or Node too from the start?
+1. ~~First version: browser only?~~ Answered: both versions (Decisions, 1). Still open: **the glyph atlas** (Drawing,
+   above) instead of drawing text with the platform's canvas. Agreed, after a short trial of it?
 2. **The theme moves into `core`** as data, with `styles.css` checked against it. Agreed?
 3. **The font:** JetBrains Mono or DejaVu Sans Mono, or another?
 4. **What an export takes by default:** the last N turns, and how many? (On your session: the last turn 1 MB, the
    last 3 turns 6.3 MB, the whole 73 MB.)
-5. **Issues and branches:** five sub-issues (above), each on its own `feature/CVJ-n-…` branch merged into
+5. **Issues and branches:** six sub-issues (above), each on its own `feature/CVJ-n-…` branch merged into
    `feature/CVJ-37-gif-export`, which then goes to `development` as one PR, as live streaming did?
