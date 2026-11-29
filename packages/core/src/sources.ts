@@ -8,7 +8,7 @@ import type { RawRecord } from './types';
 
   Browser sources live here. A local file can be followed in Chromium
   through the File System Access API (`fromFileHandle`); anywhere else,
-  run the Node tail server (`@conversationjs/core/node`) and use
+  run the Node tail server (`@conversationjs/server`) and use
   `fromEventSource`.
 */
 
@@ -221,7 +221,7 @@ export const fromUrl = (url: string, options: UrlOptions = {}): TranscriptSource
 });
 
 /**
- * **A log streamed by the tail server** (`@conversationjs/core/node`) as
+ * **A log streamed by the tail server** (`@conversationjs/server`) as
  * Server-Sent Events: `history` chunks, `history-end`, then `append` chunks
  * as the file grows. Reconnects resume from the last byte received.
  */

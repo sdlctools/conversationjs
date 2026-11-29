@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { findSessions, projectFolderFor, serveTranscripts } from './index';
+import { findSessions, projectFolderFor, serveTranscripts } from './legacy';
 
 /*
   conversationjs list [--project <cwd>]     the newest session logs

@@ -166,26 +166,10 @@ Checked against Claude Code's own figures on 873 real logs: pricing its token to
 exactly for every run stream, and within 0.2% for session logs (where Haiku 5.5's per-request tiers can't be
 reconstructed from the totals).
 
-## Node: the tail server
+## Serving logs live
 
-```ts
-import { transcriptsVitePlugin, transcriptMiddleware, serveTranscripts, findSessions, tailFile } from '@conversationjs/core/node';
-```
-
-- `transcriptsVitePlugin({ base: '/__transcripts' })` mounts the endpoints on Vite's dev server. **It is off unless
-  opted in.** By default it reads nothing unless the dev server was started with `CONVERSATIONJS_SESSIONS=1`, so
-  having it in a shared config exposes nobody's sessions. Pass `enabled: true | false` to decide in code (from your own
-  flag or Vite's `--mode`). It never runs in a build (`apply: 'serve'`).
-- `transcriptMiddleware()` is connect-style (Express and similar). It serves:
-    - `GET /sessions`: the newest logs (`id`, `project`, `title`, `cwd`, `size`, `mtime`)
-    - `GET /sessions/:project/:id`: a log's text
-    - `GET /sessions/:project/:id/stream`: the log as Server-Sent Events (`history`, `history-end`, then `append`)
-- `npx conversationjs serve [--port 4777]` and `npx conversationjs list [--project <dir>]` do the same from the command
-  line.
-
-**Session logs contain everything a session saw**: code, paths, and anything pasted into a prompt. The server answers
-only requests addressed to localhost (a DNS-rebinding guard), grants CORS only to localhost origins unless you pass
-`allowOrigin`, rejects path traversal, and binds to `127.0.0.1`. Don't expose it beyond your machine.
+The Node side (finding sessions, following a log as it grows, streaming it to a browser) is in
+[`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/server). This package stays free of Node APIs.
 
 ## Credits
 

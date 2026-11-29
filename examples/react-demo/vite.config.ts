@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { sessionsOptedIn, transcriptsVitePlugin } from '../../packages/core/src/node/index.ts';
+import { sessionsOptedIn, transcriptsVitePlugin } from '../../packages/server/src/index.ts';
 
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 

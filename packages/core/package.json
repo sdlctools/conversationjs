@@ -1,7 +1,7 @@
 {
   "name": "@conversationjs/core",
   "version": "0.1.0",
-  "description": "Replay Claude Code session logs (JSONL) as a live terminal: parser, player, sources, and a tail server. Framework-agnostic, zero dependencies.",
+  "description": "Replay Claude Code session logs (JSONL) as a live terminal: parser, player, stats, sources. Framework-agnostic, zero dependencies, runs in the browser and Node.",
   "keywords": [
     "claude",
     "claude-code",
@@ -37,17 +37,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./node": {
-      "types": "./dist/node/index.d.ts",
-      "node": "./dist/node/index.js"
-    },
     "./package.json": "./package.json"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "bin": {
-    "conversationjs": "./dist/node/cli.js"
-  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p .",

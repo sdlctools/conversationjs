@@ -10,6 +10,10 @@ export default defineConfig({
             { test: { name: 'core', root: 'packages/core', environment: 'node', include: ['test/**/*.test.ts'] } },
             {
                 resolve: { alias: { '@conversationjs/core': coreSource } },
+                test: { name: 'server', root: 'packages/server', environment: 'node', include: ['test/**/*.test.ts'] },
+            },
+            {
+                resolve: { alias: { '@conversationjs/core': coreSource } },
                 test: { name: 'react', root: 'packages/react', environment: 'jsdom', include: ['test/**/*.test.tsx'], setupFiles: ['test/setup.ts'] },
             },
         ],

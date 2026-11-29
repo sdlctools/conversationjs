@@ -9,8 +9,9 @@ Inspired by [agent-log-gif](https://github.com/ysamlan/agent-log-gif), which ren
 does the same thing live, in the DOM, and can follow a log as it grows.
 
 ```
-packages/core      @conversationjs/core   parser, player, sources; Node tail server + CLI (zero dependencies)
+packages/core      @conversationjs/core   parser, player, stats, sources (zero dependencies)
 packages/react     @conversationjs/react  useTranscriptPlayer hook, <Terminal>, <TranscriptPlayer>
+packages/server    @conversationjs/server Node: sessions served live to the browser, Vite plugin, CLI
 examples/react-demo                       Vite app: sample, files, URLs, and your own sessions followed live
 fixtures/                                 a made-up session in Claude Code's exact log format
 ```
@@ -47,7 +48,7 @@ Following a session while it runs:
 ```ts
 // vite.config.ts — serves ~/.claude/projects to the dev server's pages, localhost only.
 // Off unless the server is started with CONVERSATIONJS_SESSIONS=1 (or `enabled: true`).
-import { transcriptsVitePlugin } from '@conversationjs/core/node';
+import { transcriptsVitePlugin } from '@conversationjs/server';
 export default defineConfig({ plugins: [react(), transcriptsVitePlugin()] });
 ```
 
@@ -74,9 +75,9 @@ the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is p
   thin package over `core`.
 - **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 20.19 can `require()` ESM, so a CJS build isn't worth the dual
   package hazard.
-- **`exports` maps** with explicit subpaths. `@conversationjs/core` is browser-safe. `@conversationjs/core/node` holds
-  the Node-only parts: the tail server, the session finder, the Vite plugin and the `conversationjs` CLI. That keeps
-  `node:fs` away from browser bundles.
+- **Three packages:** `@conversationjs/core` is browser-safe and runs in Node too, `@conversationjs/react` binds it, and
+  `@conversationjs/server` holds the Node-only parts: the session finder, the live streaming server, the Vite plugin and
+  the `conversationjs` CLI. That keeps `node:fs` away from browser bundles and lets the server take dependencies.
 - **CSS shipped as a file** (`@conversationjs/react/styles.css`), themed with `--cvj-*` custom properties. No CSS-in-JS
   runtime, it is SSR-safe, and it is easy to override.
 - **`'use client'`** is at the top of the React bundle, so it works in React Server Component apps (Next.js).

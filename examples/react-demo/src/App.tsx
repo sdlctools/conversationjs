@@ -392,7 +392,7 @@ const sample = fromUrl('/sample-session.jsonl');
   rows={14} loop theme="light" />`}</pre>
                     <h2>Following a live session</h2>
                     <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
-import { transcriptsVitePlugin } from '@conversationjs/core/node';
+import { transcriptsVitePlugin } from '@conversationjs/server';
 plugins: [react(), transcriptsVitePlugin()]
 
 // in the app

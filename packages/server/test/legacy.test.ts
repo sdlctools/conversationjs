@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findSessions, projectFolderFor, serveTranscripts, sessionsOptedIn, tailFile, transcriptsVitePlugin } from '../src/node/index';
+import { findSessions, projectFolderFor, serveTranscripts, sessionsOptedIn, tailFile, transcriptsVitePlugin } from '../src/legacy';
 
 const root = mkdtempSync(join(tmpdir(), 'conversationjs-'));
 afterAll(() => rmSync(root, { recursive: true, force: true }));

@@ -105,7 +105,8 @@ The tail server sends whole lines only, so byte offsets are line-aligned and UTF
 - npm workspaces: `packages/core`, `packages/react`, `examples/react-demo`. One version for both packages for now.
 - **ESM only** (`"type": "module"`), with `.d.ts`, built with **tsdown**. A dual CJS build isn't worth the dual
   package hazard now that Node ≥ 20.19 can `require()` ESM.
-- `exports`: `@conversationjs/core` (browser-safe), `@conversationjs/core/node` (`node` condition only),
+- `exports`: `@conversationjs/core` (browser-safe), `@conversationjs/server` (Node only; was `core/node` until
+  CVJ-23),
   `@conversationjs/react`, `@conversationjs/react/styles.css`.
 - `@conversationjs/react` has `react >= 18` as a peer and `@conversationjs/core` as a dependency, which it re-exports.
   Its bundle starts with `'use client'`.
