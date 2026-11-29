@@ -105,6 +105,61 @@ What it added:
   that GC never frees (1,000 calls: 135 MB → 1.7 GB). The whole session only fit in segments run by separate
   processes. Not a browser problem (`OffscreenCanvas`), but the Node version must use another canvas or work round it.
 
+### The renderer trial: canvas or glyph atlas (2026-11-29)
+
+Two renderers behind one shared layout, so only the pixels differ:
+
+- **canvas:** the platform's canvas draws each character (`@napi-rs/canvas` here; `OffscreenCanvas` in a browser).
+- **atlas:** no canvas. The font file is parsed (opentype.js, MIT), each glyph is rasterized once by a 100-line
+  anti-aliasing rasterizer in plain JavaScript, and frames are written straight as palette indices. Box-drawing and
+  block characters (`⎿ ─ │ ┌ … ▌ █`) are drawn as shapes, as terminals do. The palette is exact: the theme's colours
+  and each foreground over each background at 9 coverage steps (230 colours).
+
+Both: DejaVu Sans Mono 14 px, 9 px cells, 100×22, 928×608 px, 10 fps, the last 30 turns, 4 processes. Seven logs from
+the user's conversations folder (`…/github-web-viewer/data/conversations`, given by the user for this trial; five
+projects, from the median size up to the largest), redacted first (secrets masked in two), plus the user's log from
+the first trial. Results, GIFs, stills and scripts: `examples/private/gif-export-trial-2/` (gitignored).
+
+| log | size    | turns animated | GIF frames | canvas: GIF | time   | atlas: GIF | time  |
+| --- | ------- | -------------- | ---------- | ----------- | ------ | ---------- | ----- |
+| A   | 0.8 MB  | all (1)        | 1,314      | 7.4 MB      | 5.7 s  | 6.3 MB     | 1.2 s |
+| B   | 1.6 MB  | all (1)        | 826        | 4.7 MB      | 4.8 s  | 4.0 MB     | 1.1 s |
+| C   | 1.9 MB  | all (5)        | 3,520      | 20.6 MB     | 15.4 s | 17.4 MB    | 2.9 s |
+| D   | 3.4 MB  | all (18)       | 8,769      | 54.8 MB     | 24.4 s | 45.8 MB    | 5.2 s |
+| E   | 3.6 MB  | all (23)       | 3,808      | 29.0 MB     | 14.1 s | 24.3 MB    | 3.0 s |
+| F   | 10.3 MB | last 30 of 77  | 5,610      | 39.5 MB     | 17.2 s | 33.2 MB    | 3.9 s |
+| G   | 43 MB   | all (7)        | 6,398      | 31.7 MB     | 21.0 s | 26.8 MB    | 5.1 s |
+| H   | 16.7 MB | all (31)       | 11,736     | 65.4 MB     | 35.3 s | 55.1 MB    | 7.4 s |
+| all |         |                | 41,981     | 253 MB      | 138 s  | 213 MB     | 30 s  |
+
+What it showed:
+
+- **The atlas is 4.6× faster** in wall time (12× in drawing alone: 27 s against 326 s of CPU), **16% smaller**
+  (exact colours compress better than quantized ones), and needs **a sixth of the memory** (at most 377 MB a process
+  against about 1.8 GB, with no leak). Building the atlas costs 6–8 ms a log (80–110 glyphs).
+- **They look the same at normal size.** Up close the atlas's text is a little lighter and softer: it has no hinting.
+  Layout, wrapping and colours are identical (shared). Side by side: `stills/*.png`, canvas left, atlas right.
+- **Neither handles non-Latin text yet** (`stills/unicode.png`):
+    - **Hebrew** (log G translates to Hebrew): the canvas draws it **backwards** (character by character loses the
+      right-to-left order); the atlas has no Hebrew glyphs in DejaVu Sans Mono and draws boxes.
+    - **CJK**: the canvas squeezes each character into one cell; it needs two. The atlas draws boxes.
+    - **Emoji** (`✅ ⏳ 💀 ℹ️`, in F, D and H): the canvas draws them in colour; the atlas draws boxes.
+    - **`⎯`** (vitest's separator lines, in G and H) isn't in DejaVu Sans Mono either: the canvas borrowed it from a
+      system font, the atlas drew boxes. Nor is `⎿`, Claude Code's result marker: the first trial's canvas borrowed it
+      from a CJK font.
+
+    So, whichever renderer is kept, **the shared layout needs the Unicode bidirectional algorithm per line** (a library
+    such as bidi-js) and **East Asian widths** (two cells for wide characters), as the DOM does by itself. The atlas also
+    needs a chain of glyph sources: shapes → the chosen font → bundled fallback fonts (Hebrew, Arabic, CJK) → the
+    platform's canvas for what's left, colour emoji included (a browser's `OffscreenCanvas`; in Node an optional canvas
+    package, a few calls, not one per frame) → a box. Colour emoji need a few palette entries of their own, or a frame's
+    local palette.
+
+- **Counting turns needs care:** the player's `history: N` shows everything at once when a log has N turns or fewer,
+  so the export must count turns first and animate all of them then. And newlines in a multi-line prompt reach the
+  input box; the box should show the last lines, as the DOM's does (up to 4).
+- **The last 30 turns still make large GIFs:** 4–55 MB here, as the first trial predicted (about 20 KB per printed line).
+
 ## Proposed design
 
 ### A package of its own: `@conversationjs/export`
@@ -149,7 +204,7 @@ Proposed instead: **a terminal is a grid of cells, so frames are drawn from a gl
   nondeterminism goes away).
 - It is also fast: only the rows that changed are drawn, and there's no per-frame readback from a canvas.
 
-To try before building: draw the sample from an atlas and compare with the canvas spike (looks, speed, size).
+Tried: see "The renderer trial" above. The atlas was faster, smaller and lighter on memory, and looked the same; both need bidi and wide-character support.
 
 ### One theme for the DOM and the GIF
 
@@ -171,6 +226,9 @@ picker on the page). A character the font lacks falls back as above, drawn in it
   left out or shown already printed (the player's `history` modes). By default the last 30 turns (decision 5), or any number, or `all`; not the whole session by default
   (the real-session trial above).
 - **Speed** and **frames per second** (default 10; measured above: it costs little).
+- **The working verbs:** the player already picks one of 58 per turn ("Clauding…", "Noodling…"), and 8 for "Churned
+  for 25s", the same on every replay. Its `verbs` / `doneVerbs` options become export options (a list, or a file on
+  the command line), so a user can bring their own list.
 - **Size:** columns, rows, font size; the window's title bar on or off; dark or light.
 - **A size estimate before encoding** (lines to print × bytes per line) and a cap that stops an export which grows past
   it, with a message saying which option would help.
@@ -203,4 +261,7 @@ Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
 
 ## Open questions (for the user)
 
-1. **Canvas or glyph atlas**, once both trials are compared (decision 2).
+1. **Canvas or glyph atlas** (decision 2): the trial above and `examples/private/gif-export-trial-2/`. My
+   recommendation: the atlas (faster, smaller, the same pixels everywhere, no native package in Node), with glyph
+   sources falling back to the platform's canvas for what the fonts lack.
+2. **The verb list** the user found: to compare with ours (58 working verbs, 8 done verbs) and adopt as the default.
