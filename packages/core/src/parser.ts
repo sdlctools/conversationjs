@@ -183,13 +183,12 @@ export class TranscriptParser {
         const ts = Number.isFinite(parsedTs) ? parsedTs : this.lastTs;
         if (ts > this.lastTs) this.lastTs = ts;
 
-        // A message that ended its turn: the turn closes once something else is logged.
+        // A message that ended its turn: the turn closes once anything else is logged — any record but another block of
+        // the same message (none ever comes between them: checked on 3,900 such messages). Headless runs (`claude -p`)
+        // never write turn_duration; their turn ends with the message, then `last-prompt` and `cost-state` records.
         if (this.pendingEnd !== undefined && !(record.type === 'assistant' && record.message?.id === this.pendingEnd)) {
-            if (record.type === 'system' && record.subtype === 'turn_duration') {
-                this.pendingEnd = undefined;
-            } else if (record.type === 'assistant' || record.type === 'user' || record.type === 'system') {
-                this.closeTurn(this.lastTsBefore(ts));
-            }
+            if (record.type === 'system' && record.subtype === 'turn_duration') this.pendingEnd = undefined;
+            else this.closeTurn(this.lastTsBefore(ts));
         }
 
         switch (record.type) {

@@ -125,6 +125,17 @@ describe('reading a session log', () => {
         expect(types(atEnd)).toEqual(['prompt', 'text', 'turn-end']);
     });
 
+    it('ends a headless run’s turn at the records Claude Code writes after its last message (no turn_duration)', () => {
+        const parser = new TranscriptParser();
+        parser.addRecords([
+            prompt('a'),
+            say('b', 'end_turn', 'm1'),
+            { type: 'last-prompt' } as RawRecord,
+            { type: 'cost-state', totalCostUSD: 1 } as RawRecord,
+        ]);
+        expect(types(parser)).toEqual(['prompt', 'text', 'turn-end']);
+    });
+
     it('ends a turn after an end_turn message once something else is logged, keeping a later duration', () => {
         const parser = new TranscriptParser();
         parser.addRecords([prompt('a'), say('b', 'end_turn', 'm1')]);
