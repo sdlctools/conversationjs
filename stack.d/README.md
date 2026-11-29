@@ -53,8 +53,8 @@ None. In sessions mode a QA run fills the instance's folder by hand:
 ## Ignored files the app needs
 
 None. The app reads only `CONVERSATIONJS_SESSIONS`, `CONVERSATIONJS_PROJECTS_DIR` and `USE_DIST`, with no secrets.
-`.jst/jira-sdlc-tools.local.env` belongs to jira-sdlc and is never copied. The untracked real log
-`examples/e01fbb94-….jsonl` is never copied.
+`.jst/jira-sdlc-tools.local.env` belongs to jira-sdlc and is never copied. The real log (gitignored)
+`examples/private/e01fbb94-….jsonl` is never copied.
 
 ## Shared services that must already run
 

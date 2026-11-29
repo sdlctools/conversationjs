@@ -20,7 +20,7 @@ before it's shared.
       part only, as the user asked (2026-11-29).
     - CVJ-36 (the optional layers) is not started: see "Not done yet".
 
-**Don't commit `examples/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (untracked). The user put it there
+**Don't commit `examples/private/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (gitignored: `examples/private/` holds the user's private files, ignored by its own `.gitignore`). The user put it there
 (2026-11-29) as material for CVJ-29 ("reducting existing conversation", confirmed as redaction). It's a real
 conversation log, so the consent rule below applies. The user has given it for that feature; don't read it for
 anything else. **It holds a credential:** the contents of a Claude Code `~/.claude/sessions/*.key` file (a
@@ -54,7 +54,7 @@ anything else. **It holds a credential:** the contents of a Claude Code `~/.clau
 - **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `2ebb245` (PRs #1, #2 and
   #3 merged). `feature/CVJ-29-redaction` is pushed, with **PR #4** into `development` open (CI green on Node 24 and 26).
 - **Local:** `feature/CVJ-29-redaction` (CVJ-35 merged in), `development`, `main`. No stash, one worktree.
-- **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
+- **Uncommitted:** nothing. The user's private files (their log, the CVJ-37 trial's GIFs and scripts) are in `examples/private/`, ignored by its own `.gitignore`.
 - **Checks** on `feature/CVJ-29-redaction` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (147 tests),
   `npm run check:packages` (now four packages), `npm run build:example` and the four `npm pack --dry-run` all 0.
 
