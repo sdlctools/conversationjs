@@ -50,7 +50,8 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@conversationjs/core": "0.1.0"
+        "@conversationjs/core": "0.1.0",
+        "ws": "^8.23.1"
     },
     "publishConfig": {
         "access": "public"

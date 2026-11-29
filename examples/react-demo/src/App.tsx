@@ -45,7 +45,7 @@ declare global {
     }
 }
 
-const API = '/__transcripts';
+const API = '/__conversationjs/v1';
 /** Set by vite.config.ts: true only under `npm run dev:sessions`, the opt-in to reading your sessions. */
 declare const __SESSIONS_ENABLED__: boolean;
 const SESSIONS_ENABLED = typeof __SESSIONS_ENABLED__ !== 'undefined' && __SESSIONS_ENABLED__;
@@ -56,7 +56,7 @@ const sourceFor = (choice: Choice): TranscriptSource => {
         case 'sample':
             return fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`);
         case 'session':
-            return fromEventSource(`${API}/sessions/${encodeURIComponent(choice.project)}/${encodeURIComponent(choice.id)}/stream`);
+            return fromEventSource(`${API}/sessions/${encodeURIComponent(choice.id)}/stream`);
         case 'file':
             return fromFile(choice.file);
         case 'handle':
@@ -100,7 +100,7 @@ const useSessions = () => {
         if (!SESSIONS_ENABLED) return;
         fetch(`${API}/sessions?limit=25`)
             .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
-            .then((list: SessionInfo[]) => {
+            .then(({ sessions: list }: { sessions: SessionInfo[] }) => {
                 setSessions(list);
                 setError(undefined);
             })
@@ -392,12 +392,12 @@ const sample = fromUrl('/sample-session.jsonl');
   rows={14} loop theme="light" />`}</pre>
                     <h2>Following a live session</h2>
                     <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
-import { transcriptsVitePlugin } from '@conversationjs/server';
-plugins: [react(), transcriptsVitePlugin()]
+import { conversationsVitePlugin } from '@conversationjs/server';
+plugins: [react(), conversationsVitePlugin()]
 
 // in the app
 const live = useMemo(() =>
-  fromEventSource(\`/__transcripts/sessions/\${project}/\${id}/stream\`), [project, id]);
+  fromEventSource(\`/__conversationjs/v1/sessions/\${id}/stream\`), [id]);
 const { frame } = useTranscriptPlayer(live, { history: 1 });
 return <Terminal frame={frame} />;`}</pre>
                 </div>

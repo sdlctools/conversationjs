@@ -95,3 +95,17 @@ export {
     type CostOptions,
 } from './pricing';
 export { isSubagentRecord, type ParserOptions } from './parser';
+export {
+    PROTOCOL_VERSION,
+    formatResumeToken,
+    parseResumeToken,
+    parseMessage,
+    type SessionState,
+    type CatalogEntry,
+    type From,
+    type ResumeToken,
+    type ServerMessage,
+    type ClientMessage,
+    type ErrorCode,
+} from './protocol';
+export { TranscriptClient, type TranscriptClientOptions, type ConnectionState } from './client';

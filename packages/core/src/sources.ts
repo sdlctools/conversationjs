@@ -1,3 +1,4 @@
+import { parseMessage, type ServerMessage } from './protocol';
 import type { RawRecord } from './types';
 
 /*
@@ -7,8 +8,8 @@ import type { RawRecord } from './types';
   follows a growing log never ends; stopping it is the caller's job.
 
   Browser sources live here. A local file can be followed in Chromium
-  through the File System Access API (`fromFileHandle`); anywhere else,
-  run the Node tail server (`@conversationjs/server`) and use
+  through the File System Access API (`fromFileHandle`); anywhere else, run
+  `@conversationjs/server` and use a `TranscriptClient` (client.ts) or
   `fromEventSource`.
 */
 
@@ -221,36 +222,40 @@ export const fromUrl = (url: string, options: UrlOptions = {}): TranscriptSource
 });
 
 /**
- * **A log streamed by the tail server** (`@conversationjs/server`) as
- * Server-Sent Events: `history` chunks, `history-end`, then `append` chunks
- * as the file grows. Reconnects resume from the last byte received.
+ * **One session streamed by `@conversationjs/server`** over Server-Sent
+ * Events (`<base>/v1/sessions/<id>/stream`, protocol v1): the history, then
+ * live lines. A reconnect resumes from the last lines received (the
+ * browser sends their token as Last-Event-ID). For several sessions at
+ * once, use a `TranscriptClient` (one WebSocket for all).
  */
 export const fromEventSource = (url: string, init?: EventSourceInit): TranscriptSource => ({
     live: true,
     label: url,
     start(sink) {
         const source = new EventSource(url, init);
-        const data = (event: MessageEvent<string>) => {
-            try {
-                return JSON.parse(event.data) as string;
-            } catch {
-                return '';
-            }
-        };
-        source.addEventListener('history', (event) => sink.write(data(event as MessageEvent<string>), { history: true }));
-        source.addEventListener('history-end', () => sink.historyEnd());
-        source.addEventListener('append', (event) => sink.write(data(event as MessageEvent<string>)));
-        source.addEventListener('end', () => {
-            sink.end();
+        let historyDone = false;
+        const message = (event: Event) => (event instanceof MessageEvent ? parseMessage<ServerMessage>(event.data) : undefined);
+        source.addEventListener('lines', (event) => {
+            const lines = message(event);
+            if (lines?.type === 'lines') sink.write(lines.text, { history: lines.history && !historyDone });
+        });
+        source.addEventListener('history-end', () => {
+            if (historyDone) return;
+            historyDone = true;
+            sink.historyEnd();
+        });
+        source.addEventListener('reset', () => {
+            sink.error(new Error('The log was truncated or replaced; open it again'));
             source.close();
         });
-        source.addEventListener('failure', (event) => {
-            sink.error(new Error(data(event as MessageEvent<string>) || 'The tail server failed'));
-            source.close();
+        // The protocol's own error messages arrive as MessageEvents named "error"; the connection's are plain Events.
+        source.addEventListener('error', (event) => {
+            const failure = message(event);
+            if (failure?.type === 'error') {
+                sink.error(new Error(failure.message));
+                source.close();
+            } else if (source.readyState === EventSource.CLOSED) sink.error(new Error(`Lost the connection to ${url}`));
         });
-        source.onerror = () => {
-            if (source.readyState === EventSource.CLOSED) sink.error(new Error(`Lost the connection to ${url}`));
-        };
         return () => source.close();
     },
 });

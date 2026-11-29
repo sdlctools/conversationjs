@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-import { sessionsOptedIn, transcriptsVitePlugin } from '../../packages/server/src/index.ts';
+import { conversationsVitePlugin, sessionsOptedIn } from '../../packages/server/src/index.ts';
 
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -10,7 +10,7 @@ export default defineConfig(({ command, mode }) => {
     // Plain `npm run dev` reads nothing, and a build never can.
     const sessions = command === 'serve' && (mode === 'sessions' || sessionsOptedIn());
     return {
-        plugins: [react(), transcriptsVitePlugin({ base: '/__transcripts', enabled: sessions })],
+        plugins: [react(), conversationsVitePlugin({ base: '/__conversationjs', enabled: sessions })],
         define: { __SESSIONS_ENABLED__: JSON.stringify(sessions) },
         resolve: {
             // Develop against the libraries' sources; `npm run dev:dist` uses their built packages instead.
