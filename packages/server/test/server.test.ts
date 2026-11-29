@@ -1,7 +1,9 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, truncateSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocketImpl from 'ws';
 import { TranscriptClient, type CatalogEntry, type ServerMessage, type TranscriptSink } from '@conversationjs/core';
 import { Catalog } from '../src/catalog';
@@ -9,7 +11,7 @@ import { ClaudeHome } from '../src/claude-home';
 import { Hub } from '../src/hub';
 import { readLogInfo, stateOf } from '../src/log-info';
 import { TurnIndex } from '../src/turn-index';
-import { conversationsVitePlugin, serve } from '../src/server';
+import { conversationsVitePlugin, createConversationServer, serve } from '../src/server';
 
 // A fake ~/.claude/projects, written the way Claude Code writes it.
 const root = mkdtempSync(join(tmpdir(), 'conversationjs-server-'));
@@ -434,31 +436,49 @@ describe('the server: HTTP, SSE and the WebSocket', () => {
         await until(() => all().endsWith(live));
         expect(writes.at(-1)!.history).toBe(false);
 
-        // The server drops every connection; the client reconnects and receives only what it missed, once.
-        running.conversations.close();
+        // The server goes away, dropping every connection; one comes back on the same port, and the client
+        // reconnects and receives only what it missed, once.
+        const port = Number(new URL(url).port);
+        await running.close();
         const missed = reply('missed while down');
         appendFileSync(path, missed);
         const before = all();
-        await new Promise((done) => setTimeout(done, 100));
-        const again = await serve({
-            port: Number(new URL(url).port),
-            projectsDir: (running.conversations.catalog.home as ClaudeHome).projectsDir,
-            ...FAST,
-        }).catch(() => undefined);
-        if (again) closers.push(() => again.close());
-        else
-            await running
-                .close()
-                .then(async () =>
-                    closers.push(
-                        await serve({ port: Number(new URL(url).port), projectsDir: running.conversations.catalog.home.projectsDir, ...FAST }).then(
-                            (s) => () => s.close(),
-                        ),
-                    ),
-                );
+        const again = await serve({ port, projectsDir: running.conversations.catalog.home.projectsDir, ...FAST });
+        closers.push(() => again.close());
         await until(() => all().endsWith(missed), 8000);
         expect(all()).toBe(before + missed);
         expect(historyEnds).toBe(1);
+    }, 15_000);
+
+    it('refuses requests and WebSocket upgrades once closed, on a server of your own', async () => {
+        const dir = projectsDir();
+        writeLog(dir, 's1', prompt('hello') + reply('hi'));
+        const conversations = createConversationServer({ projectsDir: dir, ...FAST });
+        const server = createServer((req, res) => conversations.handleRequest(req, res));
+        server.on('upgrade', (req, socket, head) => void conversations.handleUpgrade(req, socket, head));
+        await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+        closers.push(() => new Promise((done) => (server.closeAllConnections(), server.close(done))));
+        const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        await conversations.ready;
+        expect((await fetch(`${url}/v1/sessions`)).status).toBe(200);
+
+        conversations.close();
+        expect((await fetch(`${url}/v1/sessions`)).status).toBe(503);
+        const upgrade = await new Promise<number>((done) => {
+            const socket = new WebSocketImpl(`${url.replace('http', 'ws')}/v1/ws`);
+            socket.on('unexpected-response', (_req, res) => done(res.statusCode ?? 0));
+            socket.on('open', () => done(101));
+            socket.on('error', () => {});
+        });
+        expect(upgrade).toBe(503);
+    });
+
+    it('leaves nothing running when it can’t listen', async () => {
+        const { url } = await start();
+        const stop = vi.spyOn(Catalog.prototype, 'stop');
+        closers.push(() => stop.mockRestore());
+        await expect(serve({ port: Number(new URL(url).port), projectsDir: projectsDir(), ...FAST })).rejects.toThrow(/EADDRINUSE/);
+        expect(stop).toHaveBeenCalledTimes(1);
     });
 });
 
