@@ -14,7 +14,7 @@ merged there. CVJ-32 fixed SSE "write after end". CVJ-33 made PR #3's CI pass: t
 `findSessions`, and a closed `ConversationServer` still accepted WebSocket upgrades, which raced the reconnect test.
 Then CVJ-34 made Node 24 the minimum everywhere (the user's decision); CI runs 24 and 26.
 
-The epic is pushed up to CVJ-33 (CVJ-34 and the board after it are local, until the user asks to push), and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
+The epic is pushed (through CVJ-34 and CVJ-5), and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
 
 **Next: CVJ-29 (redaction)**, chosen by the user 2026-11-29. Not started. It's a big feature, so per "Planning" below:
 write its design first (a section in `docs/design/live-streaming.md` or its own file), put the open questions to the
@@ -47,8 +47,7 @@ conversation log, so the consent rule below applies. The user has given it for t
 ## Git state (checked 2026-11-29)
 
 - **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `25e001c` (PRs #1 and #2
-  merged). `feature/live-streaming` is pushed up to `2170c7a` (CVJ-33 and its handoff); CVJ-34 and later commits are
-  local only. **PR #3** is open into `development`: the user merges it.
+  merged). `feature/live-streaming` is pushed and up to date with this handoff. **PR #3** is open into `development`: the user merges it.
 - **Local:** only `feature/live-streaming` besides `main`/`development`; no feature branches, no stash, one worktree.
 - **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
 - **Checks** on `feature/live-streaming` (2026-11-29, by exit code, after CVJ-34): `npm run typecheck`, `npm test` (110
@@ -57,12 +56,10 @@ conversation log, so the consent rule below applies. The user has given it for t
 
 ## Open decisions (waiting on the user)
 
-1. **License holder** (CVJ-5): the three MIT `LICENSE` files say "conversationjs contributors". Asked who should hold
-   the copyright, the user answered "MIT" (2026-11-29), which is already the license. Not resolved: ask whether
-   "conversationjs contributors" stays (then CVJ-5 is done) or a name goes there. This blocks publishing (CVJ-6).
-2. **CVJ-29's design questions**, once written (not yet).
+1. **CVJ-29's design questions**, once written (not yet).
 
-Settled 2026-11-29: CVJ-29 first; CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
+Settled 2026-11-29: CVJ-29 first; the LICENSE holder is the user's real name (CVJ-5, done; this unblocks publishing,
+CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
 
 ## Done (details in `ARCHITECTURE.md` and git log)
 
