@@ -8,15 +8,16 @@ file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/ne
 ## Where we stopped
 
 conversationjs is three packages: `@conversationjs/core`, `/react` and `/server`, plus the example app. It replays and
-**live-streams** Claude Code session logs as a terminal in the browser, with stats. The **live-streaming epic** is
+**live-streams** Claude Code session logs as a terminal in the browser, with stats. The **live-streaming epic** was
 assembled on `feature/live-streaming`: phases 1 and 2 (CVJ-23, CVJ-24), `ARCHITECTURE.md` (CVJ-31), and two fixes are
 merged there. CVJ-32 fixed SSE "write after end". CVJ-33 made PR #3's CI pass: the Node 20.19 job used the removed
 `findSessions`, and a closed `ConversationServer` still accepted WebSocket upgrades, which raced the reconnect test.
 Then CVJ-34 made Node 24 the minimum everywhere (the user's decision); CI runs 24 and 26.
 
-The epic is pushed (through CVJ-34 and CVJ-5), and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
+The user merged it into `development` as **PR #3** on 2026-11-29 (`2ebb245`); the epic branch is deleted.
 
-**Next: CVJ-29 (redaction)**, chosen by the user 2026-11-29. Not started. It's a big feature, so per "Planning" below:
+**Now: CVJ-29 (redaction)**, chosen by the user 2026-11-29, on `feature/CVJ-29-redaction` from `development`
+(a feature of its own: PR into `development` once the user approves). It's a big feature, so per "Planning" below:
 write its design first (a section in `docs/design/live-streaming.md` or its own file), put the open questions to the
 user, and build only once they agree.
 
@@ -46,13 +47,13 @@ conversation log, so the consent rule below applies. The user has given it for t
 
 ## Git state (checked 2026-11-29)
 
-- **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `25e001c` (PRs #1 and #2
-  merged). `feature/live-streaming` is pushed and up to date with this handoff. **PR #3** is open into `development`: the user merges it.
-- **Local:** only `feature/live-streaming` besides `main`/`development`; no feature branches, no stash, one worktree.
+- **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `2ebb245` (PRs #1, #2 and
+  #3 merged; CI green on Node 24 and 26). No open PRs.
+- **Local:** `feature/CVJ-29-redaction` (from `development`, not pushed), `development`, `main`. No stash, one worktree.
 - **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
-- **Checks** on `feature/live-streaming` (2026-11-29, by exit code, after CVJ-34): `npm run typecheck`, `npm test` (110
-  tests; five runs under full CPU load before CVJ-34), the built-package step from `ci.yml`, `npm run check:packages`,
-  `npm run build:example` and the three `npm pack --dry-run` all 0. CI on PR #3 passed on `2170c7a` (Node 20.19, 22, 24, 26); see `gh pr checks 3` for later pushes.
+- **Checks** on `development` as merged (2026-11-29, by exit code): `npm run typecheck`, `npm test` (110 tests),
+  the built-package step from `ci.yml`, `npm run check:packages`, `npm run build:example` and the three
+  `npm pack --dry-run` all 0.
 
 ## Open decisions (waiting on the user)
 
@@ -76,8 +77,8 @@ CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
 
 ## To do, in order
 
-1. CVJ-29: design, questions to the user, then build it on `feature/CVJ-29-redaction` from `feature/live-streaming`
-   (in-progress → review → ask to merge). Check everything by exit code.
+1. CVJ-29: design, questions to the user, then build it on `feature/CVJ-29-redaction` (in-progress → review → ask,
+   then push and open a PR into `development`). Check everything by exit code.
 2. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority).
 
 ## Environment and gotchas
