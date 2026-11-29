@@ -39,6 +39,7 @@ export interface ConversationServer {
     handleRequest(req: IncomingMessage, res: ServerResponse, next?: (error?: unknown) => void): void;
     /** For an HTTP server's `upgrade` event: true if it was ours (handled or refused), false to leave it to others. */
     handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean;
+    /** Drops every connection; from then on, its paths are answered 503 and its upgrades refused. */
     close(): void;
 }
 
@@ -52,6 +53,8 @@ export const createConversationServer = (options: ConversationServerOptions = {}
     const sockets = createWebSockets({ catalog, hub }, options);
     const ready = catalog.start();
     ready.catch(() => {});
+    let closed = false;
+    const GONE = '{"error":"The conversation server has closed"}';
 
     const ownPath = (url: string | undefined): { path: string; query: URLSearchParams } | undefined => {
         const parsed = new URL(url ?? '/', 'http://localhost');
@@ -74,6 +77,11 @@ export const createConversationServer = (options: ConversationServerOptions = {}
                 }
                 return;
             }
+            if (closed) {
+                res.writeHead(503, { 'Content-Type': 'application/json' });
+                res.end(GONE);
+                return;
+            }
             const access = checkAccess(req, options);
             if (!access.ok) {
                 res.writeHead(access.status, { 'Content-Type': 'application/json' });
@@ -85,6 +93,11 @@ export const createConversationServer = (options: ConversationServerOptions = {}
                 res.setHeader('Vary', 'Origin');
             }
             void ready.then(() => {
+                if (closed) {
+                    res.writeHead(503, { 'Content-Type': 'application/json' });
+                    res.end(GONE);
+                    return;
+                }
                 if (!handleHttp(req, res, own.path, own.query, { catalog, hub, marks: options })) {
                     res.writeHead(404, { 'Content-Type': 'application/json' });
                     res.end('{"error":"Not found"}');
@@ -94,15 +107,22 @@ export const createConversationServer = (options: ConversationServerOptions = {}
         handleUpgrade(req, socket, head) {
             const own = ownPath(req.url);
             if (own?.path !== '/v1/ws') return false;
+            // ws accepts upgrades even after its server closed: refuse them here, or they'd connect to nothing.
+            const refuse = () => socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+            if (closed) {
+                refuse();
+                return true;
+            }
             const access = checkAccess(req, options);
             if (!access.ok) {
                 socket.end(`HTTP/1.1 ${access.status} Forbidden\r\nConnection: close\r\n\r\n`);
                 return true;
             }
-            void ready.then(() => sockets.handleUpgrade(req, socket, head));
+            void ready.then(() => (closed ? refuse() : sockets.handleUpgrade(req, socket, head)));
             return true;
         },
         close() {
+            closed = true;
             sockets.close();
             hub.close();
             catalog.stop();
@@ -119,10 +139,16 @@ export const serve = async (
     server.on('upgrade', (req, socket, head) => {
         if (!conversations.handleUpgrade(req, socket, head)) socket.destroy();
     });
-    await new Promise<void>((done, fail) => {
-        server.once('error', fail);
-        server.listen(options.port ?? 4777, options.host ?? '127.0.0.1', () => done());
-    });
+    try {
+        await new Promise<void>((done, fail) => {
+            server.once('error', fail);
+            server.listen(options.port ?? 4777, options.host ?? '127.0.0.1', () => done());
+        });
+    } catch (error) {
+        // Not listening (the port is taken, say): stop the catalog it had already started.
+        conversations.close();
+        throw error;
+    }
     await conversations.ready;
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : options.port;
