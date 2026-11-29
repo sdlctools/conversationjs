@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# controlfreak-stack-contract: 1
+# stack: conversationjs's stack (the demo app, examples/react-demo, on Vite), in the main checkout
+# or as instance N, a running copy of a checkout (an issue worktree).
+#
+#   ./stack start     [--instance N] [--sessions]   prepare the checkout, build core, start the
+#                                      demo's dev server, wait until it answers; an instance ends
+#                                      with its URLs as JSON on stdout. --sessions (or
+#                                      STACK_SESSIONS=1) runs it in sessions mode, reading only
+#                                      the instance's scratch folder
+#   ./stack stop      [--instance N]   stop the dev server (files stay)
+#   ./stack teardown  --instance N     remove what instance N made (its logs stay); refuses while
+#                                      the dev server runs
+#   ./stack status    [--instance N]   whether it runs and answers, and in which mode
+#   ./stack bootstrap [--instance N]   prepare the checkout (node_modules) only
+#
+# The values: stack.d/resources.conf. The helpers: stack.d/lib.sh. Instance N's dev server listens
+# on 127.0.0.1:PORT_BASE + (N - INSTANCE_MIN) x PORTS_PER_INSTANCE and reads session logs only
+# from <PROJECTS_DIR_BASE>-N; the main checkout's on MAIN_WEB_PORT, from PROJECTS_DIR_BASE (or
+# CONVERSATIONJS_PROJECTS_DIR). Never ~/.claude/projects.
+# Instance N's home (PID files, logs) is CF_INSTANCE_HOME, else ~/.local/state/<NAME_PREFIX>/iN;
+# the main checkout's is ~/.local/state/<NAME_PREFIX>/main. CF_MAIN_CHECKOUT, else the repository's
+# main worktree, is the main checkout. Exit 0 done; 1 a step failed; 2 refused before touching
+# anything; 3 teardown while the dev server runs.
+
+set -euo pipefail
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# shellcheck source=stack.d/lib.sh
+. "$HERE/stack.d/lib.sh"
+read_conf "$HERE/stack.d/resources.conf"
+
+usage() { log "usage: ./stack <start|stop|teardown|status|bootstrap> [--instance N] [--sessions]"; exit 2; }
+VERB=${1:-}
+[ -n "$VERB" ] || usage
+shift
+INSTANCE=""
+SESSIONS=${STACK_SESSIONS:-0}
+while [ $# -gt 0 ]; do
+  case $1 in
+    --instance) [ $# -ge 2 ] || usage; INSTANCE=$2; shift 2 ;;
+    --sessions) SESSIONS=1; shift ;;
+    *) usage ;;
+  esac
+done
+case $SESSIONS in
+  0 | 1) ;;
+  *) refuse "STACK_SESSIONS must be 0 or 1 (got '$SESSIONS')" ;;
+esac
+[ "$SESSIONS" = 0 ] || [ "$VERB" = start ] || refuse "--sessions is for start"
+
+# Node and npm from fnm: a caller may run this with a small PATH (NODE_BIN overrides).
+if [ -z "${NODE_BIN:-}" ]; then
+  NODE_BIN=$HOME/.local/share/fnm/aliases/default/bin
+  [ -x "$NODE_BIN/node" ] || { NODE_BIN=$(command -v node 2>/dev/null || true); NODE_BIN=${NODE_BIN%/node}; }
+fi
+export PATH="$NODE_BIN:$PATH"
+NODE_MAJOR_MIN=24   # .nvmrc and engines
+
+if [ -n "$INSTANCE" ]; then
+  [[ $INSTANCE =~ ^[1-9][0-9]*$ ]] && [ "$INSTANCE" -ge "$INSTANCE_MIN" ] && [ "$INSTANCE" -le "$INSTANCE_MAX" ] \
+    || refuse "--instance must be an integer $INSTANCE_MIN-$INSTANCE_MAX (got '$INSTANCE')"
+  if [ -n "${CF_INSTANCE_HOME+x}" ]; then
+    real_dir "$CF_INSTANCE_HOME" || refuse "CF_INSTANCE_HOME is set but missing, empty or a symlink"
+    HOME_DIR=$CF_INSTANCE_HOME
+  else
+    HOME_DIR=$HOME/.local/state/$NAME_PREFIX/i$INSTANCE
+  fi
+  MAIN=${CF_MAIN_CHECKOUT:-$(main_worktree "$HERE")}
+  real_dir "$MAIN" || refuse "the main checkout $MAIN is missing"
+  [ "$(readlink -f "$MAIN")" != "$HERE" ] || refuse "this is the main checkout: an instance runs from another checkout"
+  WEB_PORT=$((PORT_BASE + (INSTANCE - INSTANCE_MIN) * PORTS_PER_INSTANCE))
+  # Always the instance's own folder, whatever the caller's environment says.
+  PROJECTS_DIR=$PROJECTS_DIR_BASE-$INSTANCE
+else
+  [ "$VERB" != teardown ] || refuse "teardown is for an instance (--instance N); the main checkout keeps its files"
+  HOME_DIR=$HOME/.local/state/$NAME_PREFIX/main
+  MAIN=$HERE
+  WEB_PORT=$MAIN_WEB_PORT
+  PROJECTS_DIR=${CONVERSATIONJS_PROJECTS_DIR:-$PROJECTS_DIR_BASE}
+fi
+case $PROJECTS_DIR in
+  "$HOME/.claude" | "$HOME/.claude/"*) refuse "the session-logs folder must not be under ~/.claude (got $PROJECTS_DIR)" ;;
+esac
+RUN=$HOME_DIR/run
+LOGS=$HOME_DIR/logs
+
+# --- the steps -----------------------------------------------------------------------------------
+
+check_host() {
+  local missing="" major
+  if [ -x "$NODE_BIN/node" ]; then
+    major=$("$NODE_BIN/node" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)
+    [ "$major" -ge "$NODE_MAJOR_MIN" ] || missing+=" node>=$NODE_MAJOR_MIN (found $("$NODE_BIN/node" --version))"
+  else
+    missing+=" node"
+  fi
+  [ -x "$NODE_BIN/npm" ] || missing+=" npm"
+  for tool in curl ss setsid; do command -v "$tool" >/dev/null || missing+=" $tool"; done
+  [ -z "$missing" ] || {
+    log "NOT DONE:$missing missing: fnm install $NODE_MAJOR_MIN && fnm default $NODE_MAJOR_MIN (or NODE_BIN=<dir with node and npm>); sudo apt-get install -y curl iproute2 util-linux"
+    return 1
+  }
+}
+
+make_home() { mkdir -p "$RUN" "$LOGS"; chmod 700 "$HOME_DIR"; }
+
+# node_modules: the main checkout installs only when it has none (never reinstalls the human's);
+# an instance runs npm ci when it has none or its lockfile changed since its last install.
+node_modules() {
+  local stamp=$HERE/node_modules/.stack-lock.sha256 sum
+  sum=$(sha256sum "$HERE/package-lock.json" | cut -d' ' -f1)
+  if [ "$MAIN" = "$HERE" ]; then
+    [ -f "$HERE/node_modules/.package-lock.json" ] && return 0
+  else
+    [ -f "$HERE/node_modules/.package-lock.json" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$sum" ] && return 0
+  fi
+  ( cd "$HERE" && npm ci --no-audit --no-fund --loglevel=error ) >&2
+  echo "$sum" >"$stamp"
+  log "node_modules: installed (npm ci)"
+}
+
+# packages/core/dist: vite.config.ts loads the server's sources, which import core from dist.
+build_core() { ( cd "$HERE" && npm run build -w @conversationjs/core --silent ) >"$LOGS/core-build.log" 2>&1 \
+  || { log "core build failed; see $LOGS/core-build.log"; return 1; }; log "core: built"; }
+
+make_projects_dir() { mkdir -p "$PROJECTS_DIR"; log "session logs: $PROJECTS_DIR"; }
+
+start_web() {
+  local script=dev mode=plain
+  [ "$SESSIONS" = 0 ] || { script=dev:sessions; mode=sessions; }
+  if alive web; then
+    [ "$(cat "$RUN/web.mode" 2>/dev/null)" = "$mode" ] \
+      || log "web: already running in $(cat "$RUN/web.mode" 2>/dev/null || echo unknown) mode: stop it first to switch to $mode"
+    log "web: already running (pid $(pid_of web))"
+    return 0
+  fi
+  if listening "$WEB_PORT"; then
+    log "port $WEB_PORT is taken by another process: ss -ltnp 'sport = :$WEB_PORT'"
+    return 1
+  fi
+  # The mode is the stack's: an inherited CONVERSATIONJS_SESSIONS or USE_DIST never decides it.
+  launch web "$HERE" env -u CONVERSATIONJS_SESSIONS -u USE_DIST CONVERSATIONJS_PROJECTS_DIR="$PROJECTS_DIR" \
+    npm run "$script" -w @conversationjs/example-react -- --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+  echo "$mode" >"$RUN/web.mode"
+}
+
+wait_web() { wait_http web "http://127.0.0.1:$WEB_PORT/" 200; }
+
+refuse_while_running() {
+  if alive web; then log "refused: web still runs (pid $(pid_of web)): stop it first"; exit 3; fi
+}
+
+remove_files() {
+  rm -rf -- "$RUN"
+  rm -rf -- "$PROJECTS_DIR"
+  log "teardown: done (logs kept in $LOGS)"
+}
+
+# --- the verbs -----------------------------------------------------------------------------------
+
+case $VERB in
+  bootstrap)
+    step "Check the host" check_host
+    step "Make the home" make_home
+    step "Prepare node_modules" node_modules
+    ;;
+  start)
+    step "Check the host" check_host
+    step "Make the home" make_home
+    step "Prepare node_modules" node_modules
+    step "Build core" build_core
+    step "Make the session-logs folder" make_projects_dir
+    step "Start the dev server" start_web
+    step "Wait for the dev server" wait_web
+    [ -z "$INSTANCE" ] || printf '{"urls": {"demo": "http://127.0.0.1:%s/"}}\n' "$WEB_PORT"
+    ;;
+  stop)
+    step "Stop the dev server" stop_svc web
+    ;;
+  teardown)
+    refuse_while_running
+    step "Remove the instance's files" remove_files
+    ;;
+  status)
+    if alive web && curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$WEB_PORT/"; then
+      printf 'web: running (%s mode), answers on http://127.0.0.1:%s/, session logs from %s\n' \
+        "$(cat "$RUN/web.mode" 2>/dev/null || echo unknown)" "$WEB_PORT" "$PROJECTS_DIR"
+    else
+      printf 'web: not answering (http://127.0.0.1:%s/)\n' "$WEB_PORT"
+      exit 1
+    fi
+    ;;
+  *) usage ;;
+esac
