@@ -1,7 +1,7 @@
 # Where the work stands, and what comes next
 
-Handoff written 2026-11-29, after phase 2 of live streaming and `ARCHITECTURE.md` were merged into the epic branch, and
-a bug found while writing this was fixed on its own branch. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how
+Handoff written 2026-11-29, after phase 2 of live streaming and `ARCHITECTURE.md` were merged into the epic branch;
+updated the same day after the epic was pushed and PR'd (#3) and its CI fixed (CVJ-32, CVJ-33). Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how
 everything fits), then [`docs/design/live-streaming.md`](design/live-streaming.md) (the epic's design), then this
 file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/next.md and continue."**
 
@@ -9,15 +9,20 @@ file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/ne
 
 conversationjs is three packages: `@conversationjs/core`, `/react` and `/server`, plus the example app. It replays and
 **live-streams** Claude Code session logs as a terminal in the browser, with stats. The **live-streaming epic** is
-being assembled on the local branch `feature/live-streaming`, where phases 1 and 2 (CVJ-23, CVJ-24) and
-`ARCHITECTURE.md` (CVJ-31) are merged.
+assembled on `feature/live-streaming`: phases 1 and 2 (CVJ-23, CVJ-24), `ARCHITECTURE.md` (CVJ-31), and two fixes are
+merged there. CVJ-32 fixed SSE "write after end". CVJ-33 made PR #3's CI pass: the Node 20.19 job used the removed
+`findSessions`, and a closed `ConversationServer` still accepted WebSocket upgrades, which raced the reconnect test.
+CI now runs Node 22, 24 and 26.
 
-The last thing built is **CVJ-32**, a fix on `feature/CVJ-32-sse-write-after-end`: since SSE gzip (CVJ-24), a viewer
-disconnecting caused an unhandled "write after end". Every test passed, but vitest exited 1. It is **waiting for the
-user's approval to merge**.
+The epic is pushed, and **PR #3** (`feature/live-streaming` → `development`) is open for the user to merge.
 
-The user was then asked which phase 3 card to start, and hasn't answered. **Don't start a phase 3 card before they
+The user was asked which phase 3 card to start, and hasn't answered. **Don't start a phase 3 card before they
 choose.**
+
+**Don't commit `examples/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (untracked). The user put it there
+(2026-11-29) for the next feature, in their words "reducting existing conversation": probably redaction (CVJ-29), possibly
+reducing; confirm. It's a real conversation log, so
+the consent rule below applies. The user has given it for that feature; don't read it for anything else.
 
 ## How we work (agreed with the user)
 
@@ -42,36 +47,30 @@ choose.**
 ## Git state (checked 2026-11-29)
 
 - **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `25e001c` (PRs #1 and #2
-  merged). No open PRs. CI is green on both.
-- **Local only:** `feature/live-streaming` holds 23 commits beyond `development`, plus this handoff. It was **never
-  pushed**. `feature/CVJ-32-sse-write-after-end` (`107c5c4`) branches from it, awaiting approval.
-- **Uncommitted:** nothing. No stash, one worktree.
-- **To finish CVJ-32, when the user approves:**
-  `git switch feature/live-streaming && git merge --no-ff feature/CVJ-32-sse-write-after-end`, then mark CVJ-32 done
-  in `KANBAN.jsonl`, commit, and `git branch -d feature/CVJ-32-sse-write-after-end`.
-- **Checks** (2026-11-29, by exit code):
-    - On `feature/CVJ-32-…`: `npm run typecheck` 0, `npx vitest run` 0 (108 tests, five runs).
-    - On `feature/live-streaming`: `npm run check:packages` 0 and `npm run build:example` 0. `npx vitest run` exits
-      **1** there, because of the bug CVJ-32 fixes.
+  merged). `feature/live-streaming` is pushed and up to date. **PR #3** is open into `development`: the user merges it.
+- **Local:** only `feature/live-streaming` besides `main`/`development`; no feature branches, no stash, one worktree.
+- **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
+- **Checks** on `feature/live-streaming` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (110 tests, five
+  runs under full CPU load), `npm run check:packages`, `npm run build:example` and the three `npm pack --dry-run` all 0.
+  CI on PR #3: see `gh pr checks 3`.
 
 ## Open decisions (waiting on the user)
 
-1. **Merge the CVJ-32 fix** into `feature/live-streaming`?
-   Recommended, not yet agreed: yes. Without it the epic branch's test run exits 1.
-2. **Which phase 3 card first?** CVJ-26 (token access), CVJ-28 (several stations on one page), CVJ-29 (redaction),
-   CVJ-27 (TLS, needs CVJ-26), CVJ-30 (viewer app).
+1. **Which phase 3 card first?** CVJ-26 (token access), CVJ-28 (several stations on one page), CVJ-29 (redaction),
+   CVJ-27 (TLS, needs CVJ-26), CVJ-30 (viewer app). The user has since added a log for "reducting existing
+   conversation", which may point to CVJ-29 next; confirm before starting.
    Recommended, not yet agreed: CVJ-28 if seeing the jira-sdlc stations together is the near-term goal (it works over
    SSH tunnels without CVJ-26); otherwise CVJ-26.
-3. **Keep or drop CVJ-30** (a prebuilt dashboard served by `npx conversationjs serve`, for people with no front end)?
+2. **Keep or drop CVJ-30** (a prebuilt dashboard served by `npx conversationjs serve`, for people with no front end)?
    The user asked what it was for and got an answer, but didn't decide.
    Recommended, not yet agreed: keep it as optional P3, or drop it if that audience doesn't matter.
-4. **When to bring the epic into `development`** (one PR from `feature/live-streaming`), and whether to push the epic
-   branch to GitHub meanwhile as a backup?
-   Recommended, not yet agreed: push it as a backup now. PR it once the user is happy with phase 3, or earlier.
-5. **License holder** (CVJ-5): the three MIT `LICENSE` files say "conversationjs contributors". This blocks
+3. **License holder** (CVJ-5): the three MIT `LICENSE` files say "conversationjs contributors". This blocks
    publishing (CVJ-6).
-6. **CVJ-22** (the design) is still "review" on the board, although the user approved building on it ("keep the
+4. **CVJ-22** (the design) is still "review" on the board, although the user approved building on it ("keep the
    design on this branch and build phase 1 on top of it"). Recommended: mark it done.
+5. **The packages' Node floor.** `engines` says `>=20.19` and a CI job runs the built packages on 20.19, but Node 20
+   reached end of life in 2026-04. Raising the floor to `>=22.12` would drop that job; it's a promise to users, so it
+   needs the user's decision. Not yet asked.
 
 ## Done (details in `ARCHITECTURE.md` and git log)
 
@@ -88,16 +87,17 @@ choose.**
 
 ## To do, in order
 
-1. Get the answers to the open decisions above (1 and 2 first).
-2. CVJ-32: merge it as above when approved.
-3. Start the chosen phase 3 card: move it to in-progress on a `feature/CVJ-<n>-<slug>` branch from
+1. Get the answers to the open decisions above (1 first).
+2. Start the chosen phase 3 card: move it to in-progress on a `feature/CVJ-<n>-<slug>` branch from
    `feature/live-streaming`, build it, check it by exit code, move it to review, then ask to merge.
-4. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority).
+3. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority).
 
 ## Environment and gotchas
 
 - Node 24 here (development needs ≥ 22.18; the packages promise ≥ 20.19). `npm install` at the root; `npm run build`
   before scripts that import `packages/*/dist`.
+- **Prettier and YAML:** the repo's `.prettierrc` has `tabWidth: 4`, but `ci.yml` is indented 2. Format it with
+  `npx prettier --tab-width 2`, or not at all.
 - **Read vitest by exit code.** A run can print "108 passed" and still exit 1 on an unhandled error. That's how CVJ-32
   slipped through CVJ-24.
 - **Vite serves stale code** after files are changed by scripts (seen twice): restart the dev server, and check with
