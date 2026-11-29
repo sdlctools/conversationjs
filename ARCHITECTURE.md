@@ -232,25 +232,24 @@ flowchart TB
 - **`Terminal`** is purely presentational. It draws a transcript, then pins the status line, a gap row (with Claude
   Code's token counter at its right) and the prompt box below it, so the prompt never moves. Committed lines are
   memoised. The moving screen is `aria-hidden`; screen readers get the settled transcript as a list.
-- **Scrolling** works like a terminal (`useFollowOutput`):
-
-    ```mermaid
-    stateDiagram-v2
-        direction LR
-        following --> held: wheel up / PageUp / ↑ / Home / touch drag / scrollbar drag
-        held --> following: scrolled back to the bottom
-        held --> following: restart or seek back
-        following --> following: output arrives (stay at the bottom)
-        held --> held: output arrives (stay put)
-    ```
-
-    It lets go on the reader's input, not on scroll events, which arrive after a render could already have snapped the
-    reader back down.
-
 - **Expanding:** a click on a tool call (or its "… +N lines") swaps in its `expand()` lines. Ctrl+O toggles all of
   them; the browser's own Ctrl+O is taken over only while the terminal has focus.
 - **Theming** is a stylesheet (`@conversationjs/react/styles.css`) with `--cvj-*` custom properties, dark and light.
   The bundle starts with `'use client'`.
+
+### Scrolling like a terminal (`useFollowOutput`)
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    following --> held: wheel up / PageUp / ↑ / Home / touch drag / scrollbar drag
+    held --> following: scrolled back to the bottom
+    held --> following: restart or seek back
+    following --> following: output arrives (stay at the bottom)
+    held --> held: output arrives (stay put)
+```
+
+It lets go on the reader's input, not on scroll events, which arrive after a render could already have snapped the reader back down.
 
 ---
 
