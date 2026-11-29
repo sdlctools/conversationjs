@@ -1,156 +1,111 @@
-# Redaction: what a viewer may not see (CVJ-29)
+# Redaction: a log made safe to share (CVJ-29)
 
-Status: **draft, waiting on the user's answers** (the questions at the end). Nothing is built yet.
+Status: **agreed 2026-11-29** (the user's answers are under "Decisions"). Building: CVJ-35 first.
 
-## Why
+## What it is
 
-Two uses, one mechanism:
+**A pipeline step, not a feature of the server.** A session log goes in, and a redacted copy comes out, to be uploaded
+or hosted wherever the user likes. The user's words: "Redaction is a part of pipeline. It shouldn't integrate into
+other things… you can even make it as external tool. So we could just use it and then upload the redacted
+conversation. This is needed only if I want to host my conversation online. If I want to see conversation in real time
+on my PC only, so no redaction is needed."
 
-1. **An existing conversation, shared.** Turn a session log into a copy that can be shown to others, committed as an
-   example, or published as a replay, without the secrets, the personal details and the bulk the player never shows.
-   The user's own log (`examples/e01fbb94-….jsonl`, untracked) is the first case.
-2. **A live view, shared.** `conversationjs serve --redact` streams sessions to a viewer who shouldn't see everything.
+So:
 
-Both need the same answer to "what may leave", so it's one redactor in `@conversationjs/core`, used by the server and
-by a CLI command.
+- **A package of its own, `@conversationjs/redact`.**
+    - It depends on no other conversationjs package, and nothing else depends on it.
+    - Its library is platform-neutral (no Node APIs), so a web page can redact a file in the browser too, before an
+      upload or a GIF export.
+    - Its command, `conversationjs-redact`, works on files.
+- **The server, the client and the player don't change.** Live viewing on one's own machine stays unredacted. Nothing
+  in protocol v1 knows about redaction.
 
-## What a real log holds
+## Decisions (the user, 2026-11-29)
 
-A survey of the user's log (structure and counts only: 16.7 MB, 4,651 lines, 21 record types):
+1. **The offline tool first.** Everything here is offline: there is no live redaction.
+2. **By default only secrets are masked.** Everything else is optional: personal details, the allow-list of what the
+   player reads, and dropping images, thinking or tool output.
+3. **Markers, not fakes:** `[redacted: github-token 1]`.
+4. **No integration** (above).
+5. **A redacted copy of the user's log as an example:** maybe later, "after we see how it goes". The log stays
+   uncommitted.
 
-- **Records the player never reads, carrying the most sensitive data:**
-    - `session-owner`: account and organization ids;
-    - `file-history-snapshot` and `file-history-delta`: backups of edited files;
-    - `api-request`, `api-request-blob` and `api-request-shape`: the raw API requests, which repeat the messages
-      (about 2.3 MB together);
-    - `pr-link` (repository URLs), `data-flow-records`, `cost-state`, `queue-operation` and others.
-- **Fields the player never reads, inside records it does:**
-    - `toolUseResult.originalFile`: an edited file's whole content, before the edit;
-    - `toolUseResult.content`;
-    - `wireToolInputs`, `serverClassifierContext`, `requestId`, `organizationUuid`.
-- **What the player shows, which can still hold secrets:**
-    - tool inputs and results (2.6 MB of `tool_result` blocks, 3 MB of `toolUseResult`), thinking (1 MB), text;
-    - 1.7 MB of pasted images (screenshots).
-- **Pattern hits:**
-    - 7,023 home-directory paths;
-    - 160 email addresses;
-    - 3 `key=value` secret candidates;
-    - none of the well-known key formats (Anthropic, GitHub, AWS, JWT, private keys) in this log, which tells us nothing
-      about the next one.
+## How it works
 
-So masking patterns alone would leak: the files, the account ids, the images. The design starts from an allow-list.
+The redactor reads a log line by line. Each line is a JSON record: it is parsed, every string value in it is masked
+(object keys are left alone), and the record is written back as one line. Masking the parsed strings, rather than the
+raw line, keeps the JSON valid: a match can't cut through an escape sequence. A line that isn't JSON is masked as plain
+text.
 
-## The design
+What replaces a match says what it was, and the same value gets the same number throughout a run, so a key that turns up
+five times reads as one key: `[redacted: anthropic-key 1]`. The marker has no quotes or backslashes, so it is safe
+anywhere in a string.
 
-### 1. Keep only what the player reads (allow-list)
+The command prints a summary to stderr, per rule: how many matches, how many distinct values. That's for reviewing the
+result before sharing it.
 
-`core` defines **the viewable projection**, one table beside the parser:
+### How secrets are detected
 
-- the record types the parser and stats use:
-    - `user`, `assistant`;
-    - `system` with the subtypes the parser reads (`turn_duration`, `compact_boundary`, `local_command`, `init`);
-    - `ai-title`, `custom-title`, `summary`;
-    - `result`, for headless runs;
-- per type, the fields they read (`type`, `uuid`, `parentUuid`, `timestamp`, `message`, `isSidechain`, `cwd`, …);
-- inside `toolUseResult`, only what the presenters use: `structuredPatch`, `stdout`, `stderr`, `interrupted`,
-  `numLines`, `numFiles`, `file` (its line counts, not its content), `type`, `mode`, `bytes`, `code`, `status`, the
-  sub-agent totals, … Never `originalFile` or `content`.
+There are three kinds of rule, the way secret scanners such as gitleaks and GitHub's secret scanning work:
 
-Everything else is dropped. A record that drops out entirely becomes nothing (no line).
+1. **Known formats.** Most providers now issue keys with a fixed prefix, so a regular expression finds them with very
+   few false alarms:
 
-A test keeps the table honest: for each fixture, **the parser's events from the redacted log equal its events from the
-original**, apart from the masked text. If the parser starts reading a new field, that test fails until the table says
-whether the field may leave.
+    | Rule                           | Looks like                                               |
+    | ------------------------------ | -------------------------------------------------------- |
+    | `anthropic-key`                | `sk-ant-api03-…`, `sk-ant-admin01-…`                     |
+    | `openai-key`                   | `sk-proj-…`, `sk-svcacct-…`, `sk-…` (long)               |
+    | `github-token`                 | `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`    |
+    | `gitlab-token`                 | `glpat-…`                                                |
+    | `slack-token`, `slack-webhook` | `xoxb-…`, `xoxp-…`, `https://hooks.slack.com/services/…` |
+    | `stripe-key`                   | `sk_live_…`, `rk_live_…` (and `_test_`)                  |
+    | `aws-access-key`               | `AKIA…`, `ASIA…` (20 characters)                         |
+    | `google-api-key`               | `AIza…` (39 characters)                                  |
+    | `npm-token`                    | `npm_…`                                                  |
+    | `huggingface-token`            | `hf_…`                                                   |
+    | `jwt`                          | `eyJ….eyJ….…` (three base64url parts)                    |
+    | `private-key`                  | a whole `-----BEGIN … PRIVATE KEY-----` block            |
 
-### 2. Mask what's left (patterns)
+2. **Context.** A secret with no recognizable format can still be found by what surrounds it. Only the value is masked,
+   and the context is kept:
+    - `Authorization: Bearer <value>`, and `Basic <value>`;
+    - a password in a URL: `https://user:<value>@host`;
+    - an assignment to a secret-sounding name: `API_KEY=<value>`, `"password": "<value>"`, `client_secret: <value>`,
+      `--token <value>`.
 
-Inside the kept strings:
+3. **Filters against false alarms,** for the context rules only:
+    - a value must be at least 8 characters;
+    - it must look random enough (Shannon entropy, a measure of randomness);
+    - it must not be an obvious placeholder: `${…}`, `$VAR`, `<…>`, `process.env.…`, `xxxx`, `changeme`, `***`, or an
+      existing marker.
 
-- **Built-in secrets:**
-    - Anthropic, OpenAI, GitHub, GitLab, Slack, Stripe, AWS and Google keys;
-    - JWTs and PEM private keys;
-    - `Authorization: Bearer …`;
-    - `password=` / `token=` / `api_key=` style pairs;
-    - URLs with credentials (`https://user:pass@…`).
-- **Personal details, on by default:**
-    - email addresses;
-    - the home directory (`/home/<name>` and `/Users/<name>`, which become `~`);
-    - the user's name from the log's paths.
-- **The user's own:** `--mask <regex>`, repeatable, and `--mask-file` (one pattern per line).
+    `password=hunter2` is masked; `token=${GITHUB_TOKEN}` is not.
 
-What replaces a match says what it was: `[redacted: email]`, `[redacted: github-token]`. The same value gets the same
-stand-in throughout a log (`[redacted: email 1]`, `[redacted: email 2]`), so a conversation that mentions one address
-three times still reads as one address. Masking runs on the strings, not on the raw line, so the JSON stays valid and
-the record still parses and plays.
+What it can't do: a secret in an unknown format, with no telling context (a bare random string in a tool's output),
+gets through. Scanning every random-looking string would mask hashes, ids and commit SHAs all over a coding session.
+For anything else the user knows is in a log, there is `--mask <regex>` (repeatable) and `--mask-file <file>` (one
+pattern per line), whose matches are marked `[redacted: custom 1]`. **Someone should still read a log before
+publishing it.** The docs and the summary say so.
 
-### 3. Drop more, if asked (levels)
+### Optional layers (CVJ-36), off by default
 
-Some views shouldn't carry even the visible bulk. Options, each off by default unless the question below decides
-otherwise:
+- **Personal details:**
+    - `--emails`: email addresses become `[redacted: email 1]`;
+    - `--home`: `/home/<name>` and `/Users/<name>` become `~` in paths.
+- **`--viewable-only`: keep only what the player reads.** A log holds much the player never shows, and some of it is
+  the most sensitive part. A survey of the user's log (structure and counts only) found:
+    - account and organization ids (`session-owner`);
+    - backups of edited files (`file-history-*`, `toolUseResult.originalFile`);
+    - the raw API requests, which repeat the messages (`api-request*`, 2.3 MB of 16.7 MB).
 
-- `images`: pasted images become `[redacted: image, 240 KB]`;
-- `thinking`: thinking blocks become `[redacted: thinking]`;
-- `tool-results`: tool output becomes `[redacted: tool result, 12 KB]` (the call and its input stay);
-- `tool-inputs`: commands, file paths and edits become `[redacted: tool input]`.
+    This layer keeps only the record types and fields the parser and presenters use, from one table. A test checks that
+    the player's output from a redacted log equals its output from the original.
 
-The marker is ordinary text in the record, so the terminal shows it where the content was. That meets "the redaction is
-visible in the view" with no change to the player.
+- **Drops:** `--drop images,thinking,tool-results,tool-inputs`. Each is replaced by a marker that the terminal shows
+  where the content was (`[redacted: image, 240 KB]`).
 
-### 4. Where it runs
+## Cards
 
-- **`@conversationjs/core`:**
-    - `redactRecord(record, policy)` returns the record, or `undefined` if it drops out;
-    - `createRedactor(policy)` returns a stateful line redactor, which keeps the same stand-ins across a log;
-    - both are pure and isomorphic (no Node APIs), so a browser can redact a file before uploading it, too.
-- **`conversationjs redact <log> [-o out.jsonl]`:**
-    - takes the options above and redacts a session and its sub-agents' logs;
-    - prints to stderr what it removed and masked, as counts per kind, so the result can be reviewed before it's
-      shared.
-- **`@conversationjs/server`, option `redact`, CLI `serve --redact`:**
-    - The Hub redacts each line once per shared tail, not once per viewer, before any transport sees it. That covers
-      WebSocket, SSE and sub-agents alike.
-    - The catalog's `cwd` and `title` go through the same masks. `project`, a folder name made from a path, is masked
-      the same way.
-    - **Offsets stay the source file's.** Resume tokens still work, but a `lines` message's text is no longer
-      `offset − previous offset` bytes long. `protocol.ts` and the client get a line saying so, and nothing in the
-      client relies on it today.
-    - `GET /v1/sessions/:id/log` serves the redacted lines without `Range`. A byte range of the original would bypass
-      the redaction.
-
-### What it can't promise
-
-Pattern masking is best effort: a secret in an unknown format, or split across lines of output, gets through. The
-allow-list removes what the player doesn't need, and the levels remove whole kinds of content, but someone should read a
-redacted log before publishing it. The docs and the CLI's summary say so.
-
-## Plan (cards)
-
-Split as the user asked earlier ("each one will go as a separate issue"), after the questions are answered:
-
-1. **core:** the viewable projection and its parity test.
-2. **core:** masking (built-in patterns, stand-ins, custom patterns) and the levels.
-3. **server and CLI:** `conversationjs redact`.
-4. **server:** `serve --redact` (Hub, catalog, `/log`).
-5. **Optional:** a redacted, trimmed copy of the user's log as a committed example, if the user wants one (question
-   5).
-
-## Questions for the user
-
-1. **Which use first?** The offline `conversationjs redact` (an existing conversation, shared) or the live
-   `serve --redact`? Recommended: offline first. It's the case you have, and the live one reuses everything it builds.
-2. **What does the default remove?** Recommended:
-    - the allow-list;
-    - secrets;
-    - emails;
-    - the home directory;
-    - images, because screenshots are where the unexpected hides.
-
-    Thinking, tool results and tool inputs stay unless asked.
-
-3. **Stand-ins:** numbered markers (`[redacted: email 1]`) or realistic fakes (`user1@example.com`)? Recommended:
-   numbered markers, so a reader can't mistake them for real data.
-4. **Redacted `/log` endpoint:** serve the redacted lines without byte ranges (recommended), or refuse it while
-   redaction is on?
-5. **Your log:** do you want a redacted copy committed, as an example or a demo replay? If so, where (`examples/`,
-   `fixtures/`), and is the full 16.7 MB fine, or should it be trimmed to some turns? Your log stays uncommitted either
-   way.
+- **CVJ-35:** the package, the secret rules, custom patterns, the command, and its summary.
+- **CVJ-36:** the optional layers above.
+- **Later:** maybe a redacted copy of the user's log as an example (decision 5).
