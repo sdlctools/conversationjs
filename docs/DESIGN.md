@@ -122,7 +122,7 @@ never sends file paths. The architecture, and why, is in `docs/design/live-strea
 Settled: the npm scope is `@conversationjs` (the org exists), and the code lives at
 [github.com/sdlctools/conversationjs](https://github.com/sdlctools/conversationjs). `repository`, `homepage` and `bugs`
 are set in both packages. CI (`.github/workflows/ci.yml`) runs the typecheck, the tests, the package checks and the
-example build on Node 22 and 24, then runs the built packages on Node 20.19, the lowest their `engines` allows.
+example build on Node 22, 24 and 26, then runs the built packages on Node 20.19, the lowest their `engines` allows.
 Developing needs Node ≥ 22.18 (`.nvmrc`), because vitest and tsdown require it.
 
 Publishing is by hand for now:

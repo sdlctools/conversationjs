@@ -444,7 +444,7 @@ CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions
 | Checks                             | `npm run typecheck` (TypeScript 6, strict), `npm test` (vitest: core and server in Node, react in jsdom), `npm run check:packages` (build + publint + are-the-types-wrong, ESM-only profile)                           |
 | Tests                              | 108: parser, player, tools, stats and prices, sub-agents, the client (with a stand-in WebSocket), the server against a fake `~/.claude` over real HTTP, SSE and WebSocket, the React hooks and terminal (axe included) |
 | Real-log checks (local, not in CI) | Parser and player over every local log; prices against Claude Code's own cost; old against new parser, event for event                                                                                                 |
-| CI                                 | GitHub Actions: Node 22 and 24 run everything above and build the example against the built packages; the built packages are then run on Node 20.19 (their `engines` floor)                                            |
+| CI                                 | GitHub Actions: Node 22, 24 and 26 run everything above and build the example against the built packages; the built packages are then run on Node 20.19 (their `engines` floor)                                        |
 | Publishing                         | By hand for now: `npm publish -w @conversationjs/core` first, then react and server (scope `@conversationjs`)                                                                                                          |
 
 ## 7. How work is organised
