@@ -9,7 +9,7 @@ file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/ne
 
 conversationjs is three packages: `@conversationjs/core`, `/react` and `/server`, plus the example app. It replays and
 **live-streams** Claude Code session logs as a terminal in the browser, with stats. The **live-streaming epic** was
-assembled on `feature/live-streaming`: phases 1 and 2 (CVJ-23, CVJ-24), `ARCHITECTURE.md` (CVJ-31), and two fixes are
+assembled on `feature/live-streaming`: phases 1 and 2 (CVJ-23, CVJ-24), `ARCHITECTURE.md` (CVJ-31), and two fixes were
 merged there. CVJ-32 fixed SSE "write after end". CVJ-33 made PR #3's CI pass: the Node 20.19 job used the removed
 `findSessions`, and a closed `ConversationServer` still accepted WebSocket upgrades, which raced the reconnect test.
 Then CVJ-34 made Node 24 the minimum everywhere (the user's decision); CI runs 24 and 26.
@@ -31,11 +31,12 @@ conversation log, so the consent rule below applies. The user has given it for t
   Message attribution: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Pushing:** only when the user asks. Each push so far was asked for; no standing permission.
 - **Branches** (2026-11-29):
-    - A standalone feature: `feature/<slug>` from `development`. Once approved, push it and open a PR into
-      `development` (`gh pr create --base development`).
-    - Part of the live-streaming epic: "create branch for each feature like feature/CVJ-X-slug then when approved
-      merge into feature/live-streaming". Merge with `--no-ff`, mark the card done, delete the branch.
-    - The user merges PRs into `development` themselves (PRs #1 and #2). Never merge a PR; never commit to `main`.
+    - A standalone feature: `feature/<slug>` from `development` (with its card id, as in `feature/CVJ-29-redaction`).
+      Once approved, push it and open a PR into `development` (`gh pr create --base development`).
+    - Part of an epic: "create branch for each feature like feature/CVJ-X-slug then when approved merge into
+      feature/live-streaming" (the live-streaming epic, now merged). Merge with `--no-ff`, mark the card done, delete
+      the branch. The epic then goes into `development` as one PR.
+    - The user merges PRs into `development` themselves (PRs #1, #2 and #3). Never merge a PR; never commit to `main`.
 - **Board:** each piece of work is a card (`CVJ-n`) in `KANBAN.jsonl`: in-progress when its branch starts, review when
   built, done when merged. "Split it into sub-features, so each one will go as a separate issue."
 - **Consent:** "I need to explicitly give consents to read my conversations" (2026-11-29). **Never run the server
