@@ -5,17 +5,18 @@
   "workspaces": [
     "packages/core",
     "packages/react",
+    "packages/server",
     "examples/react-demo"
   ],
   "scripts": {
-    "build": "npm run build -w @conversationjs/core && npm run build -w @conversationjs/react",
-    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p examples/react-demo",
+    "build": "npm run build -w @conversationjs/core && npm run build -w @conversationjs/react && npm run build -w @conversationjs/server",
+    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p packages/server && tsc -p examples/react-demo",
     "test": "vitest run",
     "test:watch": "vitest",
     "fixture": "node scripts/make-fixture.mjs",
     "dev": "npm run dev -w @conversationjs/example-react",
     "dev:sessions": "npm run dev:sessions -w @conversationjs/example-react",
-    "check:packages": "npm run build && publint packages/core && publint packages/react && attw --pack packages/core --profile esm-only && attw --pack packages/react --profile esm-only --exclude-entrypoints ./styles.css",
+    "check:packages": "npm run build && publint packages/core && publint packages/react && publint packages/server && attw --pack packages/core --profile esm-only && attw --pack packages/react --profile esm-only --exclude-entrypoints ./styles.css && attw --pack packages/server --profile esm-only",
     "build:example": "USE_DIST=1 npm run build -w @conversationjs/example-react"
   },
   "devDependencies": {
@@ -33,13 +34,14 @@
     "react-dom": "^19.3.1",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@types/ws": "^8.18.2"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sdlctools/conversationjs.git"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   }
 }

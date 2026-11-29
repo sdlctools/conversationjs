@@ -43,7 +43,13 @@ export const StatsPanel = ({ now, total }: { now: StatsPoint; total: Conversatio
                 </dl>
             </div>
             <div>
-                <h3>Whole log</h3>
+                <h3>{total.skipped ? 'What was loaded' : 'Whole log'}</h3>
+                {total.skipped && (
+                    <p className="stats-note" data-testid="stats-partial">
+                        Loaded from turn {(total.skipped.turns ?? 0) + 1}: the {total.skipped.turns ?? ''} turns before it (
+                        {Math.round(total.skipped.bytes / 1024)} KB of log) aren't counted. The context and Claude Code's counter are exact.
+                    </p>
+                )}
                 <dl>
                     <Row label="Cost">
                         <strong data-testid="stats-total-cost">{usd(cost.usd)}</strong>

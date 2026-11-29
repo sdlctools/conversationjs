@@ -1,59 +1,53 @@
 {
-  "name": "@conversationjs/core",
-  "version": "0.1.0",
-  "description": "Replay Claude Code session logs (JSONL) as a live terminal: parser, player, sources, and a tail server. Framework-agnostic, zero dependencies.",
-  "keywords": [
-    "claude",
-    "claude-code",
-    "transcript",
-    "jsonl",
-    "terminal",
-    "replay",
-    "agent",
-    "animation"
-  ],
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/sdlctools/conversationjs.git",
-    "directory": "packages/core"
-  },
-  "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/core#readme",
-  "bugs": {
-    "url": "https://github.com/sdlctools/conversationjs/issues"
-  },
-  "type": "module",
-  "sideEffects": false,
-  "engines": {
-    "node": ">=20.19"
-  },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+    "name": "@conversationjs/core",
+    "version": "0.1.0",
+    "description": "Replay Claude Code session logs (JSONL) as a live terminal: parser, player, stats, sources. Framework-agnostic, zero dependencies, runs in the browser and Node.",
+    "keywords": [
+        "claude",
+        "claude-code",
+        "transcript",
+        "jsonl",
+        "terminal",
+        "replay",
+        "agent",
+        "animation"
+    ],
+    "license": "MIT",
+    "author": "Valentin Kantor <kantorvv@gmail.com>",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sdlctools/conversationjs.git",
+        "directory": "packages/core"
     },
-    "./node": {
-      "types": "./dist/node/index.d.ts",
-      "node": "./dist/node/index.js"
+    "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/core#readme",
+    "bugs": {
+        "url": "https://github.com/sdlctools/conversationjs/issues"
     },
-    "./package.json": "./package.json"
-  },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "bin": {
-    "conversationjs": "./dist/node/cli.js"
-  },
-  "scripts": {
-    "build": "tsdown",
-    "typecheck": "tsc -p .",
-    "prepublishOnly": "npm run build"
-  },
-  "publishConfig": {
-    "access": "public"
-  }
+    "type": "module",
+    "sideEffects": false,
+    "engines": {
+        "node": ">=24"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "scripts": {
+        "build": "tsdown",
+        "typecheck": "tsc -p .",
+        "prepublishOnly": "npm run build"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
 }

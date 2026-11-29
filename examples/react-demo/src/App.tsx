@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { StatsPanel } from './StatsPanel';
 import {
     fromEventSource,
+    useLiveSessions,
+    useTranscriptClient,
+    type SessionState,
+    type TranscriptClient,
     fromFile,
     fromFileHandle,
     fromUrl,
@@ -22,19 +26,10 @@ import {
 
 type Choice =
     | { kind: 'sample' }
-    | { kind: 'session'; project: string; id: string; title: string }
+    | { kind: 'session'; id: string; title: string }
     | { kind: 'file'; file: File }
     | { kind: 'handle'; handle: FileSystemFileHandle }
     | { kind: 'url'; url: string; follow: boolean };
-
-interface SessionInfo {
-    id: string;
-    project: string;
-    size: number;
-    mtime: number;
-    title?: string;
-    cwd?: string;
-}
 
 declare global {
     interface Window {
@@ -45,18 +40,22 @@ declare global {
     }
 }
 
-const API = '/__transcripts';
+/** The conversation server the Vite plugin mounts (vite.config.ts): its multiplexed WebSocket. */
+const LIVE = '/__conversationjs/v1/ws';
 /** Set by vite.config.ts: true only under `npm run dev:sessions`, the opt-in to reading your sessions. */
 declare const __SESSIONS_ENABLED__: boolean;
 const SESSIONS_ENABLED = typeof __SESSIONS_ENABLED__ !== 'undefined' && __SESSIONS_ENABLED__;
 const canFollowFiles = typeof window !== 'undefined' && typeof window.showOpenFilePicker === 'function';
 
-const sourceFor = (choice: Choice): TranscriptSource => {
+const sourceFor = (choice: Choice, client: TranscriptClient | null): TranscriptSource | null => {
     switch (choice.kind) {
         case 'sample':
             return fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`);
         case 'session':
-            return fromEventSource(`${API}/sessions/${encodeURIComponent(choice.project)}/${encodeURIComponent(choice.id)}/stream`);
+            // One WebSocket for the list and every session opened; a reconnect resumes where it stopped.
+            // From its last three turns (a long session isn't downloaded whole; the stats say their totals are partial), with its
+            // sub-agents' work drawn under their calls.
+            return client ? client.open(choice.id, { from: { turns: -3 }, subagents: true }) : null;
         case 'file':
             return fromFile(choice.file);
         case 'handle':
@@ -93,21 +92,10 @@ const ago = (mtime: number) => {
     return `${Math.round(s / 86400)}d ago`;
 };
 
-const useSessions = () => {
-    const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
-    const [error, setError] = useState<string>();
-    const load = () => {
-        if (!SESSIONS_ENABLED) return;
-        fetch(`${API}/sessions?limit=25`)
-            .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
-            .then((list: SessionInfo[]) => {
-                setSessions(list);
-                setError(undefined);
-            })
-            .catch(() => setError('Could not list your sessions.'));
-    };
-    useEffect(load, []);
-    return { sessions, error, reload: load };
+const STATE_LABEL: Record<SessionState, string> = {
+    working: 'Working: a turn is open',
+    waiting: 'Waiting for its user: the last turn ended',
+    idle: 'Idle',
 };
 
 const HISTORY_OPTIONS: { label: string; value: HistoryMode }[] = [
@@ -129,9 +117,10 @@ export const App = () => {
     const [url, setUrl] = useState('');
     const [followUrl, setFollowUrl] = useState(false);
     const [dragging, setDragging] = useState(false);
-    const { sessions, error: sessionsError, reload } = useSessions();
+    const client = useTranscriptClient(SESSIONS_ENABLED ? LIVE : null, { catalogLimit: 40 });
+    const { sessions, state: connection } = useLiveSessions(client);
 
-    const source = useMemo(() => sourceFor(choice), [choice]);
+    const source = useMemo(() => sourceFor(choice, client), [choice, client]);
     const history = HISTORY_OPTIONS[historyIndex]!.value;
     const controls = useTranscriptPlayer(source, { speed, history, loop, showThinking, stats: true });
     const { frame, status, meta, position, duration, live } = controls;
@@ -293,9 +282,9 @@ export const App = () => {
                     <h2>
                         Your Claude Code sessions{' '}
                         {SESSIONS_ENABLED && (
-                            <button type="button" className="link" onClick={reload}>
-                                refresh
-                            </button>
+                            <span className={`connection connection-${connection}`} data-testid="connection">
+                                {connection === 'open' ? 'live' : connection}
+                            </span>
                         )}
                     </h2>
                     {!SESSIONS_ENABLED && (
@@ -304,24 +293,26 @@ export const App = () => {
                             They are then served to this machine only, never in a build.
                         </p>
                     )}
-                    {sessionsError && <p className="hint">{sessionsError}</p>}
-                    {sessions && sessions.length === 0 && <p className="hint">No sessions in ~/.claude/projects.</p>}
-                    <ul className="sessions">
-                        {sessions?.map((session) => {
+                    {SESSIONS_ENABLED && connection === 'open' && sessions.length === 0 && <p className="hint">No sessions in ~/.claude/projects.</p>}
+                    <ul className="sessions" data-testid="sessions">
+                        {sessions.map((session) => {
                             const active = choice.kind === 'session' && choice.id === session.id;
-                            const recent = Date.now() - session.mtime < 120_000;
                             return (
-                                <li key={`${session.project}/${session.id}`}>
+                                <li key={session.id}>
                                     <button
                                         type="button"
                                         className={active ? 'active' : ''}
-                                        onClick={() =>
-                                            pick({ kind: 'session', project: session.project, id: session.id, title: session.title ?? session.id }, 1)
-                                        }
+                                        data-state={session.state}
+                                        onClick={() => pick({ kind: 'session', id: session.id, title: session.title ?? session.id }, 1)}
                                     >
                                         <span className="session-title">
-                                            {recent && <span className="dot" title="Written in the last two minutes" />}
+                                            <span
+                                                className={`state state-${session.state}`}
+                                                title={STATE_LABEL[session.state]}
+                                                aria-label={STATE_LABEL[session.state]}
+                                            />
                                             {session.title ?? session.id.slice(0, 8)}
+                                            {session.kind === 'headless' && <span className="tag">headless</span>}
                                         </span>
                                         <span className="session-sub">
                                             {(session.cwd ?? session.project).replace(/^\/home\/[^/]+/, '~')} · {ago(session.mtime)} ·{' '}
@@ -392,12 +383,12 @@ const sample = fromUrl('/sample-session.jsonl');
   rows={14} loop theme="light" />`}</pre>
                     <h2>Following a live session</h2>
                     <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
-import { transcriptsVitePlugin } from '@conversationjs/core/node';
-plugins: [react(), transcriptsVitePlugin()]
+import { conversationsVitePlugin } from '@conversationjs/server';
+plugins: [react(), conversationsVitePlugin()]
 
 // in the app
 const live = useMemo(() =>
-  fromEventSource(\`/__transcripts/sessions/\${project}/\${id}/stream\`), [project, id]);
+  fromEventSource(\`/__conversationjs/v1/sessions/\${id}/stream\`), [id]);
 const { frame } = useTranscriptPlayer(live, { history: 1 });
 return <Terminal frame={frame} />;`}</pre>
                 </div>
