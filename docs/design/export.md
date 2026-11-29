@@ -54,6 +54,38 @@ What it showed:
   the middle ("t / he"). The renderer needs the DOM's rule (break at spaces, anywhere only when a word is too long).
 - The glyphs Claude Code uses (`❯ ● ∴ ⎿ ✻ ✢ ✳ ∗ ✽ · ▌ … ↓ ✓`) all drew in DejaVu Sans Mono.
 
+### The trial on a real session (2026-11-29)
+
+The user's own log in `examples/` (uncommitted), with the user's consent, after `conversationjs-redact` (one credential
+masked). 16.7 MB, 31 prompts, 3,602 transcript lines, 22.2 min of playback. The GIFs and stills stayed in `/tmp`.
+
+| what             | size    | distinct frames | GIF     | time (4 processes) |
+| ---------------- | ------- | --------------- | ------- | ------------------ |
+| the last turn    | 871×608 | 131             | 1.0 MB  | 1.6 s (one)        |
+| the last 3 turns | 871×608 | 916             | 6.3 MB  | 3.4 s              |
+| the last 3 turns | 678×381 | 916             | 3.6 MB  | 3.1 s              |
+| the whole        | 871×608 | 11,736          | 72.8 MB | 61 s               |
+| the whole        | 678×381 | 11,736          | 41.2 MB | 22 s               |
+
+What it added:
+
+- **A whole working session is not GIF material.** 73 MB at full size, 41 MB small: about 20 KB per transcript line,
+  as the sample predicted (longer tool output scrolls more). **A GIF is for a few turns**; the default has to be a
+  range (the last turn or the last few), with the whole session as a choice that shows its estimated size first. For
+  whole sessions, video (below) is the format that fits.
+- **Turn ranges already work** through the player's `history: N`: the turns before are printed at once, as the first
+  frame, and the last N are animated.
+- **The export splits into segments that run in parallel**, cut where the frame changes: the joined GIF was
+  byte-identical to the one-process GIF (last 3 turns). In the browser this means several Workers for long exports.
+  The player's frame keys for the whole session take 0.15 s, so the segments and a size estimate are cheap.
+- **Real text shows the wrapping defect everywhere** ("devel / opment"), and a wrapped row can start with a space.
+  Everything else (glyphs, diff bands, the running tool's bullet, the status line, the counter) drew right.
+- **Paths with the user's home directory are in nearly every frame** (`cd /home/<user>/…` in Bash headers). Secrets
+  masking alone doesn't hide them: redaction's `--home` (CVJ-36) matters for a shared GIF.
+- **`@napi-rs/canvas` 1.2.1 leaks the pixels it returns:** `getImageData` (and `canvas.data()`) keeps about 2 MB a call
+  that GC never frees (1,000 calls: 135 MB → 1.7 GB). The whole session only fit in segments run by separate
+  processes. Not a browser problem (`OffscreenCanvas`), but the Node version must use another canvas or work round it.
+
 ## Proposed design
 
 ### A package of its own: `@conversationjs/export`
@@ -92,7 +124,8 @@ shift the columns.
 ### Options
 
 - **Which part:** a range of turns (`from`/`to`, as the server's `from: { turns: -N }`), and earlier history either
-  left out or shown already printed (the player's `history` modes).
+  left out or shown already printed (the player's `history` modes). By default a few turns, not the whole session
+  (the real-session trial above).
 - **Speed** and **frames per second** (default 10; measured above: it costs little).
 - **Size:** columns, rows, font size; the window's title bar on or off; dark or light.
 - **A size estimate before encoding** (lines to print × bytes per line) and a cap that stops an export which grows past
@@ -101,7 +134,8 @@ shift the columns.
 ### Redaction
 
 The export package doesn't know about redaction ("no integration", the redaction design's decision 4). The example
-page offers "Mask secrets first", which runs `@conversationjs/redact` in the browser before exporting.
+page offers "Mask secrets first", which runs `@conversationjs/redact` in the browser before exporting, and, once
+CVJ-36 is built, "Hide my home directory".
 
 ### Not in the first version
 
@@ -122,6 +156,7 @@ page offers "Mask secrets first", which runs `@conversationjs/redact` in the bro
 1. **First version:** the browser only, as the card says (Node and video later)? Or Node too from the start?
 2. **The theme moves into `core`** as data, with `styles.css` checked against it. Agreed?
 3. **The font:** JetBrains Mono or DejaVu Sans Mono, or another?
-4. **What an export takes by default:** the whole session, or the last N turns (and how many)?
+4. **What an export takes by default:** the last N turns, and how many? (On your session: the last turn 1 MB, the
+   last 3 turns 6.3 MB, the whole 73 MB.)
 5. **Issues and branches:** five sub-issues (above), each on its own `feature/CVJ-n-…` branch merged into
    `feature/CVJ-37-gif-export`, which then goes to `development` as one PR, as live streaming did?
