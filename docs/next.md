@@ -16,7 +16,7 @@ before it's shared.
   tool, a pipeline step before uploading a log, not part of the server. By default it masks only secrets.
     - **CVJ-35 is done:** the package `@conversationjs/redact`, its secret rules, `--mask` and `--mask-file`, and the
       `conversationjs-redact` command.
-    - It is on `feature/CVJ-29-redaction`, pushed, with a **PR into `development` for the user to merge**: the secrets
+    - It is on `feature/CVJ-29-redaction`, pushed, with **PR #4** into `development` for the user to merge (CI green): the secrets
       part only, as the user asked (2026-11-29).
     - CVJ-36 (the optional layers) is not started: see "Not done yet".
 
@@ -50,7 +50,7 @@ anything else. **It holds a credential:** the contents of a Claude Code `~/.clau
 ## Git state (checked 2026-11-29)
 
 - **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `2ebb245` (PRs #1, #2 and
-  #3 merged). `feature/CVJ-29-redaction` is pushed, with its PR into `development` open (`gh pr list`).
+  #3 merged). `feature/CVJ-29-redaction` is pushed, with **PR #4** into `development` open (CI green on Node 24 and 26).
 - **Local:** `feature/CVJ-29-redaction` (CVJ-35 merged in), `development`, `main`. No stash, one worktree.
 - **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
 - **Checks** on `feature/CVJ-29-redaction` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (147 tests),
@@ -58,7 +58,7 @@ anything else. **It holds a credential:** the contents of a Claude Code `~/.clau
 
 ## Open decisions (waiting on the user)
 
-- **The redaction PR:** the user merges it.
+- **PR #4 (redaction, secrets):** the user merges it.
 - **What next** after it: CVJ-36, CVJ-37 (GIF export), or another card. Not asked yet.
 - **A redacted copy of the user's log as a committed example:** "I would, but after we see how it goes" (decision 5
   in the redaction design). Ask once the user has tried the tool.
@@ -87,7 +87,7 @@ masks only secrets by default, with markers, not fakes.
 
 ## Not done yet, in order
 
-1. **The redaction PR:** watch its CI, fix what fails, and leave the merge to the user.
+1. **PR #4:** CI passed 2026-11-29. If the user asks for changes, make them on `feature/CVJ-29-redaction`. The merge is theirs.
 2. **CVJ-36, redaction's optional layers** (designed in `docs/design/redaction.md`, "Optional layers"), all off by
    default:
     - `--emails` and `--home`;
