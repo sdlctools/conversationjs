@@ -49,9 +49,9 @@ DejaVu Sans Mono, 22 rows:
 
 | fps | distinct frames | whole frames | changed rectangle only | draw per frame |
 | --- | --------------- | ------------ | ---------------------- | -------------- |
-| 5   | 170             | 4.0 MB       | 758 KB                 | 5.5 ms         |
-| 10  | 274             | 6.5 MB       | 785 KB                 | 5.7 ms         |
-| 15  | 340             | 8.1 MB       | 784 KB                 | 5.2 ms         |
+| 5   | 170             | 3.98 MB      | 758 KB                 | 5.5 ms         |
+| 10  | 274             | 6.37 MB      | 785 KB                 | 5.7 ms         |
+| 15  | 340             | 7.89 MB      | 784 KB                 | 5.2 ms         |
 
 What it showed:
 
@@ -113,7 +113,7 @@ Two renderers behind one shared layout, so only the pixels differ:
 - **atlas:** no canvas. The font file is parsed (opentype.js, MIT), each glyph is rasterized once by a 100-line
   anti-aliasing rasterizer in plain JavaScript, and frames are written straight as palette indices. Box-drawing and
   block characters (`⎿ ─ │ ┌ … ▌ █`) are drawn as shapes, as terminals do. The palette is exact: the theme's colours
-  and each foreground over each background at 9 coverage steps (230 colours).
+  and each foreground over each background at 9 coverage steps (208 colours).
 
 Both: DejaVu Sans Mono 14 px, 9 px cells, 100×22, 928×608 px, 10 fps, the last 30 turns, 4 processes. Seven logs from
 the user's conversations folder (`…/github-web-viewer/data/conversations`, given by the user for this trial; five
@@ -156,7 +156,8 @@ What it showed:
     local palette.
 
 - **Counting turns needs care:** the player's `history: N` shows everything at once when a log has N turns or fewer,
-  so the export must count turns first and animate all of them then. And newlines in a multi-line prompt reach the
+  so the export must count turns first and animate all of them then. A turn starts with a prompt or a slash command
+  (`command` events); `history: N` counts only prompts, so the export counts both. And newlines in a multi-line prompt reach the
   input box; the box should show the last lines, as the DOM's does (up to 4).
 - **The last 30 turns still make large GIFs:** 4–55 MB here, as the first trial predicted (about 20 KB per printed line).
 
