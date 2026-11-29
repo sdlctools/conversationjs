@@ -69,6 +69,8 @@ return <Terminal frame={frame} />;
 Or without a dev server: `npx conversationjs serve` (port 4777) and `useTranscriptClient('ws://127.0.0.1:4777/v1/ws')`,
 or follow a file picked in Chromium with `fromFileHandle(handle)`.
 
+How it all fits together, with diagrams: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
 See [`packages/core/README.md`](packages/core/README.md) and [`packages/react/README.md`](packages/react/README.md) for
 the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is packaged this way.
 
