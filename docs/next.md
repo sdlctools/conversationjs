@@ -18,7 +18,7 @@ The user merged it into `development` as **PR #3** on 2026-11-29 (`2ebb245`); th
 
 **Now: CVJ-29 (redaction)**, chosen by the user 2026-11-29, on `feature/CVJ-29-redaction` from `development`. Its
 design is agreed: [`docs/design/redaction.md`](design/redaction.md). It's a standalone tool, a new package
-`@conversationjs/redact`, not part of the server, and by default it masks only secrets. Its parts are CVJ-35 (**built, in review**: on `feature/CVJ-35-redact-secrets`, waiting for the user's approval to merge)
+`@conversationjs/redact`, not part of the server, and by default it masks only secrets. Its parts are CVJ-35 (**done**: the package, secrets and the command, merged into `feature/CVJ-29-redaction`)
 and CVJ-36 (optional layers, not started). They merge into `feature/CVJ-29-redaction`, which
 then goes into `development` as one PR. GIF export is researched and on the board as CVJ-37, not designed yet.
 
@@ -51,7 +51,7 @@ conversation log, so the consent rule below applies. The user has given it for t
 
 - **On GitHub** (`sdlctools/conversationjs`, private): `main` at `e5e9501`, `development` at `2ebb245` (PRs #1, #2 and
   #3 merged; CI green on Node 24 and 26). No open PRs.
-- **Local:** `feature/CVJ-29-redaction` (from `development`, not pushed), `development`, `main`. No stash, one worktree.
+- **Local:** `feature/CVJ-29-redaction` (from `development`, not pushed; CVJ-35 merged in), `development`, `main`. No stash, one worktree.
 - **Uncommitted:** only the user's `examples/e01fbb94-….jsonl` (leave it untracked, see above).
 - **Checks** on `development` as merged (2026-11-29, by exit code): `npm run typecheck`, `npm test` (110 tests),
   the built-package step from `ci.yml`, `npm run check:packages`, `npm run build:example` and the three
