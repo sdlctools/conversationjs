@@ -17,7 +17,8 @@ Then CVJ-34 made Node 24 the minimum everywhere (the user's decision); CI runs 2
 The user merged it into `development` as **PR #3** on 2026-11-29 (`2ebb245`); the epic branch is deleted.
 
 **Now: CVJ-29 (redaction)**, chosen by the user 2026-11-29, on `feature/CVJ-29-redaction` from `development`
-(a feature of its own: PR into `development` once the user approves). It's a big feature, so per "Planning" below:
+(a feature of its own: PR into `development` once the user approves). Its design draft is [`docs/design/redaction.md`](design/redaction.md); **its
+five questions are waiting on the user**. Build nothing before they answer. It's a big feature, so per "Planning" below:
 write its design first (a section in `docs/design/live-streaming.md` or its own file), put the open questions to the
 user, and build only once they agree.
 
@@ -58,7 +59,7 @@ conversation log, so the consent rule below applies. The user has given it for t
 
 ## Open decisions (waiting on the user)
 
-1. **CVJ-29's design questions**, once written (not yet).
+1. **CVJ-29's design questions:** the five at the end of `docs/design/redaction.md` (asked 2026-11-29).
 
 Settled 2026-11-29: CVJ-29 first; the LICENSE holder is the user's real name (CVJ-5, done; this unblocks publishing,
 CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34).
