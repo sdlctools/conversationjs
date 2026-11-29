@@ -52,8 +52,13 @@ export const useLiveSessions = (client: TranscriptClient | null): { sessions: re
     return { sessions, state };
 };
 
-/** A session as a TranscriptSource (stable while the client, id and `from` stay the same); null without them. */
-export const useLiveSession = (client: TranscriptClient | null, id: string | null | undefined, options: { from?: From } = {}): TranscriptSource | null => {
+/** A session as a TranscriptSource (stable while the client, id and options stay the same); null without them. `subagents`: its sub-agents' work too, drawn under their calls. */
+export const useLiveSession = (
+    client: TranscriptClient | null,
+    id: string | null | undefined,
+    options: { from?: From; subagents?: boolean } = {},
+): TranscriptSource | null => {
     const fromKey = JSON.stringify(options.from ?? 'start');
-    return useMemo(() => (client && id ? client.open(id, { from: JSON.parse(fromKey) as From }) : null), [client, id, fromKey]);
+    const subagents = options.subagents === true;
+    return useMemo(() => (client && id ? client.open(id, { from: JSON.parse(fromKey) as From, subagents }) : null), [client, id, fromKey, subagents]);
 };

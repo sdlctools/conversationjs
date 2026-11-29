@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs';
-import { open, readdir, stat } from 'node:fs/promises';
+import { open, readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -26,6 +26,16 @@ export interface SessionFile {
     mtime: number;
     /** Identifies this file across renames and replacements: inode and birth time. */
     generation: string;
+}
+
+/** A sub-agent's log, and the call that started it (from its `.meta.json`). */
+export interface AgentFile {
+    id: string;
+    path: string;
+    size: number;
+    mtime: number;
+    toolUseId?: string;
+    description?: string;
 }
 
 const SAFE_NAME = /^[\w.-]+$/;
@@ -80,6 +90,44 @@ export class ClaudeHome {
         const info = await stat(path).catch(() => undefined);
         if (!info?.isFile()) return undefined;
         return { id, project, path, size: info.size, mtime: info.mtimeMs, generation: generationOf(info) };
+    }
+
+    /** A session's sub-agents' logs (`<project>/<sessionId>/subagents/agent-<id>.jsonl`), with their calls. */
+    async subagentsOf(project: string, sessionId: string): Promise<AgentFile[]> {
+        if (!SAFE_NAME.test(project) || !SAFE_NAME.test(sessionId)) return [];
+        const dir = join(this.projectsDir, project, sessionId, 'subagents');
+        let names: string[];
+        try {
+            names = await readdir(dir);
+        } catch {
+            return [];
+        }
+        const agents: AgentFile[] = [];
+        await Promise.all(
+            names
+                .filter((name) => /^agent-[\w-]+\.jsonl$/.test(name))
+                .map(async (name) => {
+                    const id = name.slice('agent-'.length, -'.jsonl'.length);
+                    const path = join(dir, name);
+                    const info = await stat(path).catch(() => undefined);
+                    if (!info?.isFile()) return;
+                    let meta: { toolUseId?: unknown; description?: unknown } = {};
+                    try {
+                        meta = JSON.parse(await readFile(join(dir, `agent-${id}.meta.json`), 'utf8')) as typeof meta;
+                    } catch {
+                        // not written yet, or none: the parser can still link the agent once its call's result arrives
+                    }
+                    agents.push({
+                        id,
+                        path,
+                        size: info.size,
+                        mtime: info.mtimeMs,
+                        ...(typeof meta.toolUseId === 'string' ? { toolUseId: meta.toolUseId } : {}),
+                        ...(typeof meta.description === 'string' ? { description: meta.description } : {}),
+                    });
+                }),
+        );
+        return agents.sort((a, b) => a.mtime - b.mtime);
     }
 
     /**

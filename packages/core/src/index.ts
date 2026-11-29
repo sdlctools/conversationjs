@@ -45,8 +45,9 @@ export {
     type TranscriptSink,
     type FollowOptions,
     type UrlOptions,
+    type StreamInfo,
 } from './sources';
-export { scriptToRecords, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep } from './script';
+export { scriptToRecords, scriptToLogs, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep, type ScriptAgentLog } from './script';
 export {
     markdownLines,
     inlineSpans,
@@ -94,12 +95,14 @@ export {
     type PriceTable,
     type CostOptions,
 } from './pricing';
-export { isSubagentRecord, type ParserOptions } from './parser';
+export { isSubagentRecord, classifyUserRecord, type ParserOptions, type UserRecordKind } from './parser';
 export {
     PROTOCOL_VERSION,
     formatResumeToken,
     parseResumeToken,
     parseMessage,
+    parseFrom,
+    type Skipped,
     type SessionState,
     type CatalogEntry,
     type From,

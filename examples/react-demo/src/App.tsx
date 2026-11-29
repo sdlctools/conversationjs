@@ -53,7 +53,9 @@ const sourceFor = (choice: Choice, client: TranscriptClient | null): TranscriptS
             return fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`);
         case 'session':
             // One WebSocket for the list and every session opened; a reconnect resumes where it stopped.
-            return client ? client.open(choice.id) : null;
+            // From its last three turns (a long session isn't downloaded whole; the stats say their totals are partial), with its
+            // sub-agents' work drawn under their calls.
+            return client ? client.open(choice.id, { from: { turns: -3 }, subagents: true }) : null;
         case 'file':
             return fromFile(choice.file);
         case 'handle':

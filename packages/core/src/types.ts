@@ -108,6 +108,8 @@ export type TranscriptEvent =
           result?: ToolResult;
           outputTokens?: number;
           totalTokens?: number;
+          /** An `Agent`/`Task` call: the sub-agent's work, as far as its log has been read. */
+          subagent?: SubagentActivity;
       })
     | (EventBase & { type: 'interrupt' })
     | (EventBase & { type: 'turn-end'; durationMs?: number })
@@ -115,6 +117,24 @@ export type TranscriptEvent =
     | (EventBase & { type: 'error'; text: string });
 
 export type ToolEvent = Extract<TranscriptEvent, { type: 'tool' }>;
+
+/** Which sub-agent a log (or a chunk of one) belongs to: its id, and the `Agent` call that started it, when known. */
+export interface AgentRef {
+    id: string;
+    toolUseId?: string;
+}
+
+/** What a sub-agent has done so far, read from its own log. */
+export interface SubagentActivity {
+    id: string;
+    /** Its tool calls, in order. */
+    tools: { name: string; input: Record<string, unknown> }[];
+    /** Its output tokens. */
+    tokens: number;
+    /** Its first and last records' times (ms since the epoch). */
+    startTs?: number;
+    endTs?: number;
+}
 
 /** What the log says about the session as a whole. */
 export interface SessionMeta {

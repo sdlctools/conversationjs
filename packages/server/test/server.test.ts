@@ -8,6 +8,7 @@ import { Catalog } from '../src/catalog';
 import { ClaudeHome } from '../src/claude-home';
 import { Hub } from '../src/hub';
 import { readLogInfo, stateOf } from '../src/log-info';
+import { TurnIndex } from '../src/turn-index';
 import { conversationsVitePlugin, serve } from '../src/server';
 
 // A fake ~/.claude/projects, written the way Claude Code writes it.
@@ -163,7 +164,7 @@ describe('the hub', () => {
         await hub.subscribe('s1', 'start', a.send);
         await hub.subscribe('s1', 'start', b.send);
         expect(hub.openTails).toBe(1);
-        expect(a.messages.map((m) => m.type)).toEqual(['lines', 'history-end']);
+        expect(a.messages.map((m) => m.type)).toEqual(['history-start', 'lines', 'history-end']);
         const more = reply('three');
         appendFileSync(path, more);
         await until(() => a.text().endsWith(more) && b.text().endsWith(more));
@@ -211,6 +212,135 @@ describe('the hub', () => {
     });
 });
 
+describe('a slow reader', () => {
+    it('gets its history no faster than it takes it, and is told when it falls behind live', async () => {
+        const dir = projectsDir();
+        const path = writeLog(dir, 's1', Array.from({ length: 40 }, (_, i) => reply(`line ${i} `.padEnd(200, '.'))).join(''));
+        const catalog = new Catalog(new ClaudeHome(dir), FAST);
+        await catalog.start();
+        const hub = new Hub(catalog, { ...FAST, chunkBytes: 1024 });
+        closers.push(
+            () => hub.close(),
+            () => catalog.stop(),
+        );
+
+        let waits = 0;
+        let full = false;
+        const messages: ServerMessage[] = [];
+        await hub.subscribe('s1', 'start', (m) => messages.push(m), { wait: async () => void (waits += 1), full: () => full });
+        const chunks = messages.filter((m) => m.type === 'lines').length;
+        expect(chunks).toBeGreaterThan(5);
+        expect(waits).toBe(chunks);
+
+        const end = messages.find((m) => m.type === 'history-end') as Extract<ServerMessage, { type: 'history-end' }>;
+        full = true;
+        appendFileSync(path, reply('one too many'));
+        await until(() => messages.some((m) => m.type === 'lagged'));
+        expect(messages.at(-1)).toEqual({ type: 'lagged', session: 's1', offset: end.offset, generation: end.generation });
+        await until(() => hub.openTails === 0);
+    });
+});
+
+describe('sub-agents', () => {
+    it('streams a session’s sub-agents’ logs tagged with their calls, history then live, and ones that start later', async () => {
+        const dir = projectsDir();
+        writeLog(dir, 's1', prompt('survey it') + reply('starting an agent', 'tool_use'));
+        const agents = join(dir, '-work-app', 's1', 'subagents');
+        mkdirSync(agents, { recursive: true });
+        const agentLine = (text: string, agentId: string) =>
+            line({
+                type: 'assistant',
+                isSidechain: true,
+                agentId,
+                timestamp: at(),
+                message: { id: `m${++n}`, role: 'assistant', model: 'claude-haiku-5-5', content: [{ type: 'text', text }] },
+            });
+        writeFileSync(join(agents, 'agent-a1.meta.json'), JSON.stringify({ toolUseId: 'toolu_1', description: 'Survey' }));
+        writeFileSync(join(agents, 'agent-a1.jsonl'), agentLine('reading', 'a1'));
+        const catalog = new Catalog(new ClaudeHome(dir), FAST);
+        await catalog.start();
+        const hub = new Hub(catalog, { ...FAST, agentPollMs: 50 });
+        closers.push(
+            () => hub.close(),
+            () => catalog.stop(),
+        );
+
+        const messages: ServerMessage[] = [];
+        await hub.subscribe('s1', 'start', (m) => messages.push(m), undefined, { subagents: true });
+        const agentLines = () =>
+            messages.flatMap((m) =>
+                m.type === 'lines' && m.agent
+                    ? [`${m.agent.id}/${m.agent.toolUseId}/${m.history}: ${JSON.parse(m.text.trim().split('\n').at(-1)!).message.content[0].text}`]
+                    : [],
+            );
+        await until(() => agentLines().length === 1);
+        expect(agentLines()).toEqual(['a1/toolu_1/true: reading']);
+
+        appendFileSync(join(agents, 'agent-a1.jsonl'), agentLine('found it', 'a1'));
+        await until(() => agentLines().length === 2);
+        writeFileSync(join(agents, 'agent-a2.meta.json'), JSON.stringify({ toolUseId: 'toolu_2' }));
+        writeFileSync(join(agents, 'agent-a2.jsonl'), agentLine('second agent', 'a2'));
+        await until(() => agentLines().length === 3);
+        expect(agentLines()).toEqual(['a1/toolu_1/true: reading', 'a1/toolu_1/false: found it', 'a2/toolu_2/true: second agent']);
+        // The session's own lines carry no agent, and its resume token isn't moved by the agents'.
+        expect(messages.filter((m) => m.type === 'lines' && !m.agent)).toHaveLength(1);
+    });
+});
+
+describe('the turn index', () => {
+    it('finds where each prompt of the main conversation starts, by the parser’s rules', () => {
+        const lines = [
+            prompt('first'),
+            reply('ok', 'tool_use'),
+            line({ type: 'user', timestamp: at(), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'x' }] } }),
+            line({ type: 'user', timestamp: at(), message: { role: 'user', content: '<command-name>/model</command-name>' } }),
+            line({ type: 'user', isSidechain: true, timestamp: at(), message: { role: 'user', content: 'a sub-agent’s prompt' } }),
+            line({ type: 'user', isMeta: true, timestamp: at(), message: { role: 'user', content: 'caveat' } }),
+            prompt('second'),
+        ];
+        const index = new TurnIndex();
+        index.add(lines.join(''), 0);
+        const second = Buffer.byteLength(lines.slice(0, 6).join(''));
+        expect(index.turns).toBe(2);
+        expect(index.startOf(-1, 1e9)).toBe(second);
+        expect(index.startOf(-2, 1e9)).toBe(0);
+        expect(index.startOf(-5, 1e9)).toBe(0);
+        expect(index.before(second)).toBe(1);
+    });
+});
+
+describe('opening a session at its last turns', () => {
+    it('sends only the last turns, says what it skipped, and keeps the index current as the log grows', async () => {
+        const dir = projectsDir();
+        const earlier = prompt('one') + reply('done one') + turnEnd() + prompt('two') + reply('done two') + turnEnd();
+        const last = prompt('three') + reply('working', 'tool_use');
+        const path = writeLog(dir, 's1', earlier + last);
+        const catalog = new Catalog(new ClaudeHome(dir), FAST);
+        await catalog.start();
+        const hub = new Hub(catalog, FAST);
+        closers.push(
+            () => hub.close(),
+            () => catalog.stop(),
+        );
+
+        const messages: ServerMessage[] = [];
+        await hub.subscribe('s1', { turns: -1 }, (m) => messages.push(m));
+        expect(messages[0]).toMatchObject({
+            type: 'history-start',
+            offset: Buffer.byteLength(earlier),
+            skipped: { bytes: Buffer.byteLength(earlier), turns: 2 },
+        });
+        expect(messages.flatMap((m) => (m.type === 'lines' ? [m.text] : [])).join('')).toBe(last);
+
+        appendFileSync(path, reply('done three') + turnEnd() + prompt('four'));
+        await until(() => messages.some((m) => m.type === 'lines' && m.text.includes('four')));
+        const again: ServerMessage[] = [];
+        await hub.subscribe('s1', { turns: -1 }, (m) => again.push(m));
+        expect(again[0]).toMatchObject({ type: 'history-start', skipped: { turns: 3 } });
+        expect(again.flatMap((m) => (m.type === 'lines' ? [m.text] : [])).join('')).toContain('four');
+    });
+});
+
 describe('the server: HTTP, SSE and the WebSocket', () => {
     const start = async () => {
         const dir = projectsDir();
@@ -242,6 +372,22 @@ describe('the server: HTTP, SSE and the WebSocket', () => {
             socket.on('error', () => {});
         });
         expect(refused).toBe(403);
+    });
+
+    it('compresses: gzip over SSE, permessage-deflate over the WebSocket', async () => {
+        const { url } = await start();
+        const controller = new AbortController();
+        closers.push(() => controller.abort());
+        const sse = await fetch(`${url}/v1/sessions/s1/stream`, { signal: controller.signal, headers: { 'Accept-Encoding': 'gzip' } });
+        expect(sse.headers.get('content-encoding')).toBe('gzip');
+        const extensions = await new Promise<string>((done) => {
+            const socket = new WebSocketImpl(`${url.replace('http', 'ws')}/v1/ws`);
+            socket.on('open', () => {
+                done(socket.extensions);
+                socket.close();
+            });
+        });
+        expect(extensions).toContain('permessage-deflate');
     });
 
     it('streams one session as Server-Sent Events', async () => {

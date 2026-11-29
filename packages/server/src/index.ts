@@ -16,8 +16,8 @@ export {
     type VitePluginOptions,
 } from './server';
 export { Catalog, type CatalogChange, type CatalogOptions } from './catalog';
-export { Hub, type HubOptions } from './hub';
+export { Hub, type Flow, type HubOptions } from './hub';
 export { FileTail, lineAlignedEnd, type TailChunk } from './tail';
-export { ClaudeHome, DEFAULT_PROJECTS_DIR, projectFolderFor, type SessionFile } from './claude-home';
+export { ClaudeHome, DEFAULT_PROJECTS_DIR, projectFolderFor, type SessionFile, type AgentFile } from './claude-home';
 export { readLogInfo, stateOf, DEFAULT_LIMITS, type LogInfo, type StateLimits } from './log-info';
 export { checkAccess, isLocalHost, isLocalOrigin, type AccessOptions } from './access';

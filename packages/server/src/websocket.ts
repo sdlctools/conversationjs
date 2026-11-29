@@ -3,6 +3,7 @@ import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { parseMessage, PROTOCOL_VERSION, type ClientMessage, type From, type ServerMessage } from '@conversationjs/core';
 import type { Catalog, CatalogChange } from './catalog';
+import { flowFor, type WaterMarks } from './flow';
 import type { Hub } from './hub';
 
 /*
@@ -17,16 +18,17 @@ export interface WebSocketContext {
     hub: Hub;
 }
 
-const isFrom = (value: unknown): value is From =>
-    value === 'start' ||
-    value === 'end' ||
-    (!!value &&
-        typeof value === 'object' &&
-        typeof (value as { offset?: unknown }).offset === 'number' &&
-        typeof (value as { generation?: unknown }).generation === 'string');
+const isFrom = (value: unknown): value is From => {
+    if (value === 'start' || value === 'end') return true;
+    if (!value || typeof value !== 'object') return false;
+    const from = value as { offset?: unknown; generation?: unknown; turns?: unknown };
+    if (typeof from.turns === 'number') return Number.isInteger(from.turns);
+    return typeof from.offset === 'number' && typeof from.generation === 'string';
+};
 
-export const createWebSockets = (ctx: WebSocketContext) => {
-    const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+export const createWebSockets = (ctx: WebSocketContext, marks: WaterMarks = {}) => {
+    // permessage-deflate: log lines are JSON and compress several times over; small messages go as they are.
+    const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: { threshold: 1024 } });
 
     wss.on('connection', (socket: WebSocket) => {
         const subscriptions = new Map<string, Promise<() => void>>();
@@ -34,6 +36,11 @@ export const createWebSockets = (ctx: WebSocketContext) => {
         const send = (message: ServerMessage) => {
             if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(message));
         };
+        const flow = flowFor(
+            () => socket.bufferedAmount,
+            () => socket.readyState === socket.OPEN,
+            marks,
+        );
         send({ type: 'hello', protocol: PROTOCOL_VERSION, server: '@conversationjs/server', capabilities: ['catalog', 'multiplex'] });
 
         const unsubscribe = (session: string) => {
@@ -67,7 +74,10 @@ export const createWebSockets = (ctx: WebSocketContext) => {
                         return send({ type: 'error', code: 'bad-request', message: 'subscribe needs a session and a valid from' });
                     }
                     unsubscribe(message.session);
-                    subscriptions.set(message.session, ctx.hub.subscribe(message.session, message.from ?? 'start', send));
+                    subscriptions.set(
+                        message.session,
+                        ctx.hub.subscribe(message.session, message.from ?? 'start', send, flow, { subagents: message.subagents === true }),
+                    );
                     return;
                 }
                 case 'unsubscribe':

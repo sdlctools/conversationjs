@@ -1,5 +1,5 @@
-import { parseMessage, type ServerMessage } from './protocol';
-import type { RawRecord } from './types';
+import { parseMessage, type ServerMessage, type Skipped } from './protocol';
+import type { AgentRef, RawRecord } from './types';
 
 /*
   Sources: where a log comes from. A source pushes text into a sink — any
@@ -14,8 +14,8 @@ import type { RawRecord } from './types';
 */
 
 export interface TranscriptSink {
-    /** Raw JSONL text. `history` marks what was already in the log when it was opened. */
-    write(chunk: string, options?: { history?: boolean }): void;
+    /** Raw JSONL text. `history` marks what was already in the log when it was opened; `agent`, a sub-agent's log. */
+    write(chunk: string, options?: { history?: boolean; agent?: AgentRef }): void;
     /** Parsed records (for scripted sessions and APIs that hand over objects). */
     records?(records: readonly RawRecord[], options?: { history?: boolean }): void;
     /** Everything that was in the log at the start has been written. */
@@ -23,6 +23,13 @@ export interface TranscriptSink {
     /** The log is complete. */
     end(): void;
     error(error: unknown): void;
+    /** What the source knows about the stream: e.g. that its history starts after some turns it skipped. */
+    info?(info: StreamInfo): void;
+}
+
+export interface StreamInfo {
+    /** The history doesn't start at the log's beginning: this much came before it. */
+    skipped?: Skipped;
 }
 
 export interface TranscriptSource {
@@ -237,13 +244,22 @@ export const fromEventSource = (url: string, init?: EventSourceInit): Transcript
         const message = (event: Event) => (event instanceof MessageEvent ? parseMessage<ServerMessage>(event.data) : undefined);
         source.addEventListener('lines', (event) => {
             const lines = message(event);
-            if (lines?.type === 'lines') sink.write(lines.text, { history: lines.history && !historyDone });
+            if (lines?.type === 'lines') sink.write(lines.text, { history: lines.history && !historyDone, ...(lines.agent ? { agent: lines.agent } : {}) });
+        });
+        let told = false;
+        source.addEventListener('history-start', (event) => {
+            const start = message(event);
+            if (start?.type !== 'history-start' || told) return;
+            told = true;
+            if (start.skipped.bytes > 0) sink.info?.({ skipped: start.skipped });
         });
         source.addEventListener('history-end', () => {
             if (historyDone) return;
             historyDone = true;
             sink.historyEnd();
         });
+        // Falling behind needs nothing here: the server ends the stream at the last lines sent, and EventSource
+        // reconnects by itself with their id (Last-Event-ID), resuming from them.
         source.addEventListener('reset', () => {
             sink.error(new Error('The log was truncated or replaced; open it again'));
             source.close();

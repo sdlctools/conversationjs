@@ -4,6 +4,7 @@ import { checkAccess, type AccessOptions } from './access';
 import { Catalog, type CatalogOptions } from './catalog';
 import { ClaudeHome, DEFAULT_PROJECTS_DIR, projectFolderFor } from './claude-home';
 import { handleHttp } from './http';
+import type { WaterMarks } from './flow';
 import { Hub, type HubOptions } from './hub';
 import { createWebSockets } from './websocket';
 
@@ -21,7 +22,7 @@ import { createWebSockets } from './websocket';
   nothing until it is created: that is the consent.
 */
 
-export interface ConversationServerOptions extends CatalogOptions, HubOptions, AccessOptions {
+export interface ConversationServerOptions extends CatalogOptions, HubOptions, AccessOptions, WaterMarks {
     projectsDir?: string;
     /** Only these working directories' sessions (default: every project). */
     projects?: readonly string[];
@@ -48,7 +49,7 @@ export const createConversationServer = (options: ConversationServerOptions = {}
     const home = new ClaudeHome(options.projectsDir ?? DEFAULT_PROJECTS_DIR, options.projects?.map(projectFolderFor));
     const catalog = new Catalog(home, options);
     const hub = new Hub(catalog, options);
-    const sockets = createWebSockets({ catalog, hub });
+    const sockets = createWebSockets({ catalog, hub }, options);
     const ready = catalog.start();
     ready.catch(() => {});
 
@@ -84,7 +85,7 @@ export const createConversationServer = (options: ConversationServerOptions = {}
                 res.setHeader('Vary', 'Origin');
             }
             void ready.then(() => {
-                if (!handleHttp(req, res, own.path, own.query, { catalog, hub })) {
+                if (!handleHttp(req, res, own.path, own.query, { catalog, hub, marks: options })) {
                     res.writeHead(404, { 'Content-Type': 'application/json' });
                     res.end('{"error":"Not found"}');
                 }

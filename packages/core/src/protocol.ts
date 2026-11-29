@@ -1,3 +1,5 @@
+import type { AgentRef } from './types';
+
 /*
   Protocol v1: what crosses the wire between @conversationjs/server and the
   browser (docs/design/live-streaming.md). Transport-agnostic: the same
@@ -37,8 +39,18 @@ export interface CatalogEntry {
     stateSince?: number;
 }
 
-/** Where a subscription starts: the whole log, only what comes next, or where a previous connection stopped. */
-export type From = 'start' | 'end' | ResumeToken;
+/**
+ * Where a subscription starts: the whole log, only what comes next, the
+ * last N turns (`{ turns: -N }`: from the Nth-last prompt), or where a
+ * previous connection stopped.
+ */
+export type From = 'start' | 'end' | { turns: number } | ResumeToken;
+
+/** What a history left out: the bytes before it, and the turns (prompts) among them, when known. */
+export interface Skipped {
+    bytes: number;
+    turns?: number;
+}
 
 /**
  * Where a client stopped: a byte offset (always at a line boundary) in a
@@ -57,10 +69,27 @@ export type ServerMessage =
     | { type: 'session-added'; session: CatalogEntry }
     | { type: 'session-changed'; session: CatalogEntry }
     | { type: 'session-removed'; id: string }
+    /** Before a subscription's history: where it starts, and what came before it in the log. */
+    | { type: 'history-start'; session: string; offset: number; generation: string; skipped: Skipped }
     /** Whole log lines, from `offset - bytes(text)` to `offset`. `history`: they were in the log when the subscription began. */
-    | { type: 'lines'; session: string; text: string; offset: number; generation: string; history: boolean }
+    | {
+          type: 'lines';
+          session: string;
+          text: string;
+          offset: number;
+          generation: string;
+          history: boolean;
+          /** Lines of a sub-agent's log (subscriptions with `subagents`): which one, and its call. Its offsets are its own file's. */
+          agent?: AgentRef;
+      }
     /** Everything that was in the log at subscription time has been sent; what follows is live. */
     | { type: 'history-end'; session: string; offset: number; generation: string }
+    /**
+     * The client fell behind (its connection couldn't take the live lines as
+     * fast as they came): the subscription ended at `offset`. Subscribe again
+     * from this token to catch up.
+     */
+    | { type: 'lagged'; session: string; offset: number; generation: string }
     /** The file was truncated or replaced: what was received no longer applies. Subscribe again from the start. */
     | { type: 'reset'; session: string; generation: string }
     | { type: 'error'; code: ErrorCode; message: string; session?: string };
@@ -71,7 +100,8 @@ export type ClientMessage =
     /** Send the newest `limit` sessions, then every change. */
     | { type: 'watch-catalog'; limit?: number }
     | { type: 'unwatch-catalog' }
-    | { type: 'subscribe'; session: string; from?: From }
+    /** `subagents`: also the session's sub-agents' logs, tagged with their `agent`. */
+    | { type: 'subscribe'; session: string; from?: From; subagents?: boolean }
     | { type: 'unsubscribe'; session: string };
 
 /** A resume token as one string (an SSE event id): `generation:offset`. */
@@ -80,6 +110,13 @@ export const formatResumeToken = (token: ResumeToken): string => `${token.genera
 export const parseResumeToken = (text: string | null | undefined): ResumeToken | undefined => {
     const match = /^(.+):(\d+)$/.exec(text ?? '');
     return match ? { generation: match[1]!, offset: Number(match[2]) } : undefined;
+};
+
+/** A `from` as one string (an SSE query parameter): `start`, `end`, `turns:-1`. */
+export const parseFrom = (text: string | null | undefined): From | undefined => {
+    if (text === 'start' || text === 'end') return text;
+    const turns = /^turns:(-?\d+)$/.exec(text ?? '');
+    return turns ? { turns: Number(turns[1]) } : undefined;
 };
 
 /** Parses a message from the other side; undefined when it isn't one. */

@@ -1,7 +1,8 @@
 import { isSubagentRecord, TranscriptParser } from './parser';
 import { addUsage, contextWindowOf, emptyUsage, promptTokens, requestCost, type PriceTable, type TokenUsage } from './pricing';
+import type { Skipped } from './protocol';
 import type { TranscriptSource } from './sources';
-import type { RawRecord, SessionMeta, TranscriptEvent } from './types';
+import type { AgentRef, RawRecord, SessionMeta, TranscriptEvent } from './types';
 
 /*
   A conversation's figures: tokens, API-equivalent cost, the context's size
@@ -229,6 +230,13 @@ export interface ConversationStats {
     /** The plan's windows (stream-json `rate_limit_event`, newest). */
     rateLimits?: { fiveHour?: RateLimitWindow; sevenDay?: RateLimitWindow; at?: number };
     reported?: ReportedTotals;
+    /**
+     * The figures don't cover the whole log: its first `bytes` (holding `turns`
+     * prompts) weren't read — a stream that started from its last turns. The
+     * context and Claude Code's counter are right (they come from the last
+     * request); totals cover only what was read.
+     */
+    skipped?: Skipped;
 }
 
 /** The figures as of one moment of the conversation (`StatsTracker.at`). */
@@ -325,6 +333,7 @@ export class StatsTracker {
     private cached: { version: number; stats: ConversationStats } | undefined;
     private readonly listeners = new Set<() => void>();
     private wrote1h = false;
+    private skipped: Skipped | undefined;
 
     constructor(options: StatsOptions = {}) {
         this.options = options;
@@ -336,9 +345,9 @@ export class StatsTracker {
         });
     }
 
-    /** Feed JSONL text, in any chunks. */
-    write(chunk: string): void {
-        this.parser.write(chunk);
+    /** Feed JSONL text, in any chunks; `agent`: a sub-agent's log (its requests count as sub-agents'). */
+    write(chunk: string, options: { agent?: AgentRef } = {}): void {
+        this.parser.write(chunk, options);
     }
 
     /** Feed records already parsed. */
@@ -353,14 +362,27 @@ export class StatsTracker {
         this.events({ added: change.added.filter((event) => !this.seenEvents.has(event)), updated: [] });
     }
 
+    /**
+     * The log was read from part-way: its first `skipped.bytes` (with
+     * `skipped.turns` prompts) aren't here. Turns keep their numbers in the
+     * whole log, and the snapshot says its totals are partial. Call before
+     * writing.
+     */
+    skip(skipped: Skipped): void {
+        this.skipped = skipped;
+        if (skipped.turns !== undefined && this.turn === 0) this.turn = skipped.turns;
+        this.changed();
+    }
+
     /** Read `source` into the tracker; the function returned stops it. */
     connect(source: TranscriptSource, onError?: (error: unknown) => void): () => void {
         return source.start({
-            write: (chunk) => this.write(chunk),
+            write: (chunk, options) => this.write(chunk, { agent: options?.agent }),
             records: (records) => this.addRecords(records),
             historyEnd: () => {},
             end: () => this.end(),
             error: (error) => onError?.(error),
+            info: (info) => info.skipped && this.skip(info.skipped),
         });
     }
 
@@ -710,6 +732,7 @@ export class StatsTracker {
             requests: this.main,
             rateLimits: this.rateLimits,
             reported: this.reported,
+            ...(this.skipped ? { skipped: this.skipped } : {}),
         };
         this.cached = { version: this.version, stats };
         return stats;

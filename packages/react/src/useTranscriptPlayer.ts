@@ -8,6 +8,7 @@ import {
     type SessionMeta,
     type StatsPoint,
     type TranscriptSource,
+    type Skipped,
 } from '@conversationjs/core';
 
 /*
@@ -62,6 +63,8 @@ export interface TranscriptPlayerControls {
      * context, tokens, cost so far) and for everything read (`total`).
      */
     stats: { now: StatsPoint; total: ConversationStats } | undefined;
+    /** The source's history started part-way through the log (`from: { turns: -N }`): what isn't shown. */
+    skipped: Skipped | undefined;
 }
 
 export const EMPTY_FRAME: Frame = {
@@ -238,6 +241,7 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
         speed,
         setSpeed: setSpeedState,
         live: resolved?.live ?? false,
+        skipped: player?.skipped,
         stats: player?.stats ? { now: player.stats.at(player.playbackTs ?? Number.NEGATIVE_INFINITY), total: player.stats.snapshot() } : undefined,
     };
 };

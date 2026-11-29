@@ -345,3 +345,30 @@ describe("Claude Code's token counter", () => {
         expect(player.frame().tokens).toBe(1062);
     });
 });
+
+describe('figures from part of a log', () => {
+    it('keeps turn numbers absolute and says its totals are partial', () => {
+        const tracker = new StatsTracker();
+        tracker.skip({ bytes: 5000, turns: 6 });
+        tracker.addRecords([prompt(0), reply(1, 'm1', usage(3, 40_000, 100, 10))]);
+        const stats = tracker.snapshot();
+        expect(stats.skipped).toEqual({ bytes: 5000, turns: 6 });
+        expect(stats.requests[0]!.turn).toBe(7);
+        expect(stats.context.current).toBe(40_103);
+    });
+
+    it('reaches the player and its stats from the source', () => {
+        const player = new Player({ stats: true });
+        player.connect({
+            live: true,
+            start: (sink) => {
+                sink.info?.({ skipped: { bytes: 100, turns: 2 } });
+                sink.write(jsonl([prompt(0), reply(1, 'm1', usage(3, 0, 10, 5))]), { history: true });
+                sink.historyEnd();
+                return () => {};
+            },
+        });
+        expect(player.skipped).toEqual({ bytes: 100, turns: 2 });
+        expect(player.stats!.snapshot()).toMatchObject({ skipped: { turns: 2 }, requests: [{ turn: 3 }] });
+    });
+});

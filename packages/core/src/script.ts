@@ -23,6 +23,8 @@ export type ScriptStep =
     | { say: string; after?: number }
     /** The assistant thinks (shown only with `showThinking`). */
     | { think: string; after?: number }
+    /** A sub-agent (an `Agent` call): its own steps go to its own log (`scriptToLogs`). */
+    | { agent: string; type?: string; prompt?: string; steps: readonly ScriptStep[]; result?: string; after?: number }
     /** A tool call and its result. */
     | {
           tool: string;
@@ -108,10 +110,21 @@ const autoDetail = (step: Extract<ScriptStep, { tool: string }>): unknown => {
     }
 };
 
-/** The records Claude Code would have logged for this session. */
-export const scriptToRecords = (script: SessionScript): RawRecord[] => {
+/** A sub-agent's log, as Claude Code writes it beside the session's: `<session>/subagents/agent-<id>.jsonl`. */
+export interface ScriptAgentLog {
+    id: string;
+    /** The `Agent` call that started it (its `.meta.json`'s `toolUseId`). */
+    toolUseId: string;
+    description: string;
+    agentType: string;
+    records: RawRecord[];
+}
+
+/** The records Claude Code would have logged for this session: the session's own, and each sub-agent's. */
+export const scriptToLogs = (script: SessionScript): { main: RawRecord[]; agents: ScriptAgentLog[] } => {
     const start = script.start === undefined ? Date.parse('2026-01-01T09:00:00Z') : new Date(script.start).getTime();
     const sessionId = script.sessionId ?? '00000000-0000-4000-8000-000000000000';
+    const model = script.model ?? 'claude-sonnet-5-5';
     const base = {
         sessionId,
         cwd: script.cwd ?? '/work/project',
@@ -120,66 +133,103 @@ export const scriptToRecords = (script: SessionScript): RawRecord[] => {
         userType: 'external',
         isSidechain: false,
     };
-    const records: RawRecord[] = [];
     let clock = start;
     let n = 0;
-    let parent: string | null = null;
     const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
-    const add = (record: Partial<RawRecord> & { type: string }) => {
-        const id = uuid();
-        records.push({ parentUuid: parent, ...base, ...record, uuid: id, timestamp: new Date(clock).toISOString() });
-        parent = id;
-        return id;
-    };
 
-    // Usage as the API reports it: each request reads what is cached and writes (1-hour TTL) what is new since the last one.
-    let cached = 0;
-    let fresh = script.contextStart ?? 24_000;
-    const usageFor = (output: number) => {
-        const usage = {
-            input_tokens: 3,
-            cache_read_input_tokens: cached,
-            cache_creation_input_tokens: fresh,
-            cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: fresh },
-            output_tokens: output,
-            service_tier: 'standard',
-            speed: 'standard',
-            inference_geo: 'global',
+    /** One log: its records, chained by parentUuid, and its prompt cache (each request reads what is cached and writes what is new, 1-hour TTL). */
+    const writer = (fields: Partial<RawRecord>, contextStart: number) => {
+        const records: RawRecord[] = [];
+        let parent: string | null = null;
+        let cached = 0;
+        let fresh = contextStart;
+        return {
+            records,
+            add(record: Partial<RawRecord> & { type: string }) {
+                const id = uuid();
+                records.push({ parentUuid: parent, ...base, ...fields, ...record, uuid: id, timestamp: new Date(clock).toISOString() });
+                parent = id;
+            },
+            usage(output: number) {
+                const usage = {
+                    input_tokens: 3,
+                    cache_read_input_tokens: cached,
+                    cache_creation_input_tokens: fresh,
+                    cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: fresh },
+                    output_tokens: output,
+                    service_tier: 'standard',
+                    speed: 'standard',
+                    inference_geo: 'global',
+                };
+                cached += fresh + 3;
+                fresh = output;
+                return usage;
+            },
+            /** What joins the next request's prompt (a prompt, a tool result). */
+            grow(tokens: number) {
+                fresh += tokens;
+            },
         };
-        cached += fresh + 3;
-        fresh = output;
-        return usage;
     };
+    type Writer = ReturnType<typeof writer>;
+    const main = writer({}, script.contextStart ?? 24_000);
+    const agents: ScriptAgentLog[] = [];
 
-    if (script.title) records.push({ type: 'ai-title', aiTitle: script.title, sessionId });
-    script.turns.forEach((turn, turnIndex) => {
-        clock += (turn.after ?? (turnIndex === 0 ? 0 : 20)) * 1000;
-        const turnStart = clock;
-        add({ type: 'user', message: { role: 'user', content: turn.prompt } });
-        fresh += tokensIn(turn.prompt);
-        const perMessage = turn.tokens ? Math.round(turn.tokens / Math.max(1, turn.steps.length)) : undefined;
-        turn.steps.forEach((step, stepIndex) => {
+    /** A turn's steps into a log; an `agent` step writes its own log too. Returns the output tokens written. */
+    const steps = (log: Writer, list: readonly ScriptStep[], key: string, perMessage?: number): number => {
+        let output = 0;
+        list.forEach((step, stepIndex) => {
             clock += (step.after ?? 2) * 1000;
-            const messageId = `msg_${turnIndex}_${stepIndex}`;
-            const last = stepIndex === turn.steps.length - 1;
-            const message = (content: RawContentBlock[], stop: string) => ({
-                id: messageId,
-                role: 'assistant',
-                model: script.model ?? 'claude-sonnet-5-5',
-                content,
-                stop_reason: stop,
-                usage: usageFor(perMessage ?? tokensIn(JSON.stringify(content)) + 40),
-            });
+            const messageId = `msg_${key}_${stepIndex}`;
+            const last = stepIndex === list.length - 1;
+            const message = (content: RawContentBlock[], stop: string) => {
+                const tokens = perMessage ?? tokensIn(JSON.stringify(content)) + 40;
+                output += tokens;
+                return { id: messageId, role: 'assistant', model, content, stop_reason: stop, usage: log.usage(tokens) };
+            };
             if ('say' in step) {
-                add({ type: 'assistant', message: message([{ type: 'text', text: step.say }], last ? 'end_turn' : 'tool_use') });
+                log.add({ type: 'assistant', message: message([{ type: 'text', text: step.say }], last ? 'end_turn' : 'tool_use') });
             } else if ('think' in step) {
-                add({ type: 'assistant', message: message([{ type: 'thinking', thinking: step.think }], last ? 'end_turn' : 'tool_use') });
+                log.add({ type: 'assistant', message: message([{ type: 'thinking', thinking: step.think }], last ? 'end_turn' : 'tool_use') });
+            } else if ('agent' in step) {
+                const toolUseId = `toolu_${key}_${stepIndex}`;
+                const agentId = `a${key.replace(/\W/g, '')}x${stepIndex}`;
+                const agentType = step.type ?? 'general-purpose';
+                const prompt = step.prompt ?? step.agent;
+                log.add({
+                    type: 'assistant',
+                    message: message(
+                        [{ type: 'tool_use', id: toolUseId, name: 'Agent', input: { description: step.agent, subagent_type: agentType, prompt } }],
+                        'tool_use',
+                    ),
+                });
+                const began = clock;
+                const sub = writer({ isSidechain: true, agentId }, 12_000);
+                sub.add({ type: 'user', message: { role: 'user', content: prompt } });
+                sub.grow(tokensIn(prompt));
+                const tokens = steps(sub, step.steps, `${key}_${stepIndex}`);
+                agents.push({ id: agentId, toolUseId, description: step.agent, agentType, records: sub.records });
+                clock += 1000;
+                const report = step.result ?? 'Done.';
+                log.add({
+                    type: 'user',
+                    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolUseId, content: [{ type: 'text', text: report }] }] },
+                    toolUseResult: {
+                        status: 'completed',
+                        agentId,
+                        agentType,
+                        totalToolUseCount: step.steps.filter((s) => 'tool' in s).length,
+                        totalTokens: tokens,
+                        totalDurationMs: clock - began,
+                    },
+                });
+                log.grow(tokensIn(report));
             } else {
-                const toolUseId = `toolu_${turnIndex}_${stepIndex}`;
-                add({ type: 'assistant', message: message([{ type: 'tool_use', id: toolUseId, name: step.tool, input: step.input }], 'tool_use') });
+                const toolUseId = `toolu_${key}_${stepIndex}`;
+                log.add({ type: 'assistant', message: message([{ type: 'tool_use', id: toolUseId, name: step.tool, input: step.input }], 'tool_use') });
                 clock += (step.took ?? 1) * 1000;
                 const detail = autoDetail(step);
-                add({
+                log.add({
                     type: 'user',
                     message: {
                         role: 'user',
@@ -188,14 +238,27 @@ export const scriptToRecords = (script: SessionScript): RawRecord[] => {
                     ...(detail !== undefined ? { toolUseResult: detail } : step.error ? { toolUseResult: `Error: ${step.result ?? ''}` } : {}),
                 });
                 // The result joins the next request's prompt (a Read's file, at ~12 tokens a line).
-                fresh += tokensIn(step.result ?? '') + (step.lines ?? 0) * 12;
+                log.grow(tokensIn(step.result ?? '') + (step.lines ?? 0) * 12);
             }
         });
+        return output;
+    };
+
+    if (script.title) main.records.push({ type: 'ai-title', aiTitle: script.title, sessionId });
+    script.turns.forEach((turn, turnIndex) => {
+        clock += (turn.after ?? (turnIndex === 0 ? 0 : 20)) * 1000;
+        const turnStart = clock;
+        main.add({ type: 'user', message: { role: 'user', content: turn.prompt } });
+        main.grow(tokensIn(turn.prompt));
+        steps(main, turn.steps, String(turnIndex), turn.tokens ? Math.round(turn.tokens / Math.max(1, turn.steps.length)) : undefined);
         clock += 500;
-        add({ type: 'system', subtype: 'turn_duration', durationMs: clock - turnStart });
+        main.add({ type: 'system', subtype: 'turn_duration', durationMs: clock - turnStart });
     });
-    return records;
+    return { main: main.records, agents };
 };
+
+/** The records Claude Code would have logged in the session's own log (sub-agents' logs: `scriptToLogs`). */
+export const scriptToRecords = (script: SessionScript): RawRecord[] => scriptToLogs(script).main;
 
 /** The session as the JSONL text Claude Code would have written. */
 export const scriptToJsonl = (script: SessionScript): string =>

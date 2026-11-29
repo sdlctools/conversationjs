@@ -1,9 +1,10 @@
 import { TranscriptParser } from './parser';
 import { charCount, hashString, markdownLines, plainLines, revealLines, truncate } from './text';
 import { BUILTIN_TOOLS, DEFAULT_LIMITS, moreLine, presentTool, toolContext, type Limits, type ToolPresenters } from './tools';
+import type { Skipped } from './protocol';
 import type { TranscriptSource } from './sources';
 import { StatsTracker, type StatsOptions } from './stats';
-import type { Frame, Line, RawRecord, SessionMeta, Status, ToolEvent, TranscriptEvent } from './types';
+import type { AgentRef, Frame, Line, RawRecord, SessionMeta, Status, ToolEvent, TranscriptEvent } from './types';
 
 /*
   The player: a session's events played back on a clock, as a terminal
@@ -237,9 +238,9 @@ export class Player {
     // -----------------------------------------------------------------------
 
     /** Feed raw JSONL text (any chunking). `history: true` marks what was already in the log when it was opened. */
-    write(chunk: string, options: { history?: boolean } = {}): void {
-        this.stats?.write(chunk);
-        this.take(this.parser.write(chunk).added, options.history === true);
+    write(chunk: string, options: { history?: boolean; agent?: AgentRef } = {}): void {
+        this.stats?.write(chunk, { agent: options.agent });
+        this.take(this.parser.write(chunk, { agent: options.agent }).added, options.history === true);
     }
 
     /** Feed records already parsed. */
@@ -267,6 +268,9 @@ export class Player {
     /** What went wrong reading the source, if anything. */
     error: unknown = undefined;
 
+    /** The source's history started after this much of the log (e.g. `from: { turns: -1 }`): what the replay doesn't show. */
+    skipped: Skipped | undefined;
+
     /** Start reading `source` into this player; the function returned stops it. */
     connect(source: TranscriptSource): () => void {
         return source.start({
@@ -276,6 +280,12 @@ export class Player {
             end: () => this.end(),
             error: (error) => {
                 this.error = error;
+                this.notify();
+            },
+            info: (info) => {
+                if (!info.skipped) return;
+                this.skipped = info.skipped;
+                this.stats?.skip(info.skipped);
                 this.notify();
             },
         });
@@ -543,7 +553,7 @@ export class Player {
     // -----------------------------------------------------------------------
 
     private ctx() {
-        return toolContext(this.parser.meta.cwd, this.options.limits);
+        return toolContext(this.parser.meta.cwd, this.options.limits, this.options.tools);
     }
 
     private promptInput(event: Extract<TranscriptEvent, { type: 'prompt' }>): string {
@@ -688,7 +698,8 @@ export class Player {
                 transientKey = `s${this.index}:${chars}`;
             } else if (phase.kind === 'run' && event?.type === 'tool') {
                 transient = presentTool(event, this.options.tools, this.ctx(), true);
-                transientKey = `r${this.index}`;
+                // A running Agent call changes as its sub-agent works.
+                transientKey = `r${this.index}:${event.subagent?.tools.length ?? 0}`;
             }
             // Output with no prompt before it (a turn started by the harness) is already work.
             if ((phase.kind === 'stream' || phase.kind === 'run') && event && (!turn || turn.end)) turn = this.makeTurn(event);

@@ -18,6 +18,9 @@ import type { TranscriptSink, TranscriptSource } from './sources';
 
 export type ConnectionState = 'connecting' | 'open' | 'closed';
 
+/** How long to let a lagging connection drain before catching up. */
+const LAG_RETRY_MS = 250;
+
 export interface TranscriptClientOptions {
     /** A WebSocket implementation (default: the global one). */
     WebSocket?: typeof WebSocket;
@@ -33,6 +36,9 @@ interface Subscription {
     from: From;
     token?: ResumeToken;
     historyDone: boolean;
+    /** The first history-start was passed on (a resume's is about the resume, not the session). */
+    told: boolean;
+    subagents: boolean;
 }
 
 /** A WebSocket URL from a relative path or an http(s) URL (`/x/v1/ws` → `ws://host/x/v1/ws` on a page). */
@@ -80,14 +86,20 @@ export class TranscriptClient {
     }
 
     /** A session as a source: its history from `from` (default the start), then live. */
-    open(session: string, options: { from?: From } = {}): TranscriptSource {
+    open(session: string, options: { from?: From; subagents?: boolean } = {}): TranscriptSource {
         return {
             live: true,
             label: session,
             start: (sink) => {
-                const subscription: Subscription = { sink, from: options.from ?? 'start', historyDone: false };
+                const subscription: Subscription = {
+                    sink,
+                    from: options.from ?? 'start',
+                    subagents: options.subagents === true,
+                    historyDone: false,
+                    told: false,
+                };
                 this.subscriptions.set(session, subscription);
-                this.send({ type: 'subscribe', session, from: subscription.from });
+                this.send({ type: 'subscribe', session, from: subscription.from, ...(subscription.subagents ? { subagents: true } : {}) });
                 return () => {
                     if (this.subscriptions.get(session) !== subscription) return;
                     this.subscriptions.delete(session);
@@ -129,7 +141,14 @@ export class TranscriptClient {
             this.setState('open');
             if (this.options.catalog !== false) this.send({ type: 'watch-catalog', limit: this.options.catalogLimit ?? 100 });
             // Every open session resumes where it stopped (or starts as asked, if it never received anything).
-            for (const [session, subscription] of this.subscriptions) this.send({ type: 'subscribe', session, from: subscription.token ?? subscription.from });
+            for (const [session, subscription] of this.subscriptions) {
+                this.send({
+                    type: 'subscribe',
+                    session,
+                    from: subscription.token ?? subscription.from,
+                    ...(subscription.subagents ? { subagents: true } : {}),
+                });
+            }
         };
         socket.onmessage = (event) => this.receive(parseMessage<ServerMessage>(event.data));
         socket.onclose = () => {
@@ -166,11 +185,23 @@ export class TranscriptClient {
             case 'session-removed':
                 this.sessionsById.delete(message.id);
                 return this.sortSessions();
+            case 'history-start': {
+                const subscription = this.subscriptions.get(message.session);
+                if (!subscription || subscription.told) return;
+                subscription.told = true;
+                if (message.skipped.bytes > 0) subscription.sink.info?.({ skipped: message.skipped });
+                return;
+            }
             case 'lines': {
                 const subscription = this.subscriptions.get(message.session);
                 if (!subscription) return;
-                subscription.token = { offset: message.offset, generation: message.generation };
                 // After the first history, a resume's catch-up is new to this sink: it plays as live.
+                // A sub-agent's lines don't move the session's resume token: their offsets are their own file's.
+                if (message.agent) {
+                    subscription.sink.write(message.text, { history: message.history && !subscription.historyDone, agent: message.agent });
+                    return;
+                }
+                subscription.token = { offset: message.offset, generation: message.generation };
                 subscription.sink.write(message.text, { history: message.history && !subscription.historyDone });
                 return;
             }
@@ -181,6 +212,19 @@ export class TranscriptClient {
                 if (subscription.historyDone) return;
                 subscription.historyDone = true;
                 subscription.sink.historyEnd();
+                return;
+            }
+            case 'lagged': {
+                // The connection couldn't keep up: the server ended the subscription at this token. Catch up from it
+                // a moment later; what was missed comes as history, paced by the server.
+                const subscription = this.subscriptions.get(message.session);
+                if (!subscription) return;
+                subscription.token = { offset: message.offset, generation: message.generation };
+                const retry = setTimeout(() => {
+                    if (this.subscriptions.get(message.session) === subscription)
+                        this.send({ type: 'subscribe', session: message.session, from: subscription.token! });
+                }, LAG_RETRY_MS);
+                (retry as { unref?: () => void }).unref?.();
                 return;
             }
             case 'reset': {
