@@ -77,6 +77,49 @@ export interface ParserOptions {
 export const isSubagentRecord = (record: RawRecord): boolean =>
     record.isSidechain === true || (typeof record.parent_tool_use_id === 'string' && record.parent_tool_use_id !== '');
 
+/** What a `user` record is, as the parser reads it. */
+export type UserRecordKind =
+    /** Meta records, compaction summaries, harness noise (reminders, hook output), empty messages. */
+    | { kind: 'ignored' }
+    | { kind: 'tool-results'; results: readonly Extract<RawContentBlock, { type: 'tool_result' }>[] }
+    | { kind: 'interrupt' }
+    /** A slash command (`/model opus`) or shell-mode input (`! ls`, as name "!"). */
+    | { kind: 'command'; name: string; args: string }
+    /** A slash command's or shell input's output. */
+    | { kind: 'output'; text: string }
+    /** What the user typed: a turn starts here. */
+    | { kind: 'prompt'; text: string; images: number };
+
+/**
+ * **What a `user` record is**: the one place that tells a prompt (a turn's
+ * start) from tool results, commands, interruptions and harness noise.
+ * The parser uses it, and so does anything that indexes turns in a log
+ * without parsing all of it (the server's turn index).
+ */
+export const classifyUserRecord = (record: RawRecord): UserRecordKind => {
+    if (record.type !== 'user' || record.isMeta || record.isCompactSummary) return { kind: 'ignored' };
+    const content = record.message?.content;
+    if (Array.isArray(content) && content.some((block) => block.type === 'tool_result')) {
+        return {
+            kind: 'tool-results',
+            results: content.filter((block): block is Extract<RawContentBlock, { type: 'tool_result' }> => block.type === 'tool_result'),
+        };
+    }
+    const { text: rawText, images } = blockText(content as string | readonly RawContentBlock[] | undefined);
+    const text = rawText.trim();
+    if (INTERRUPT_RE.test(text)) return { kind: 'interrupt' };
+    const commandName = tag(text, 'command-name');
+    if (commandName !== undefined) return { kind: 'command', name: commandName.trim(), args: (tag(text, 'command-args') ?? '').trim() };
+    const bashInput = tag(text, 'bash-input');
+    if (bashInput !== undefined) return { kind: 'command', name: '!', args: bashInput.trim() };
+    const output = tag(text, 'local-command-stdout') ?? tag(text, 'bash-stdout');
+    if (output !== undefined) return { kind: 'output', text: output };
+    if (NOISE_RE.test(text)) return { kind: 'ignored' };
+    const cleaned = cleanPromptText(text);
+    if (!cleaned && images === 0) return { kind: 'ignored' };
+    return { kind: 'prompt', text: cleaned, images };
+};
+
 export class TranscriptParser {
     readonly events: TranscriptEvent[] = [];
     readonly meta: SessionMeta = {};
@@ -281,57 +324,38 @@ export class TranscriptParser {
     }
 
     private user(record: RawRecord, ts: number) {
-        if (record.isMeta || record.isCompactSummary) return;
-        const content = record.message?.content;
+        const kind = classifyUserRecord(record);
         const id = record.uuid ?? `u${this.events.length}`;
-
-        if (Array.isArray(content) && content.some((block) => block.type === 'tool_result')) {
-            for (const block of content) {
-                if (block.type !== 'tool_result') continue;
-                const tool = this.tools.get(String(block.tool_use_id));
-                if (!tool) continue;
-                const { text, images } = blockText(block.content as string | readonly RawContentBlock[] | undefined);
-                const result: ToolResult = { text, isError: block.is_error === true, images, ts };
-                if (record.toolUseResult !== undefined) result.detail = record.toolUseResult;
-                tool.result = result;
-                this.touch(tool);
-            }
-            return;
+        switch (kind.kind) {
+            case 'tool-results':
+                for (const block of kind.results) {
+                    const tool = this.tools.get(String(block.tool_use_id));
+                    if (!tool) continue;
+                    const { text, images } = blockText(block.content as string | readonly RawContentBlock[] | undefined);
+                    const result: ToolResult = { text, isError: block.is_error === true, images, ts };
+                    if (record.toolUseResult !== undefined) result.detail = record.toolUseResult;
+                    tool.result = result;
+                    this.touch(tool);
+                }
+                return;
+            case 'interrupt':
+                // The interruption ends the turn itself: no "Churned for…" after it.
+                this.push({ type: 'interrupt', id, ts });
+                this.turnOpen = false;
+                this.pendingEnd = undefined;
+                return;
+            case 'command':
+                this.closeTurn(this.lastTsBefore(ts));
+                this.push({ type: 'command', id, ts, name: kind.name, args: kind.args });
+                return;
+            case 'output':
+                this.commandOutput(kind.text);
+                return;
+            case 'prompt':
+                this.closeTurn(this.lastTsBefore(ts));
+                this.push({ type: 'prompt', id, ts, text: kind.text, images: kind.images });
+                return;
         }
-
-        const { text: rawText, images } = blockText(content as string | readonly RawContentBlock[] | undefined);
-        const text = rawText.trim();
-        if (INTERRUPT_RE.test(text)) {
-            // The interruption ends the turn itself: no "Churned for…" after it.
-            this.push({ type: 'interrupt', id, ts });
-            this.turnOpen = false;
-            this.pendingEnd = undefined;
-            return;
-        }
-
-        const commandName = tag(text, 'command-name');
-        if (commandName !== undefined) {
-            this.closeTurn(this.lastTsBefore(ts));
-            this.push({ type: 'command', id, ts, name: commandName.trim(), args: (tag(text, 'command-args') ?? '').trim() });
-            return;
-        }
-        const bashInput = tag(text, 'bash-input');
-        if (bashInput !== undefined) {
-            this.closeTurn(this.lastTsBefore(ts));
-            this.push({ type: 'command', id, ts, name: '!', args: bashInput.trim() });
-            return;
-        }
-        const output = tag(text, 'local-command-stdout') ?? tag(text, 'bash-stdout');
-        if (output !== undefined) {
-            this.commandOutput(output);
-            return;
-        }
-        if (NOISE_RE.test(text)) return;
-
-        const cleaned = cleanPromptText(text);
-        if (!cleaned && images === 0) return;
-        this.closeTurn(this.lastTsBefore(ts));
-        this.push({ type: 'prompt', id, ts, text: cleaned, images });
     }
 
     private commandOutput(output: string) {

@@ -94,7 +94,7 @@ export {
     type PriceTable,
     type CostOptions,
 } from './pricing';
-export { isSubagentRecord, type ParserOptions } from './parser';
+export { isSubagentRecord, classifyUserRecord, type ParserOptions, type UserRecordKind } from './parser';
 export {
     PROTOCOL_VERSION,
     formatResumeToken,
