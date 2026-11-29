@@ -1,0 +1,127 @@
+# Export: a conversation as a GIF, in the browser (CVJ-37)
+
+Status: **draft, not agreed.** The open questions at the end wait on the user. Nothing is built yet beyond a throwaway
+spike (below), which is not in the repo.
+
+## What it is
+
+A page takes a session log and produces an animated GIF of it playing, as the `Terminal` shows it. It runs entirely
+in the browser: no server, no upload, no Python. The GIF is something to put in a README, an issue or a chat, where a
+live player can't go.
+
+The reference is agent-log-gif (github.com/ysamlan/agent-log-gif): Python and Pillow, whose web version runs that
+Python in Pyodide and shrinks the output with gifsicle-wasm (GPL) in a separate worker. Ours is TypeScript only, and
+reuses the player we already have.
+
+## The trial (2026-11-29)
+
+A spike in `/tmp/cvj37` (session-only, not committed) checked the parts that could fail before writing any design:
+
+1. **Frames with no DOM.** A `Player` fed the whole log, then `advance(100)` at a time: 10 frames per second of
+   playback. Consecutive frames with the same `frame.key` are merged into one longer GIF frame.
+2. **A canvas renderer.** About 200 lines that draw a `Frame` with the 2D context API only: the transcript,
+   bottom-aligned; the gutters, diff bands and prompt band; the status line; the token counter; the prompt box. Run
+   on `@napi-rs/canvas` in Node, but it only uses calls that an `OffscreenCanvas` in a Worker has too.
+3. **Encoding with gifenc** (MIT): one palette for the whole GIF, then each frame encoded two ways:
+   the whole frame, or only the rectangle that changed since the previous frame.
+
+Results on `fixtures/sample-session.jsonl` (2 prompts, 61 transcript lines, 38.8 s of playback), 871×608 px, 14 px
+DejaVu Sans Mono, 22 rows:
+
+| fps | distinct frames | whole frames | changed rectangle only | draw per frame |
+| --- | --------------- | ------------ | ---------------------- | -------------- |
+| 5   | 170             | 4.0 MB       | 758 KB                 | 5.5 ms         |
+| 10  | 274             | 6.5 MB       | 785 KB                 | 5.7 ms         |
+| 15  | 340             | 8.1 MB       | 784 KB                 | 5.2 ms         |
+
+What it showed:
+
+- **The pipeline works and is fast.** Frames: 6 ms in total. Drawing: about 5.5 ms a frame. Encoding the changed
+  rectangles: 0.3 s for the whole GIF. A 10-minute session is seconds of work, not minutes.
+- **Encoding only the changed rectangle is the big win: 8× smaller**, and it's what makes the frame rate nearly free.
+  On average only 8% of a frame's pixels changed. Decoded with ImageMagick, the two encodings give the same 274 frames, apart from the colour-cache difference below.
+- **gifenc can't place a frame at an offset**: its image descriptor always says (0, 0). The spike patched the four
+  bytes after encoding. The package would write the GIF's frame headers itself (a few dozen lines) and use gifenc only
+  for the LZW-compressed pixels, or vendor gifenc's encoder (MIT) with that one change.
+- **gifenc's colour cache isn't deterministic** across calls: the same colour can map to neighbouring palette entries
+  depending on what it met first (up to 11/255 a channel, not visible). A palette built from the theme, with an exact
+  colour → index table, removes it and skips the nearest-colour search.
+- **Size follows the lines printed, not the time.** About 13 KB per transcript line: every new line scrolls the
+  transcript, and a scroll changes the whole transcript area. The frame rate and speed barely matter (733–785 KB at
+  any setting). So a session that prints 1,000 lines makes a GIF of about 13 MB. **The ways to make it smaller are
+  printing fewer lines (a range of turns) and drawing fewer pixels (fewer rows, a smaller font).**
+- **The canvas has to wrap lines itself.** The spike wraps at a fixed column count by characters, so words break in
+  the middle ("t / he"). The renderer needs the DOM's rule (break at spaces, anywhere only when a word is too long).
+- The glyphs Claude Code uses (`❯ ● ∴ ⎿ ✻ ✢ ✳ ∗ ✽ · ▌ … ↓ ✓`) all drew in DejaVu Sans Mono.
+
+## Proposed design
+
+### A package of its own: `@conversationjs/export`
+
+- **Depends on `@conversationjs/core` only.** `react` and `redact` don't depend on it, and it doesn't depend on them.
+- **Platform-neutral at its centre**, like `redact`'s library: it draws on any 2D context it is given (an
+  `OffscreenCanvas` in the browser; `@napi-rs/canvas` in Node, later) and returns bytes.
+- **Its parts:**
+    - `frames(player, { fps, from, to })`: the distinct frames and how long each is shown, from the player's virtual
+      clock.
+    - `drawFrame(ctx, frame, layout, theme)`: one frame on a canvas.
+    - `GifWriter`: the GIF's container (header, palette, frames at an offset, delays, loop), with gifenc's LZW for the
+      pixels.
+    - `exportGif(jsonl, options) → Promise<Blob>`, for the browser: runs all of the above in a Web Worker (the page
+      stays responsive), reports progress, and can be cancelled (`AbortSignal`).
+- **In `@conversationjs/react`:** `useGifExport()`, the state of an export (progress, the result, errors) around
+  `exportGif`. `react` gets `export` as an optional peer dependency, so an app that doesn't export pays nothing.
+- **In the example app:** an "Export GIF" page with the session picked or dropped in, the options below, a progress
+  bar, a preview of the result and a download.
+
+### One theme for the DOM and the canvas
+
+Today the colours live only in `styles.css` (`--cvj-*`), which the canvas can't read in a Worker. Proposed: the
+themes become data in `core` (`THEMES.dark`, `THEMES.light`: colours, font, line height), the one source.
+`styles.css` keeps its custom properties, and a test checks that they equal the data, so they can't drift apart. An
+app's own `--cvj-*` overrides keep working for the DOM; for the GIF they are passed as a theme object.
+
+### Font
+
+The GIF has to look the same on every machine, so the font is bundled, not taken from the system. A monospace font,
+subset to the characters the transcript can contain plus Claude Code's glyphs, loaded in the Worker with `FontFace`.
+Candidates: JetBrains Mono (OFL; already the second choice in `--cvj-font`) or DejaVu Sans Mono (what the spike used;
+covers the most glyphs). A character the font lacks falls back to the system font, drawn in its cell so it can't
+shift the columns.
+
+### Options
+
+- **Which part:** a range of turns (`from`/`to`, as the server's `from: { turns: -N }`), and earlier history either
+  left out or shown already printed (the player's `history` modes).
+- **Speed** and **frames per second** (default 10; measured above: it costs little).
+- **Size:** columns, rows, font size; the window's title bar on or off; dark or light.
+- **A size estimate before encoding** (lines to print × bytes per line) and a cap that stops an export which grows past
+  it, with a message saying which option would help.
+
+### Redaction
+
+The export package doesn't know about redaction ("no integration", the redaction design's decision 4). The example
+page offers "Mask secrets first", which runs `@conversationjs/redact` in the browser before exporting.
+
+### Not in the first version
+
+- **MP4/WebM** via WebCodecs (mediabunny, MPL-2.0): much smaller files, but not everywhere a GIF works.
+- **Node** (a `conversationjs-export` command) via `@napi-rs/canvas`: the same renderer, a different canvas.
+- **The verb's shimmer:** drawn in plain accent colour, as the DOM does with `prefers-reduced-motion`.
+
+## Proposed split into issues
+
+1. The theme as data in `core`, with the test that keeps `styles.css` in step.
+2. The renderer: wrapping, layout, `drawFrame`, the bundled font; checked against the DOM `Terminal` by snapshots.
+3. The encoder: `frames`, the theme palette, `GifWriter` with offsets; checked by decoding its output.
+4. The browser part: the Worker, `exportGif`, progress and cancelling; `useGifExport` in `react`.
+5. The example page, with "Mask secrets first".
+
+## Open questions (for the user)
+
+1. **First version:** the browser only, as the card says (Node and video later)? Or Node too from the start?
+2. **The theme moves into `core`** as data, with `styles.css` checked against it. Agreed?
+3. **The font:** JetBrains Mono or DejaVu Sans Mono, or another?
+4. **What an export takes by default:** the whole session, or the last N turns (and how many)?
+5. **Issues and branches:** five sub-issues (above), each on its own `feature/CVJ-n-…` branch merged into
+   `feature/CVJ-37-gif-export`, which then goes to `development` as one PR, as live streaming did?
