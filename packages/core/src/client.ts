@@ -12,7 +12,7 @@ import type { TranscriptSink, TranscriptSource } from './sources';
   what was missed. One subscription per session per client: opening a
   session again replaces the earlier one.
 
-  Runs in browsers and in Node ≥ 22 (global WebSocket); elsewhere pass a
+  Runs in browsers and in Node (its global WebSocket); elsewhere pass a
   WebSocket implementation.
 */
 

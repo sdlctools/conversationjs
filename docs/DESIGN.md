@@ -105,7 +105,7 @@ never sends file paths. The architecture, and why, is in `docs/design/live-strea
 
 - npm workspaces: `packages/core`, `packages/react`, `examples/react-demo`. One version for both packages for now.
 - **ESM only** (`"type": "module"`), with `.d.ts`, built with **tsdown**. A dual CJS build isn't worth the dual
-  package hazard now that Node ≥ 20.19 can `require()` ESM.
+  package hazard now that Node can `require()` ESM (the packages need Node ≥ 24).
 - `exports`: `@conversationjs/core` (browser-safe), `@conversationjs/server` (Node only; was `core/node` until
   CVJ-23),
   `@conversationjs/react`, `@conversationjs/react/styles.css`.
@@ -122,8 +122,9 @@ never sends file paths. The architecture, and why, is in `docs/design/live-strea
 Settled: the npm scope is `@conversationjs` (the org exists), and the code lives at
 [github.com/sdlctools/conversationjs](https://github.com/sdlctools/conversationjs). `repository`, `homepage` and `bugs`
 are set in both packages. CI (`.github/workflows/ci.yml`) runs the typecheck, the tests, the package checks and the
-example build on Node 22, 24 and 26, then runs the built packages on Node 20.19, the lowest their `engines` allows.
-Developing needs Node ≥ 22.18 (`.nvmrc`), because vitest and tsdown require it.
+example build on Node 24 and 26 (the supported LTS lines), and runs the built packages on each. The packages' `engines`
+and development (`.nvmrc`) both need Node ≥ 24 (decided 2026-11-29: Node 20 is past end of life, and nothing was
+published yet).
 
 Publishing is by hand for now:
 

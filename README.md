@@ -22,7 +22,7 @@ fixtures/                                 a made-up session in Claude Code's exa
 npm install
 npm run dev          # the example app on http://127.0.0.1:5180 (your sessions: off)
 npm run dev:sessions # the same, opted in to listing and following your own Claude Code sessions
-npm test             # 38 tests (Node >= 22.18 to develop): parser, player, tools, tail server, React
+npm test             # Node >= 24 to develop: parser, player, tools, tail server, React
 npm run check:packages   # build + publint + are-the-types-wrong
 ```
 
@@ -79,7 +79,7 @@ the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is p
 - **Two packages under one npm scope.** `core` is framework-agnostic with no dependencies. `react` depends on it and
   re-exports it, so React users need only one import. A Vue or Svelte binding, or a web component, would be another
   thin package over `core`.
-- **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 20.19 can `require()` ESM, so a CJS build isn't worth the dual
+- **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 24 (the packages' minimum) can `require()` ESM, so a CJS build isn't worth the dual
   package hazard.
 - **Three packages:** `@conversationjs/core` is browser-safe and runs in Node too, `@conversationjs/react` binds it, and
   `@conversationjs/server` holds the Node-only parts: the session finder, the live streaming server, the Vite plugin and

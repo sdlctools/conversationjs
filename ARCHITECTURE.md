@@ -48,7 +48,7 @@ flowchart LR
 | ------------------------ | -------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `@conversationjs/core`   | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client |
 | `@conversationjs/react`  | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                     |
-| `@conversationjs/server` | Node ≥ 20.19   | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                      |
+| `@conversationjs/server` | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                      |
 | `examples/react-demo`    | browser + Vite | all three                                      | The example app: sample, files, URLs, and your sessions live (opt-in)                                                        |
 
 All three packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
@@ -444,7 +444,7 @@ CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions
 | Checks                             | `npm run typecheck` (TypeScript 6, strict), `npm test` (vitest: core and server in Node, react in jsdom), `npm run check:packages` (build + publint + are-the-types-wrong, ESM-only profile)                           |
 | Tests                              | 108: parser, player, tools, stats and prices, sub-agents, the client (with a stand-in WebSocket), the server against a fake `~/.claude` over real HTTP, SSE and WebSocket, the React hooks and terminal (axe included) |
 | Real-log checks (local, not in CI) | Parser and player over every local log; prices against Claude Code's own cost; old against new parser, event for event                                                                                                 |
-| CI                                 | GitHub Actions: Node 22, 24 and 26 run everything above and build the example against the built packages; the built packages are then run on Node 20.19 (their `engines` floor)                                        |
+| CI                                 | GitHub Actions: Node 24 (the packages' `engines` floor) and 26 run everything above, build the example against the built packages, and run the built packages                                                          |
 | Publishing                         | By hand for now: `npm publish -w @conversationjs/core` first, then react and server (scope `@conversationjs`)                                                                                                          |
 
 ## 7. How work is organised

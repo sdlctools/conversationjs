@@ -42,6 +42,6 @@
     "url": "git+https://github.com/sdlctools/conversationjs.git"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=24"
   }
 }
