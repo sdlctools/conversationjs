@@ -97,7 +97,9 @@ const streamSession = (req: IncomingMessage, res: ServerResponse, id: string, fr
     });
     gzip?.pipe(res);
     const out = gzip ?? res;
+    // The stream may already be over (the viewer left, or it lagged) while the Hub still delivers: drop the write.
     const write = (text: string) => {
+        if (out.writableEnded || out.destroyed || res.destroyed) return;
         out.write(text);
         gzip?.flush(constants.Z_SYNC_FLUSH);
     };
