@@ -2,7 +2,7 @@
 
 Handoff written 2026-11-29 and last updated the same day, when the secrets part of redaction (CVJ-35) was pushed for
 a PR into `development`. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
-[`docs/design/`](design/) (`live-streaming.md`, `redaction.md`), then this file. The board is [`KANBAN.jsonl`](../KANBAN.jsonl). To resume: **"Read docs/next.md and continue."**
+[`docs/design/`](design/) (`live-streaming.md`, `redaction.md`), then this file. Work is tracked in Jira, project **CVJ** (coolapp-dev.atlassian.net), from 2026-11-29 on; [`KANBAN.jsonl`](../KANBAN.jsonl) is the old board, kept as history. To resume: **"Read docs/next.md and continue."**
 
 ## Where we stopped
 
@@ -38,8 +38,10 @@ anything else. **It holds a credential:** the contents of a Claude Code `~/.clau
       feature/live-streaming" (the live-streaming epic, now merged). Merge with `--no-ff`, mark the card done, delete
       the branch. The epic then goes into `development` as one PR.
     - The user merges PRs into `development` themselves (PRs #1, #2 and #3). Never merge a PR; never commit to `main`.
-- **Board:** each piece of work is a card (`CVJ-n`) in `KANBAN.jsonl`: in-progress when its branch starts, review when
-  built, done when merged. "Split it into sub-features, so each one will go as a separate issue."
+- **Board: Jira, project CVJ** (the jira-sdlc skills, `.jst/`). Each piece of work is a Jira issue `CVJ-n`; new issues
+  start at CVJ-38. `KANBAN.jsonl` is retired: CVJ-1 to CVJ-37 were imported into Jira on 2026-11-29 with the same
+  numbers, statuses and links. Never add or edit a card there; read it only as history. (Was: in-progress when its
+  branch starts, review when built, done when merged.) "Split it into sub-features, so each one will go as a separate issue."
 - **Consent:** "I need to explicitly give consents to read my conversations" (2026-11-29). **Never run the server
   against the real `~/.claude/projects`** (`npm run dev:sessions` without `CONVERSATIONJS_PROJECTS_DIR`). Use the
   simulator (below). Never read `~/.claude/sessions/` (Claude Code's process registry; its `.key` files hold a
@@ -103,7 +105,7 @@ masks only secrets by default, with markers, not fakes.
 4. **A redacted example** of the user's log, if they want one (see "Open decisions").
 5. **Small fix:** `packages/server/tsdown.config.ts` uses `external`, which tsdown now flags as deprecated. Move it to
    `deps.neverBundle`. It's only a warning; CVJ-35 avoided it in the redact package.
-6. Then the rest of the board's backlog (`KANBAN.jsonl`, by priority):
+6. Then the rest of the backlog (in Jira, project CVJ; priorities from the old board):
     - P1: CVJ-6 (publish 0.1.0, now unblocked by CVJ-5);
     - P2: CVJ-7, CVJ-8, CVJ-9, CVJ-10, CVJ-18, CVJ-26, CVJ-28;
     - P3: CVJ-11 to CVJ-14, CVJ-19, CVJ-25, CVJ-27, CVJ-30.
