@@ -13,7 +13,7 @@
         "animation"
     ],
     "license": "MIT",
-    "author": "Valentin Kantor",
+    "author": "Valentin Kantor <kantorvv@gmail.com>",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/sdlctools/conversationjs.git",
