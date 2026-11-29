@@ -18,8 +18,8 @@ The user merged it into `development` as **PR #3** on 2026-11-29 (`2ebb245`); th
 
 **Now: CVJ-29 (redaction)**, chosen by the user 2026-11-29, on `feature/CVJ-29-redaction` from `development`. Its
 design is agreed: [`docs/design/redaction.md`](design/redaction.md). It's a standalone tool, a new package
-`@conversationjs/redact`, not part of the server, and by default it masks only secrets. Its parts are CVJ-35 (building,
-on `feature/CVJ-35-redact-secrets`) and CVJ-36 (optional layers). They merge into `feature/CVJ-29-redaction`, which
+`@conversationjs/redact`, not part of the server, and by default it masks only secrets. Its parts are CVJ-35 (**built, in review**: on `feature/CVJ-35-redact-secrets`, waiting for the user's approval to merge)
+and CVJ-36 (optional layers, not started). They merge into `feature/CVJ-29-redaction`, which
 then goes into `development` as one PR. GIF export is researched and on the board as CVJ-37, not designed yet.
 
 **Don't commit `examples/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (untracked). The user put it there

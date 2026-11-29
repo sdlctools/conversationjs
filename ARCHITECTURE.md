@@ -44,14 +44,15 @@ flowchart LR
     LOGS -. "or: a file, a URL, a pasted log" .-> C
 ```
 
-| Package                  | Runs in        | Depends on                                     | What it is                                                                                                                   |
-| ------------------------ | -------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `@conversationjs/core`   | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client |
-| `@conversationjs/react`  | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                     |
-| `@conversationjs/server` | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                      |
-| `examples/react-demo`    | browser + Vite | all three                                      | The example app: sample, files, URLs, and your sessions live (opt-in)                                                        |
+| Package                  | Runs in        | Depends on                                     | What it is                                                                                                                                              |
+| ------------------------ | -------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@conversationjs/core`   | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client                            |
+| `@conversationjs/react`  | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                                                |
+| `@conversationjs/server` | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                 |
+| `@conversationjs/redact` | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]` (library and `conversationjs-redact`); a step before uploading, used by nothing else |
+| `examples/react-demo`    | browser + Vite | core, react, server                            | The example app: sample, files, URLs, and your sessions live (opt-in)                                                                                   |
 
-All three packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
+All the packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
 (section 9).
 
 ```
@@ -59,10 +60,11 @@ packages/
   core/src     parser.ts player.ts tools.ts text.ts stats.ts pricing.ts sources.ts script.ts protocol.ts client.ts types.ts
   react/src    useTranscriptPlayer.ts Terminal.tsx TranscriptPlayer.tsx useFollowOutput.ts useConversationStats.ts useLive.ts styles.css
   server/src   claude-home.ts log-info.ts catalog.ts tail.ts turn-index.ts hub.ts flow.ts access.ts http.ts websocket.ts server.ts cli.ts
+  redact/src   rules.ts redactor.ts cli.ts bin.ts
 examples/react-demo   App.tsx StatsPanel.tsx vite.config.ts public/sample-session.jsonl
 scripts/              make-fixture.mjs (the sample), simulate-session.mjs (a live session, written line by line)
 fixtures/             sample-session.jsonl (made up, in Claude Code's exact format)
-docs/                 DESIGN.md, design/live-streaming.md, images/
+docs/                 DESIGN.md, design/live-streaming.md, design/redaction.md, images/
 KANBAN.jsonl          the project board, one card per line
 ```
 
