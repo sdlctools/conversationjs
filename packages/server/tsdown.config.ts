@@ -4,7 +4,7 @@ export default defineConfig({
     entry: { index: 'src/index.ts', cli: 'src/cli.ts' },
     format: 'esm',
     platform: 'node',
-    target: 'node20',
+    target: 'node24',
     dts: { tsconfig: 'tsconfig.build.json' },
     sourcemap: true,
     clean: true,

@@ -166,7 +166,7 @@ Logs hold everything a session saw: code, paths, anything pasted, sometimes secr
 
 ### Packaging
 
-- **New package `@conversationjs/server`** (Node ≥ 20.19, ESM): ClaudeHome, Catalog, Hub, transports, access, the
+- **New package `@conversationjs/server`** (Node ≥ 24, ESM): ClaudeHome, Catalog, Hub, transports, access, the
   CLI (`conversationjs serve`), and the Vite plugin and connect middleware as embeddings. It depends on `ws` and on
   `@conversationjs/core` (the parser, for the turn index).
 - **`@conversationjs/core` becomes browser-pure again:** `core/node` moves to the server package. Nothing is published

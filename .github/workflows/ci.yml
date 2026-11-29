@@ -19,9 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The supported Node lines (22 and 24 maintenance LTS, 26 active LTS, as of 2026-11).
-        # The dev toolchain (vitest, tsdown, jsdom) needs Node >= 22.18.
-        node: ['22', '24', '26']
+        # 24 is the packages' engines floor (and development's); 26 is the active LTS (as of 2026-11).
+        node: ['24', '26']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -37,28 +36,7 @@ jobs:
         run: npm run check:packages
       - name: Build the example against the built packages
         run: npm run build:example
-      - name: Pack (what npm publish would upload)
-        run: |
-          npm pack --dry-run -w @conversationjs/core
-          npm pack --dry-run -w @conversationjs/react
-          npm pack --dry-run -w @conversationjs/server
-
-  runtime-node20:
-    # The published packages promise Node >= 20.19 (engines): build on 26, run the build on 20.19.
-    name: Built packages on Node 20.19
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '26'
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20.19'
-      - name: Import and play the sample on Node 20.19
+      - name: Run the built packages (import and play the sample, list sessions)
         run: |
           node --input-type=module -e "
             import { readFileSync } from 'node:fs';
@@ -73,3 +51,8 @@ jobs:
             console.log('played', frame.committedCount, 'lines;', sessions.length, 'sessions');
           "
           node packages/server/dist/cli.js list --projects /nonexistent
+      - name: Pack (what npm publish would upload)
+        run: |
+          npm pack --dry-run -w @conversationjs/core
+          npm pack --dry-run -w @conversationjs/react
+          npm pack --dry-run -w @conversationjs/server
