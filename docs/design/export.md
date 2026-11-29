@@ -1,6 +1,6 @@
 # Export: a conversation as a GIF, in the browser and on the command line (CVJ-37)
 
-Status: **draft, not agreed.** The open questions at the end wait on the user. Nothing is built yet beyond a throwaway
+Status: **draft; most decisions taken** (below). The renderer waits on the atlas trial. Nothing is built yet beyond a throwaway
 spike (below), which is not in the repo.
 
 ## Decisions (the user)
@@ -8,6 +8,14 @@ spike (below), which is not in the repo.
 1. **Two versions, browser and command line** (2026-11-29): "we will develop a browser version as well as server-side
    version. Like people who want to make this online, then they can make it online. If they prefer to do it in their
    local PC, … there's a server-side utility, just like the … site we referenced, but our implementation."
+2. **The glyph atlas gets its own trial** (2026-11-29), run on the same conversations as the canvas trial; the user
+   compares the two and picks which to keep.
+3. **The themes become data in `core`**, shared by the DOM `Terminal` and both export versions: "that's smart
+   solution".
+4. **Fonts are selectable:** the fonts we provide, or the user's own font file.
+5. **An export takes the last 30 turns by default**, with any number of turns or `all` as options.
+6. **Six sub-issues** (below), each on its own `feature/CVJ-n-…` branch merged into `feature/CVJ-37-gif-export`,
+   which goes to `development` as one PR.
 
 ## What it is
 
@@ -152,15 +160,15 @@ app's own `--cvj-*` overrides keep working for the DOM; for the GIF they are pas
 
 ### Font
 
-The GIF has to look the same on every machine, so the font is bundled, not taken from the system. A monospace font,
-rendered into the atlas at build time. Candidates: JetBrains Mono (OFL; already the second choice in `--cvj-font`) or
-DejaVu Sans Mono (what the spike used; covers the most glyphs). A character the font lacks falls back as above, drawn
-in its cell so it can't shift the columns.
+The GIF has to look the same on every machine, so the font is never taken from the system. **The user picks it**
+(decision 4): one of the fonts we provide (JetBrains Mono, OFL, already the second choice in `--cvj-font`; DejaVu Sans
+Mono, which covers the most glyphs), or their own monospace font file (`--font-file` on the command line, a file
+picker on the page). A character the font lacks falls back as above, drawn in its cell so it can't shift the columns.
 
 ### Options
 
 - **Which part:** a range of turns (`from`/`to`, as the server's `from: { turns: -N }`), and earlier history either
-  left out or shown already printed (the player's `history` modes). By default a few turns, not the whole session
+  left out or shown already printed (the player's `history` modes). By default the last 30 turns (decision 5), or any number, or `all`; not the whole session by default
   (the real-session trial above).
 - **Speed** and **frames per second** (default 10; measured above: it costs little).
 - **Size:** columns, rows, font size; the window's title bar on or off; dark or light.
@@ -180,24 +188,19 @@ CVJ-36 is built, "Hide my home directory".
 
 ## Proposed split into issues
 
-1. The theme as data in `core`, with the test that keeps `styles.css` in step.
-2. The renderer: wrapping, layout, the glyph atlas and its build step, the font, `drawFrame`; checked against the DOM
+Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
+
+1. **CVJ-39:** the theme as data in `core`, with the test that keeps `styles.css` in step.
+2. **CVJ-40:** the renderer: wrapping, layout, the glyph atlas and its build step, the font, `drawFrame`; checked against the DOM
    `Terminal` by snapshots.
-3. The encoder: `frames`, the theme palette, `GifWriter` with offsets; checked by decoding its output.
-4. The command, `conversationjs-export`: options, segments in parallel, progress on stderr.
-5. The browser part: the Worker (several for long exports), `exportGif`, progress and cancelling; `useGifExport` in
+3. **CVJ-41:** the encoder: `frames`, the theme palette, `GifWriter` with offsets; checked by decoding its output.
+4. **CVJ-42:** the command, `conversationjs-export`: options, segments in parallel, progress on stderr.
+5. **CVJ-43:** the browser part: the Worker (several for long exports), `exportGif`, progress and cancelling; `useGifExport` in
    `react`.
-6. The example page, with "Mask secrets first".
+6. **CVJ-44:** the example page, with "Mask secrets first".
 
 1–3 are shared; 4 and 5 are the two versions and can go in either order.
 
 ## Open questions (for the user)
 
-1. ~~First version: browser only?~~ Answered: both versions (Decisions, 1). Still open: **the glyph atlas** (Drawing,
-   above) instead of drawing text with the platform's canvas. Agreed, after a short trial of it?
-2. **The theme moves into `core`** as data, with `styles.css` checked against it. Agreed?
-3. **The font:** JetBrains Mono or DejaVu Sans Mono, or another?
-4. **What an export takes by default:** the last N turns, and how many? (On your session: the last turn 1 MB, the
-   last 3 turns 6.3 MB, the whole 73 MB.)
-5. **Issues and branches:** six sub-issues (above), each on its own `feature/CVJ-n-…` branch merged into
-   `feature/CVJ-37-gif-export`, which then goes to `development` as one PR, as live streaming did?
+1. **Canvas or glyph atlas**, once both trials are compared (decision 2).
