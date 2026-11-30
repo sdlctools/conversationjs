@@ -20,6 +20,9 @@ not in the repo.
    GIF, … with canvas, either with Atlas". The glyph atlas is the default; the canvas is an option (see "Drawing").
 8. **Arabic is supported properly** (2026-11-30): "If we can to care about Arabic, I'd like to." Arabic words are
    shaped by HarfBuzz (trial 4); how to handle Arabic is documented in [`docs/guides/arabic.md`](../guides/arabic.md).
+9. **The terminal's direction is an option** (2026-11-30): "we can provide it as an optional kind of dir equals ltr
+   is rtl, and then we will render as user asks." `dir: 'ltr' | 'rtl'`, default `'ltr'`, the same option on the DOM
+   `Terminal` and on the export, so a GIF always shows what the page shows (see "Options").
 
 ## What it is
 
@@ -273,7 +276,8 @@ results: `examples/private/gif-export-trial-4/` (gitignored).
   shaping costs nothing measurable.
 - **Found:** a static `import` of harfbuzzjs in a Vite-served Worker never finishes (its top-level `await`); a
   dynamic `import()` works.
-- **Known limits** (in the guide): gaps between words; lines that start with Arabic grow leftwards while streaming;
+- **Known limits** (in the guide): gaps between words; with `dir: 'ltr'`, lines that start with Arabic grow
+  leftwards while streaming (hence decision 9's `dir: 'rtl'`);
   the cursor of an Arabic prompt sits at the wrong end; bold Arabic is drawn regular; no Nastaliq for Urdu.
 
 ### Rerunning the trials
@@ -387,6 +391,14 @@ variable font gives only its default instance).
   for 25s", the same on every replay. Its `verbs` / `doneVerbs` options become export options (a list, or a file on
   the command line), so a user can bring their own list.
 - **Size:** columns, rows, font size; the window's title bar on or off; dark or light.
+- **Direction** (decision 9): `dir: 'ltr' | 'rtl'`, default `'ltr'`. `'rtl'` makes the whole terminal right to left,
+  as an RTL page would: the bidi algorithm runs with a right-to-left base on every line, lines start at the right
+  edge, the gutters (`●`, `⎿`, the diff's line numbers) and indents are mirrored to the right, the prompt box's `❯`
+  and cursor start at the right, the token counter moves to the left. Lines that start with Arabic then read and
+  stream naturally (they grow to the left from a fixed right edge); English lines are right-aligned. The DOM
+  `Terminal` gets the same prop (today its screen is fixed to `dir="ltr"`; CSS mirrors its grid by itself), and the
+  export's layout mirrors its columns to match; the two are checked against each other like the Unicode lines in
+  trials 3 and 4. Part of CVJ-40 (the layout) and of `@conversationjs/react` (the `Terminal` prop).
 - **A size estimate before encoding** (lines to print × bytes per line) and a cap that stops an export which grows past
   it, with a message saying which option would help.
 

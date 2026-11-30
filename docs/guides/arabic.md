@@ -184,10 +184,15 @@ What to check, and how:
 - **Gaps between words.** The grid gives a word one cell per letter; joined Arabic is narrower than that, so a word
   sits centred in a slightly wider space than in the DOM. Filling the space by stretching joints with tatweel
   (kashida justification, a real Arabic typesetting technique) is a possible improvement.
-- **Lines that start with Arabic grow leftwards while they stream**: with a left-to-right base (as the DOM
-  `Terminal`), the first words move right as more arrive. Right-aligning such lines (`dir="auto"`) would be a change
-  to the DOM `Terminal` and the export together.
+- **With `dir: 'ltr'` (the default), lines that start with Arabic grow leftwards while they stream**: with a
+  left-to-right base, the first words move right as more arrive. For mostly Arabic sessions, choose **`dir: 'rtl'`**
+  (decision 9 in the design): the whole terminal becomes right to left, as an RTL page, on the DOM `Terminal` and
+  in the export alike. Lines then start at the right edge and grow leftwards from it; gutters, indents and the prompt
+  box are mirrored; English lines are right-aligned. The bidi step takes the base direction from the option
+  (`getEmbeddingLevels(text, dir)`), and everything after it (word forming, shaping, the reorder of each row) is
+  unchanged.
 - **The cursor** of an Arabic prompt is drawn at the right end of the text; it belongs at the left (the logical end).
+  With `dir: 'rtl'` the prompt box starts at the right and the cursor follows the text's logical end.
 - **Bold and italic Arabic** are drawn in the regular weight (Noto Sans Arabic Regular is the only Arabic fallback
   bundled).
 - **Nastaliq**, the usual style for Urdu, is not available; Urdu is drawn in Naskh (Noto Sans Arabic), which is
