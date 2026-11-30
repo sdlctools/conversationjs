@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
+import { TRANSCRIPT_PLAYER_DEFAULTS } from './defaults';
 import { Terminal, type TerminalProps } from './Terminal';
 import { useTranscriptPlayer, type SourceInput, type TranscriptPlayerControls, type UseTranscriptPlayerOptions } from './useTranscriptPlayer';
 
@@ -40,11 +41,12 @@ export const TranscriptPlayer = forwardRef<TranscriptPlayerControls, TranscriptP
     const {
         source,
         labels,
-        showRestart = false,
+        showRestart = TRANSCRIPT_PLAYER_DEFAULTS.showRestart,
         actions,
         // player options
         autoPlay,
         reducedMotion,
+        startAt,
         speed,
         loop,
         history,
@@ -61,6 +63,7 @@ export const TranscriptPlayer = forwardRef<TranscriptPlayerControls, TranscriptP
     const controls = useTranscriptPlayer(source, {
         autoPlay,
         reducedMotion,
+        startAt,
         speed,
         loop,
         history,

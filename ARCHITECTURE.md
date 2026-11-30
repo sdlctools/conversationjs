@@ -51,7 +51,7 @@ flowchart LR
 | `@conversationjs/server` | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                                                                                                               |
 | `@conversationjs/redact` | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]` (library and `conversationjs-redact`); a step before uploading, used by nothing else                                                                                               |
 | `@conversationjs/export` | browser, Node  | core, bidi-js, opentype.js, harfbuzzjs, gifenc | A session as an animated GIF: layout on a grid of cells (Unicode, bidi, `dir`, Arabic), the glyph-atlas and canvas renderers, the encoder; `exportGif` in Web Workers and `conversationjs-export` in worker threads ([design](docs/design/export.md)) |
-| `examples/react-demo`    | browser + Vite | core, react, server, export, redact            | The example app: sample, files, URLs, and your sessions live (opt-in); an Export GIF page                                                                                                                                                             |
+| `examples/react-demo`    | browser + Vite | core, react, server, export, redact            | The example app: sample, files, URLs, and your sessions live (opt-in); an Export GIF page; a React code page                                                                                                                                          |
 
 All the packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
 (section 9).
@@ -60,11 +60,13 @@ All the packages are ESM only, typed, built with tsdown, and checked with publin
 packages/
   core/src     parser.ts player.ts tools.ts text.ts stats.ts pricing.ts sources.ts script.ts protocol.ts client.ts types.ts
   react/src    useTranscriptPlayer.ts Terminal.tsx TranscriptPlayer.tsx useFollowOutput.ts useConversationStats.ts useLive.ts styles.css
+               defaults.ts code/ (reactCode, the layout printer)
   server/src   claude-home.ts log-info.ts catalog.ts tail.ts turn-index.ts hub.ts flow.ts access.ts http.ts websocket.ts server.ts cli.ts
   redact/src   rules.ts redactor.ts cli.ts bin.ts
   export/src   layout.ts frames.ts gif.ts fonts.ts text/ (clusters, bidi, arabic) render/ (atlas, canvas, raster, palette, shaper)
                browser/ (export, handler, worker) node/cli.ts bin.ts; export/fonts: the bundled fonts and their licences
 examples/react-demo   App.tsx StatsPanel.tsx vite.config.ts public/sample-session.jsonl
+                      ReactCodePage.tsx (lazy) react-code/ (runner: sucrase, the import table, virtual files; CodePreview; CodeEditor)
 scripts/              make-fixture.mjs (the sample), simulate-session.mjs (a live session, written line by line)
 fixtures/             sample-session.jsonl (made up, in Claude Code's exact format)
 docs/                 DESIGN.md, design/ (live-streaming, redaction, export), guides/arabic.md, articles/gif-export.md, images/
@@ -241,6 +243,11 @@ flowchart TB
   them; the browser's own Ctrl+O is taken over only while the terminal has focus.
 - **Theming** is a stylesheet (`@conversationjs/react/styles.css`) with `--cvj-*` custom properties, dark and light.
   The bundle starts with `'use client'`.
+- **The code generator** (`@conversationjs/react/code`, `reactCode()`) writes the React code that shows a session:
+  `TranscriptPlayer`, the hook with a `Terminal`, or a live session, the log by `fromUrl` or a bundled import. It reads
+  the components' defaults (`TERMINAL_DEFAULTS`, core's `PLAYER_DEFAULTS`) to write only what differs, and lays the
+  code out as Prettier does (a small group/indent printer in `code/layout.ts`). It's a second entry with no React and
+  no `'use client'`. Design: [`docs/design/react-code.md`](docs/design/react-code.md).
 
 ### Scrolling like a terminal (`useFollowOutput`)
 
@@ -445,8 +452,8 @@ CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions
 |                                    |                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Workspace                          | npm workspaces: five packages and the example                                                                                                                                                                                                                                                                                                                                                                 |
-| Build                              | tsdown → ESM `.js` + `.d.ts`; react's bundle gets `'use client'` and ships `styles.css`                                                                                                                                                                                                                                                                                                                       |
-| Checks                             | `npm run typecheck` (TypeScript 6, strict), `npm test` (vitest: core and server in Node, react in jsdom), `npm run check:packages` (build + publint + are-the-types-wrong, ESM-only profile)                                                                                                                                                                                                                  |
+| Build                              | tsdown → ESM `.js` + `.d.ts`; react's main bundle gets `'use client'` (its `code` entry doesn't) and ships `styles.css`                                                                                                                                                                                                                                                                                       |
+| Checks                             | `npm run typecheck` (TypeScript 6, strict), `npm test` (vitest: core and server in Node, react and the example app in jsdom), `npm run check:packages` (build + publint + are-the-types-wrong, ESM-only profile)                                                                                                                                                                                              |
 | Tests                              | 200: parser, player, tools, stats and prices, sub-agents, the client (with a stand-in WebSocket), the server against a fake `~/.claude` over real HTTP, SSE and WebSocket, the React hooks and terminal (axe included), the export (text, layout under each `dir`, renderers with pixel-hash snapshots, the GIF checked by an independent decoder, the command, the browser export with an in-process worker) |
 | Real-log checks (local, not in CI) | Parser and player over every local log; prices against Claude Code's own cost; old against new parser, event for event                                                                                                                                                                                                                                                                                        |
 | CI                                 | GitHub Actions: Node 24 (the packages' `engines` floor) and 26 run everything above, build the example against the built packages, and run the built packages                                                                                                                                                                                                                                                 |

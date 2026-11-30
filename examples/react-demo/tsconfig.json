@@ -1,13 +1,14 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["vite/client"],
-    "paths": {
-      "@conversationjs/core": ["../../packages/core/src/index.ts"],
-      "@conversationjs/react": ["../../packages/react/src/index.ts"],
-      "@conversationjs/export": ["../../packages/export/src/index.ts"],
-      "@conversationjs/redact": ["../../packages/redact/src/index.ts"]
-    }
-  },
-  "include": ["src", "../../packages/export/src/types/vendor.d.ts"]
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "types": ["vite/client", "node"],
+        "paths": {
+            "@conversationjs/core": ["../../packages/core/src/index.ts"],
+            "@conversationjs/react": ["../../packages/react/src/index.ts"],
+            "@conversationjs/react/code": ["../../packages/react/src/code/index.ts"],
+            "@conversationjs/export": ["../../packages/export/src/index.ts"],
+            "@conversationjs/redact": ["../../packages/redact/src/index.ts"]
+        }
+    },
+    "include": ["src", "test", "../../packages/export/src/types/vendor.d.ts"]
 }

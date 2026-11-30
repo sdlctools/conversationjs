@@ -33,13 +33,14 @@ const { frame, status, playing, toggle, seek, position, duration, meta, skipToEn
     showThinking: false,
     autoPlay: true,
     reducedMotion: 'respect', // under prefers-reduced-motion: start paused, showing everything settled
+    startAt: 28_000, // start 0:28 into the replay (ms of playback, `position`'s unit); restart and loop go back to 0
 });
 return <Terminal frame={frame} title={meta.title} scrollback />;
 ```
 
 `source` is a `TranscriptSource` or a log's text. **Keep it in `useMemo`**: a new source, by identity, starts a new
-player, and so do changes to `history`, `showThinking`, `loop`, `maxLag`, `timing`, `limits` or `tools`. `speed`
-applies in place.
+player, and so do changes to `history`, `showThinking`, `loop`, `maxLag`, `timing`, `limits`, `tools` or `startAt`.
+`speed` applies in place.
 
 `status` is one of: `idle`, `loading`, `playing`, `paused`, `waiting` (caught up with a live log), `ended`, `error`.
 
@@ -86,7 +87,12 @@ The same behaviour is available for any growing container: `useFollowOutput(ref,
 ## `<TranscriptPlayer source={…} />`
 
 The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button). It takes
-every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls.
+every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls, for controls of
+your own (`seek`, `position`, `duration`…).
+
+```tsx
+<TranscriptPlayer source={source} startAt={28_000} /> // starts 0:28 into the replay
+```
 
 ## Live sessions
 
@@ -100,6 +106,27 @@ const { frame, stats } = useTranscriptPlayer(source, { history: 1, stats: true }
 ```
 
 The client reconnects by itself, and each open session resumes from the last lines it received.
+
+## Get the code: `@conversationjs/react/code`
+
+For a "get the code" page: the React code that shows a session, with the options a reader picked. It's plain functions
+with no React, so it runs anywhere, a server component included.
+
+```ts
+import { reactCode } from '@conversationjs/react/code';
+
+const { code, fileName, install, logFile } = reactCode({
+    form: 'player', // 'player': <TranscriptPlayer>; 'hook': useTranscriptPlayer + <Terminal>; 'live': a live session
+    load: 'url', // 'url': fromUrl(), the log in the site's public/ folder; 'import': bundled, import log from '…?raw' (Vite)
+    log: '/conversations/0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51.jsonl',
+    props: { theme: 'light', speed: 2, loop: true },
+});
+// code: SessionReplay.tsx; install: 'npm install @conversationjs/react';
+// logFile: { path: 'conversations/0f3c….jsonl', relativeTo: 'public' }
+```
+
+The code writes only the props that differ from the defaults (`TERMINAL_DEFAULTS`, `PLAYER_DEFAULTS`…, exported too),
+and is laid out as Prettier lays it out with its defaults, so pasting it into a project leaves nothing to reformat.
 
 ## Stats
 

@@ -11,12 +11,18 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@codemirror/view": "^6.44.2",
     "@conversationjs/core": "*",
+    "@conversationjs/export": "*",
     "@conversationjs/react": "*",
+    "@conversationjs/redact": "*",
+    "codemirror": "^6.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@conversationjs/export": "*",
-    "@conversationjs/redact": "*"
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
