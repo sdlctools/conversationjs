@@ -45,9 +45,10 @@ GIFs, scripts and runbooks (`gif-export-trial{,-2,-3,-4}/`, `cvj45-parity/`).
 
 ## Git state (checked 2026-11-30)
 
-- `development` at `19be669`, the same as `origin/development`. No stash, one worktree.
-- This handoff is committed on `docs/handoff-2026-11-30` (from `development`, local, not pushed); it reaches
-  `development` with the next PR, or its own when the user asks.
+- `origin/development` at `19be669` (PR #7's merge); local `development` is two commits ahead (this handoff), not
+  pushed. No stash, one worktree.
+- This handoff is committed on `development` itself, at the user's request (2026-11-30: "just switch to development
+  and replace the next with the right one"); local, not pushed yet.
 - `feature/CVJ-37-gif-export` is fully merged but still exists, locally and on GitHub: deleting it was refused by the
   permission check. If the user wants it gone:
   `git branch -d feature/CVJ-37-gif-export && git push origin --delete feature/CVJ-37-gif-export`.
