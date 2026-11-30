@@ -51,13 +51,13 @@ DejaVu Sans Mono, 22 rows:
 
 | fps | distinct frames | whole frames | changed rectangle only | draw per frame |
 | --- | --------------- | ------------ | ---------------------- | -------------- |
-| 5   | 170             | 3.98 MB      | 758 KB                 | 5.5 ms         |
-| 10  | 274             | 6.37 MB      | 785 KB                 | 5.7 ms         |
-| 15  | 340             | 7.89 MB      | 784 KB                 | 5.2 ms         |
+| 5   | 170             | 3.98 MB      | 758 KB                 | 2.4 ms         |
+| 10  | 274             | 6.37 MB      | 785 KB                 | 2.1 ms         |
+| 15  | 340             | 7.89 MB      | 784 KB                 | 2.0 ms         |
 
 What it showed:
 
-- **The pipeline works and is fast.** Frames: 6 ms in total. Drawing: about 5.5 ms a frame. Encoding the changed
+- **The pipeline works and is fast.** Frames: 6 ms in total. Drawing: about 2 ms a frame. Encoding the changed
   rectangles: 0.3 s for the whole GIF. A 10-minute session is seconds of work, not minutes.
 - **Encoding only the changed rectangle is the big win: 8× smaller**, and it's what makes the frame rate nearly free.
   On average only 8% of a frame's pixels changed. Decoded with ImageMagick, the two encodings give the same 274 frames, apart from the colour-cache difference below.
@@ -82,11 +82,11 @@ masked). 16.7 MB, 31 prompts, 3,602 transcript lines, 22.2 min of playback. The 
 
 | what             | size    | distinct frames | GIF     | time (4 processes) |
 | ---------------- | ------- | --------------- | ------- | ------------------ |
-| the last turn    | 871×608 | 131             | 1.0 MB  | 1.6 s (one)        |
-| the last 3 turns | 871×608 | 916             | 6.3 MB  | 3.4 s              |
-| the last 3 turns | 678×381 | 916             | 3.6 MB  | 3.1 s              |
-| the whole        | 871×608 | 11,736          | 72.8 MB | 61 s               |
-| the whole        | 678×381 | 11,736          | 41.2 MB | 22 s               |
+| the last turn    | 871×608 | 131             | 1.0 MB  | 0.8 s (one)        |
+| the last 3 turns | 871×608 | 916             | 6.3 MB  | 3.1 s              |
+| the last 3 turns | 678×381 | 916             | 3.6 MB  | 2.0 s              |
+| the whole        | 871×608 | 11,736          | 72.8 MB | 18.3 s             |
+| the whole        | 678×381 | 11,736          | 41.2 MB | 10.5 s             |
 
 What it added:
 
@@ -122,23 +122,26 @@ the user's conversations folder (`…/github-web-viewer/data/conversations`, giv
 projects, from the median size up to the largest), redacted first (secrets masked in two), plus the user's log from
 the first trial. Results, GIFs, stills and scripts: `examples/private/gif-export-trial-2/` (gitignored).
 
-| log | size    | turns animated | GIF frames | canvas: GIF | time   | atlas: GIF | time  |
-| --- | ------- | -------------- | ---------- | ----------- | ------ | ---------- | ----- |
-| A   | 0.8 MB  | all (1)        | 1,314      | 7.4 MB      | 5.7 s  | 6.3 MB     | 1.2 s |
-| B   | 1.6 MB  | all (1)        | 826        | 4.7 MB      | 4.8 s  | 4.0 MB     | 1.1 s |
-| C   | 1.9 MB  | all (5)        | 3,520      | 20.6 MB     | 15.4 s | 17.4 MB    | 2.9 s |
-| D   | 3.4 MB  | all (18)       | 8,769      | 54.8 MB     | 24.4 s | 45.8 MB    | 5.2 s |
-| E   | 3.6 MB  | all (23)       | 3,808      | 29.0 MB     | 14.1 s | 24.3 MB    | 3.0 s |
-| F   | 10.3 MB | last 30 of 77  | 5,610      | 39.5 MB     | 17.2 s | 33.2 MB    | 3.9 s |
-| G   | 43 MB   | all (7)        | 6,398      | 31.7 MB     | 21.0 s | 26.8 MB    | 5.1 s |
-| H   | 16.7 MB | all (31)       | 11,736     | 65.4 MB     | 35.3 s | 55.1 MB    | 7.4 s |
-| all |         |                | 41,981     | 253 MB      | 138 s  | 213 MB     | 30 s  |
+| log | size    | turns animated | GIF frames | canvas: GIF | time   | atlas: GIF | time   |
+| --- | ------- | -------------- | ---------- | ----------- | ------ | ---------- | ------ |
+| A   | 0.8 MB  | all (1)        | 1,314      | 7.4 MB      | 3.4 s  | 6.3 MB     | 1.9 s  |
+| B   | 1.6 MB  | all (1)        | 826        | 4.7 MB      | 2.8 s  | 4.0 MB     | 1.1 s  |
+| C   | 1.9 MB  | all (5)        | 3,520      | 20.6 MB     | 7.1 s  | 17.4 MB    | 2.6 s  |
+| D   | 3.4 MB  | all (18)       | 8,769      | 54.8 MB     | 13.5 s | 45.8 MB    | 5.0 s  |
+| E   | 3.6 MB  | all (23)       | 3,808      | 29.0 MB     | 7.8 s  | 24.3 MB    | 2.8 s  |
+| F   | 10.3 MB | last 30 of 77  | 5,610      | 39.5 MB     | 10.7 s | 33.2 MB    | 3.8 s  |
+| G   | 43 MB   | all (7)        | 6,398      | 31.7 MB     | 12.2 s | 26.8 MB    | 5.0 s  |
+| H   | 16.7 MB | all (31)       | 11,736     | 65.4 MB     | 18.0 s | 55.1 MB    | 7.0 s  |
+| all |         |                | 41,981     | 253 MB      | 75.5 s | 213 MB     | 29.2 s |
+
+Times from a clean rerun on 2026-11-30 (the first run's times were inflated: other renders shared the CPU); sizes
+and frames were identical in both runs.
 
 What it showed:
 
-- **The atlas is 4.6× faster** in wall time (12× in drawing alone: 27 s against 326 s of CPU), **16% smaller**
-  (exact colours compress better than quantized ones), and needs **a sixth of the memory** (at most 377 MB a process
-  against about 1.8 GB, with no leak). Building the atlas costs 6–8 ms a log (80–110 glyphs).
+- **The atlas is 2.6× faster** in wall time (5× in drawing alone: 27 s against 136 s of CPU), **16% smaller**
+  (exact colours compress better than quantized ones), and needs **a fifth of the memory or less** (at most 376 MB a
+  process against about 2 GB, with no leak). Building the atlas costs 6–8 ms a log (80–110 glyphs).
 - **They look the same at normal size.** Up close the atlas's text is a little lighter and softer: it has no hinting.
   Layout, wrapping and colours are identical (shared). Side by side: `stills/*.png`, canvas left, atlas right.
 - **Neither handles non-Latin text yet** (`stills/unicode.png`):
@@ -162,6 +165,21 @@ What it showed:
   (`command` events); `history: N` counts only prompts, so the export counts both. And newlines in a multi-line prompt reach the
   input box; the box should show the last lines, as the DOM's does (up to 4).
 - **The last 30 turns still make large GIFs:** 4–55 MB here, as the first trial predicted (about 20 KB per printed line).
+
+### Rerunning the trials
+
+Each trial has a runbook next to its scripts and results: `examples/private/gif-export-trial/README.md` and
+`examples/private/gif-export-trial-2/README.md`. **They are gitignored** (`examples/private/` holds the user's own
+logs), so they exist only on the machine the trials ran on. They list what's needed (the core and redact packages
+built, the scripts' pinned packages, DejaVu Sans Mono or `CVJ_FONT_DIR`, ImageMagick), where each log comes from and
+how it is redacted, and one script per step (`run.sh` for trial 1; `prepare-logs.sh`, `run-all.sh`, `verify.sh` for
+trial 2), with the expected results.
+
+Checked 2026-11-30 by following both runbooks from scratch. Every size, frame count and finding reproduced: the
+atlas's GIFs came out byte-identical to the first run, the canvas's with the same frames and sizes, and segmented
+exports byte-identical to one-process exports for both renderers. **The times did not:** the first runs shared the CPU
+with other renders, which slowed them (most of all the canvas). The times in this document are from the clean reruns;
+the atlas's lead fell from the 4.6× first reported to 2.6×.
 
 ## Proposed design
 
@@ -219,7 +237,7 @@ layout's fixes (bidi, wide characters) reach both.
 |                        | `atlas` (default)          | `canvas`                                                       |
 | ---------------------- | -------------------------- | -------------------------------------------------------------- |
 | Output                 | the same bytes everywhere  | the platform's text engine: differs slightly by browser and OS |
-| Speed, size, memory    | the trial's winner         | 4.6× slower, 16% larger                                        |
+| Speed, size, memory    | the trial's winner         | 2.6× slower, 16% larger                                        |
 | Rare scripts and emoji | through the fallback chain | the system's fonts, as they are                                |
 | Palette                | exact (from the theme)     | sampled from a few frames, each pixel matched to its nearest   |
 | In the browser         | nothing extra              | `OffscreenCanvas`, built in                                    |

@@ -139,20 +139,23 @@ Three things in the encoder needed care:
   invisible (at most 11/255 a channel), but it means the same frame can encode to different bytes. The second trial
   removes it.
 
-The rest was fast: drawing a frame took about 5.5 ms, and encoding the whole sample's changed rectangles 0.3 s.
+The rest was fast: drawing a frame took about 2 ms, and encoding the whole sample's changed rectangles 0.3 s.
 
 ### What a real session costs
 
 Then the same spike ran on a real working session: 31 prompts, 3,602 transcript lines, 22 minutes of playback. Before
 anything else, `conversationjs-redact` masked the one credential it found.
 
-| Export            | Window  | GIF frames | GIF     | Time  |
-| ----------------- | ------- | ---------- | ------- | ----- |
-| The last turn     | 871×608 | 131        | 1.0 MB  | 1.6 s |
-| The last 3 turns  | 871×608 | 916        | 6.3 MB  | 3.4 s |
-| The last 3 turns  | 678×381 | 916        | 3.6 MB  | 3.1 s |
-| The whole session | 871×608 | 11,736     | 72.8 MB | 61 s  |
-| The whole session | 678×381 | 11,736     | 41.2 MB | 22 s  |
+| Export            | Window  | GIF frames | GIF     | Time   |
+| ----------------- | ------- | ---------- | ------- | ------ |
+| The last turn     | 871×608 | 131        | 1.0 MB  | 0.8 s  |
+| The last 3 turns  | 871×608 | 916        | 6.3 MB  | 3.1 s  |
+| The last 3 turns  | 678×381 | 916        | 3.6 MB  | 2.0 s  |
+| The whole session | 871×608 | 11,736     | 72.8 MB | 18.3 s |
+| The whole session | 678×381 | 11,736     | 41.2 MB | 10.5 s |
+
+_Times from a clean rerun with nothing else running (the first run's were slower: other work shared the CPU); sizes
+and frame counts were identical in both runs._
 
 The lesson: **a GIF's size follows the lines printed, not the time played.** Every new line scrolls the transcript,
 and a scroll changes the whole transcript area (the right-hand image above), so each printed line costs about 20 KB.
@@ -164,7 +167,7 @@ Three more findings came out of real data:
 
 - **A long export can run in parallel.** The frame keys for the whole session take 0.15 s to compute, so the timeline
   can be cut into segments, each starting where the frame changes, and each segment encoded by its own worker. Joined,
-  the segments gave a GIF **byte-identical** to the one-process GIF, in 40% of the time with four workers (3.4 s against 8.7 s).
+  the segments gave a GIF **byte-identical** to the one-process GIF, in about half the time with four workers (2.0 s against 3.7 s for the last three turns).
 
     ```mermaid
     flowchart LR
@@ -263,15 +266,18 @@ redacted first; the redactor masked secrets in two of them. Settings: DejaVu San
 
 | Session | Log     | Turns animated | GIF frames | Canvas GIF | Canvas time | Atlas GIF  | Atlas time |
 | ------- | ------- | -------------- | ---------- | ---------- | ----------- | ---------- | ---------- |
-| A       | 0.8 MB  | all (1)        | 1,314      | 7.4 MB     | 5.7 s       | 6.3 MB     | 1.2 s      |
-| B       | 1.6 MB  | all (1)        | 826        | 4.7 MB     | 4.8 s       | 4.0 MB     | 1.1 s      |
-| C       | 1.9 MB  | all (5)        | 3,520      | 20.6 MB    | 15.4 s      | 17.4 MB    | 2.9 s      |
-| D       | 3.4 MB  | all (18)       | 8,769      | 54.8 MB    | 24.4 s      | 45.8 MB    | 5.2 s      |
-| E       | 3.6 MB  | all (23)       | 3,808      | 29.0 MB    | 14.1 s      | 24.3 MB    | 3.0 s      |
-| F       | 10.3 MB | last 30 of 77  | 5,610      | 39.5 MB    | 17.2 s      | 33.2 MB    | 3.9 s      |
-| G       | 43 MB   | all (7)        | 6,398      | 31.7 MB    | 21.0 s      | 26.8 MB    | 5.1 s      |
-| H       | 16.7 MB | all (31)       | 11,736     | 65.4 MB    | 35.3 s      | 55.1 MB    | 7.4 s      |
-| **All** |         |                | **41,981** | **253 MB** | **138 s**   | **213 MB** | **30 s**   |
+| A       | 0.8 MB  | all (1)        | 1,314      | 7.4 MB     | 3.4 s       | 6.3 MB     | 1.9 s      |
+| B       | 1.6 MB  | all (1)        | 826        | 4.7 MB     | 2.8 s       | 4.0 MB     | 1.1 s      |
+| C       | 1.9 MB  | all (5)        | 3,520      | 20.6 MB    | 7.1 s       | 17.4 MB    | 2.6 s      |
+| D       | 3.4 MB  | all (18)       | 8,769      | 54.8 MB    | 13.5 s      | 45.8 MB    | 5.0 s      |
+| E       | 3.6 MB  | all (23)       | 3,808      | 29.0 MB    | 7.8 s       | 24.3 MB    | 2.8 s      |
+| F       | 10.3 MB | last 30 of 77  | 5,610      | 39.5 MB    | 10.7 s      | 33.2 MB    | 3.8 s      |
+| G       | 43 MB   | all (7)        | 6,398      | 31.7 MB    | 12.2 s      | 26.8 MB    | 5.0 s      |
+| H       | 16.7 MB | all (31)       | 11,736     | 65.4 MB    | 18.0 s      | 55.1 MB    | 7.0 s      |
+| **All** |         |                | **41,981** | **253 MB** | **75.5 s**  | **213 MB** | **29.2 s** |
+
+_Times from a clean rerun with nothing else running; the first run's were inflated by other work sharing the CPU.
+Sizes and frame counts were identical in both runs, and every atlas GIF was byte-identical._
 
 ![Chart: export time per session, canvas against atlas](../images/gif-export/chart-renderer-time.svg)
 
@@ -279,12 +285,13 @@ redacted first; the redactor masked secrets in two of them. Settings: DejaVu San
 
 ### Results
 
-- **Speed: the atlas was 4.6× faster** end to end, and 12× faster at drawing alone (27 s of CPU against 326 s).
+- **Speed: the atlas was 2.6× faster** end to end, and 5× faster at drawing alone (27 s of CPU against 136 s).
   Copying a few hundred small masks costs less than asking a text engine to shape and anti-alias every character, then
   reading the pixels back and searching the palette for each one.
 - **Size: the atlas's GIFs were 16% smaller**, from the same frames. Exact colours compress better than colours
   matched to a palette sampled from a few frames: an area of one colour stays exactly one index.
-- **Memory: a sixth.** At most 377 MB per process, against about 1.8 GB for the canvas (most of it the leak above).
+- **Memory: a fifth or less.** At most 376 MB per process, against about 2 GB for the canvas (most of it the leak
+  above).
 - **Looks: the same at normal size.** Layout, wrapping and colours are identical, since they are shared. Up close, the
   atlas's text is a little lighter and softer: the platform's text engine applies hinting (snapping stems to whole
   pixels) and the trial's rasterizer does not.
