@@ -101,6 +101,27 @@ const { frame, stats } = useTranscriptPlayer(source, { history: 1, stats: true }
 
 The client reconnects by itself, and each open session resumes from the last lines it received.
 
+## Get the code: `@conversationjs/react/code`
+
+For a "get the code" page: the React code that shows a session, with the options a reader picked. It's plain functions
+with no React, so it runs anywhere, a server component included.
+
+```ts
+import { reactCode } from '@conversationjs/react/code';
+
+const { code, fileName, install, logFile } = reactCode({
+    form: 'player', // 'player': <TranscriptPlayer>; 'hook': useTranscriptPlayer + <Terminal>; 'live': a live session
+    load: 'url', // 'url': fromUrl(), the log in the site's public/ folder; 'import': bundled, import log from '…?raw' (Vite)
+    log: '/conversations/0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51.jsonl',
+    props: { theme: 'light', speed: 2, loop: true },
+});
+// code: SessionReplay.tsx; install: 'npm install @conversationjs/react';
+// logFile: { path: 'conversations/0f3c….jsonl', relativeTo: 'public' }
+```
+
+The code writes only the props that differ from the defaults (`TERMINAL_DEFAULTS`, `PLAYER_DEFAULTS`…, exported too),
+and is laid out as Prettier lays it out with its defaults, so pasting it into a project leaves nothing to reformat.
+
 ## Stats
 
 ```tsx
