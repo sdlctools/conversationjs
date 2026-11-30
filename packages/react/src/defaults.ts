@@ -31,5 +31,4 @@ export const TRANSCRIPT_PLAYER_HOOK_DEFAULTS = {
 /** What `TranscriptPlayer` adds. */
 export const TRANSCRIPT_PLAYER_DEFAULTS = {
     showRestart: false,
-    showSeekBar: false,
 } as const;

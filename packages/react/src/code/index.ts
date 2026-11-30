@@ -40,8 +40,6 @@ export interface CodeProps {
     startAt?: number;
     /** A restart button beside play/pause. */
     showRestart?: boolean;
-    /** A seek bar and the time in the title bar (in the hook form, a range input of your own). */
-    showSeekBar?: boolean;
 }
 
 export interface ReactCodeOptions {
@@ -235,9 +233,8 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
     const terminal = terminalProps(props);
     const player = playerProps(props, form);
     const restart = props.showRestart !== undefined && props.showRestart !== TRANSCRIPT_PLAYER_DEFAULTS.showRestart;
-    const seekBar = props.showSeekBar !== undefined && props.showSeekBar !== TRANSCRIPT_PLAYER_DEFAULTS.showSeekBar;
-    /** TranscriptPlayer's own buttons and bar. */
-    const flags = [...(seekBar ? ['showSeekBar'] : []), ...(restart ? ['showRestart'] : [])];
+    /** TranscriptPlayer's own buttons. */
+    const flags = restart ? ['showRestart'] : [];
     const install = 'npm install @conversationjs/react';
 
     if (form === 'live') {
@@ -299,21 +296,6 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
                         { name: 'Terminal', attributes: ['frame={player.frame}', ...attributes(terminal)] },
                         button('player.toggle', '{player.playing ? "Pause" : "Play"}'),
                         ...(restart ? [button('player.restart', 'Restart')] : []),
-                        ...(seekBar
-                            ? [
-                                  {
-                                      name: 'input',
-                                      attributes: [
-                                          'type="range"',
-                                          'aria-label="Position"',
-                                          'min={0}',
-                                          'max={player.duration}',
-                                          'value={player.position}',
-                                          'onChange={(e) => player.seek(Number(e.target.value))}',
-                                      ],
-                                  },
-                              ]
-                            : []),
                     ]),
                 ),
             ),

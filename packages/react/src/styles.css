@@ -118,35 +118,6 @@
     outline-offset: 1px;
 }
 
-/* The seek bar (TranscriptPlayer's showSeekBar): small, before the buttons */
-.cvj-seek {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    margin-right: 4px;
-}
-.cvj-seek-range {
-    width: 96px;
-    height: 14px;
-    margin: 0;
-    accent-color: var(--cvj-accent);
-    cursor: pointer;
-}
-.cvj-seek-range:disabled {
-    cursor: default;
-    opacity: 0.5;
-}
-.cvj-seek-range:focus-visible {
-    outline: 2px solid var(--cvj-accent);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
-.cvj-seek-time {
-    font-size: 11px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
 /* The screen */
 .cvj-screen {
     padding: 8px 14px 12px;

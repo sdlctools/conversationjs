@@ -15,8 +15,8 @@ const PROPS: CodeProps[] = [
     { theme: 'light', speed: 2 },
     { loop: true },
     { showRestart: true },
-    { showSeekBar: true, startAt: 28_000 },
-    { showSeekBar: true, showRestart: true, startAt: 1500, theme: 'light' },
+    { startAt: 28_000 },
+    { showRestart: true, startAt: 1500, theme: 'light' },
     {
         title: '~/projects/app — claude',
         theme: 'light',
@@ -34,7 +34,6 @@ const PROPS: CodeProps[] = [
         showThinking: true,
         reducedMotion: 'ignore',
         showRestart: true,
-        showSeekBar: true,
         startAt: 12_300,
     },
     { title: 'say "hi" & it\'s \\ fine', history: 3 },
@@ -87,12 +86,10 @@ export default function SessionReplay() {
         expect(code).toContain('onClick={player.restart}');
     });
 
-    it('writes the seek bar and the start position', () => {
-        expect(reactCode({ props: { showSeekBar: true, startAt: 28_000 } }).code).toContain('<TranscriptPlayer source={source} startAt={28000} showSeekBar />');
-        const hook = reactCode({ form: 'hook', props: { showSeekBar: true, startAt: 28_000 } }).code;
-        expect(hook).toContain('useTranscriptPlayer(source, { startAt: 28000 })');
-        expect(hook).toContain('onChange={(e) => player.seek(Number(e.target.value))}');
-        expect(reactCode({ props: { showSeekBar: false, startAt: 0 } }).code).toContain('<TranscriptPlayer source={source} />');
+    it('writes the start position', () => {
+        expect(reactCode({ props: { startAt: 28_000 } }).code).toContain('<TranscriptPlayer source={source} startAt={28000} />');
+        expect(reactCode({ form: 'hook', props: { startAt: 28_000 } }).code).toContain('useTranscriptPlayer(source, { startAt: 28000 })');
+        expect(reactCode({ props: { startAt: 0 } }).code).toContain('<TranscriptPlayer source={source} />');
     });
 
     it('starts a live session at its last turn unless told otherwise', () => {

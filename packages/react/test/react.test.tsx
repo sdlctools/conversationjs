@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { frameAt, fromText, Terminal, TranscriptPlayer, useTranscriptPlayer, type TranscriptSource } from '../src/index';
 import { setReducedMotion } from './setup';
@@ -99,22 +99,13 @@ describe('the hook and the drop-in player', () => {
         await waitFor(() => expect(result.current.position).toBe(28_000));
     });
 
-    it('seeks from the seek bar in the title bar, and says where it is', () => {
-        render(<TranscriptPlayer source={SAMPLE} autoPlay={false} startAt={28_000} showSeekBar />);
-        const bar = screen.getByRole('slider', { name: 'Position in the session' });
-        expect(bar).toHaveValue('28000');
-        expect(bar).toHaveAttribute('aria-valuetext', expect.stringMatching(/^0:28 of 0:\d\d$/));
-        expect(bar.closest('.cvj-titlebar')).not.toBeNull();
-        act(() => {
-            fireEvent.change(bar, { target: { value: '5000' } });
-        });
-        expect(bar).toHaveValue('5000');
-        expect(bar).toHaveAttribute('aria-valuetext', expect.stringMatching(/^0:05 of /));
-    });
-
-    it('has no seek bar unless asked', () => {
-        render(<TranscriptPlayer source={SAMPLE} autoPlay={false} />);
-        expect(screen.queryByRole('slider')).toBeNull();
+    it('keeps play or pause when it seeks', () => {
+        const { result } = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false }));
+        act(() => result.current.seek(20_000));
+        expect(result.current.playing).toBe(false);
+        act(() => result.current.play());
+        act(() => result.current.seek(5_000));
+        expect(result.current.playing).toBe(true);
     });
 
     it('can be paused and played', async () => {
