@@ -1,0 +1,151 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { format } from 'prettier';
+import ts from 'typescript';
+import { afterAll, describe, expect, it } from 'vitest';
+import { jsString, reactCode, type CodeProps, type ReactCodeOptions } from '../src/code/index';
+
+const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
+
+/** A spread of options: every form and loading, no props, a few, all of them, long and awkward strings. */
+const CASES: ReactCodeOptions[] = [];
+const PROPS: CodeProps[] = [
+    {},
+    { theme: 'light', speed: 2 },
+    { loop: true },
+    { showRestart: true },
+    {
+        title: '~/projects/app — claude',
+        theme: 'light',
+        rows: 24,
+        dir: 'auto',
+        chrome: false,
+        scrollback: false,
+        showTokens: false,
+        expandable: false,
+        label: 'A session',
+        speed: 4,
+        loop: true,
+        autoPlay: false,
+        history: 'instant',
+        showThinking: true,
+        reducedMotion: 'ignore',
+        showRestart: true,
+    },
+    { title: 'say "hi" & it\'s \\ fine', history: 3 },
+    { title: 'جلسة — كلود 🚀', dir: 'rtl' },
+    { title: '会话记录：图片导入任务的重试与测试 🚀🚀', theme: 'light' },
+    { title: '会话记录：图片导入任务', theme: 'light', rows: 20 },
+    { title: '🧑‍💻🧑‍💻🧑‍💻🧑‍💻🧑‍💻 the team at work', rows: 30 },
+    { title: 'éééééééééééééééééééé café', speed: 2 },
+];
+for (const form of ['player', 'hook'] as const)
+    for (const load of ['url', 'import'] as const)
+        for (const props of PROPS) {
+            CASES.push({ form, load, props, log: load === 'url' ? `/conversations/${UUID}.jsonl` : `./conversations/${UUID}.jsonl` });
+            CASES.push({ form, load, props });
+        }
+for (const props of PROPS) {
+    CASES.push({ form: 'live', props });
+    CASES.push({ form: 'live', props, session: UUID, server: 'ws://localhost:4777/v1/ws' });
+}
+
+// Titles of every length, wide and narrow, so some lines end right at the 80th column.
+for (let n = 1; n <= 36; n++)
+    for (const unit of ['会', '🚀', 'e\u0301', 'ab'])
+        for (const form of ['player', 'live'] as const) CASES.push({ form, props: { title: unit.repeat(n), theme: 'light' } });
+
+const name = (options: ReactCodeOptions) => JSON.stringify(options).slice(0, 120);
+
+describe('the React code generator', () => {
+    it('writes TranscriptPlayer with only what differs from the defaults', () => {
+        expect(reactCode({ log: `/conversations/${UUID}.jsonl`, props: { theme: 'dark', rows: 18, speed: 1, loop: false } }).code)
+            .toBe(`import { TranscriptPlayer, fromUrl } from "@conversationjs/react";
+import "@conversationjs/react/styles.css";
+
+// public/conversations/${UUID}.jsonl on your site; mask secrets before publishing it: npx conversationjs-redact
+const source = fromUrl(
+  "/conversations/${UUID}.jsonl",
+);
+
+export default function SessionReplay() {
+  return <TranscriptPlayer source={source} />;
+}
+`);
+    });
+
+    it('splits the props between the hook and the Terminal', () => {
+        const { code } = reactCode({ form: 'hook', load: 'import', log: './session.jsonl', props: { theme: 'light', speed: 2, showRestart: true } });
+        expect(code).toContain('import log from "./session.jsonl?raw";');
+        expect(code).toContain('const player = useTranscriptPlayer(log, { speed: 2 });');
+        expect(code).toContain('<Terminal frame={player.frame} theme="light" />');
+        expect(code).toContain('onClick={player.restart}');
+    });
+
+    it('starts a live session at its last turn unless told otherwise', () => {
+        expect(reactCode({ form: 'live' }).code).toContain('<TranscriptPlayer source={source} history={1} />');
+        expect(reactCode({ form: 'live', props: { history: 'animate' } }).code).toContain('<TranscriptPlayer source={source} />');
+        expect(reactCode({ form: 'live', session: UUID }).code).toContain(`useLiveSession(client, "${UUID}")`);
+        expect(reactCode({ form: 'live' }).logFile).toBeNull();
+    });
+
+    it('says where the log goes', () => {
+        expect(reactCode({ log: '/conversations/a.jsonl' }).logFile).toEqual({ path: 'conversations/a.jsonl', relativeTo: 'public' });
+        expect(reactCode({ load: 'import', log: './conversations/a.jsonl' }).logFile).toEqual({ path: 'conversations/a.jsonl', relativeTo: 'component' });
+        expect(reactCode({ name: 'Demo' }).fileName).toBe('Demo.tsx');
+    });
+
+    it('writes strings that read back as typed', () => {
+        for (const text of ['plain', 'say "hi"', "it's", `both ' and "`, 'back\\slash', 'new\nline', 'جلسة 🚀', '\u2028', '\u0001']) {
+            expect(new Function(`return ${jsString(text)}`)()).toBe(text);
+        }
+    });
+
+    it('lays its code out as Prettier does', async () => {
+        for (const options of CASES) {
+            const { code } = reactCode(options);
+            expect(code, name(options)).toBe(await format(code, { parser: 'typescript' }));
+        }
+    });
+
+    describe('typechecks against the packages', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'cvj-code-'));
+        afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+        it('every form, loading and spread of props', () => {
+            const files = CASES.map((options, i) => {
+                const path = join(dir, `Case${i}.tsx`);
+                writeFileSync(path, reactCode(options).code);
+                return path;
+            });
+            const shims = join(dir, 'shims.d.ts');
+            writeFileSync(shims, "declare module '*?raw' { const text: string; export default text; }\ndeclare module '*.css';\n");
+            const root = resolve(__dirname, '../..');
+            const program = ts.createProgram([...files, shims], {
+                target: ts.ScriptTarget.ES2022,
+                module: ts.ModuleKind.ESNext,
+                moduleResolution: ts.ModuleResolutionKind.Bundler,
+                jsx: ts.JsxEmit.ReactJSX,
+                strict: true,
+                noEmit: true,
+                skipLibCheck: true,
+                lib: ['lib.es2023.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
+                types: [],
+                typeRoots: [resolve(root, '../node_modules/@types')],
+                paths: {
+                    '@conversationjs/react': [resolve(root, 'react/src/index.ts')],
+                    '@conversationjs/core': [resolve(root, 'core/src/index.ts')],
+                    '@conversationjs/export': [resolve(root, 'export/src/index.ts')],
+                    react: [resolve(root, '../node_modules/@types/react/index.d.ts')],
+                    'react/jsx-runtime': [resolve(root, '../node_modules/@types/react/jsx-runtime.d.ts')],
+                },
+            });
+            const errors = ts
+                .getPreEmitDiagnostics(program)
+                .filter((d) => d.file && files.includes(d.file.fileName))
+                .map((d) => `${d.file!.fileName.split('/').at(-1)}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`);
+            expect(errors).toEqual([]);
+        }, 60_000);
+    });
+});

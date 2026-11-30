@@ -1,6 +1,7 @@
 import { memo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { formatDuration, formatTokens, lineText, type Frame, type Line, type Span } from '@conversationjs/core';
 import { useFollowOutput } from './useFollowOutput';
+import { TERMINAL_DEFAULTS } from './defaults';
 
 /*
   A frame drawn as Claude Code's terminal: the transcript, then, pinned
@@ -208,17 +209,17 @@ const ReadableTranscript = memo(function ReadableTranscript({ lines, count }: { 
 export const Terminal = ({
     frame,
     title,
-    rows = 18,
-    scrollback = true,
-    maxScrollback = 3000,
-    theme = 'dark',
+    rows = TERMINAL_DEFAULTS.rows,
+    scrollback = TERMINAL_DEFAULTS.scrollback,
+    maxScrollback = TERMINAL_DEFAULTS.maxScrollback,
+    theme = TERMINAL_DEFAULTS.theme,
     actions,
-    chrome = true,
-    label = 'Claude Code session',
-    transcriptForScreenReaders = true,
-    showTokens = true,
-    expandable = true,
-    dir = 'ltr',
+    chrome = TERMINAL_DEFAULTS.chrome,
+    label = TERMINAL_DEFAULTS.label,
+    transcriptForScreenReaders = TERMINAL_DEFAULTS.transcriptForScreenReaders,
+    showTokens = TERMINAL_DEFAULTS.showTokens,
+    expandable = TERMINAL_DEFAULTS.expandable,
+    dir = TERMINAL_DEFAULTS.dir,
     className,
     style,
 }: TerminalProps) => {

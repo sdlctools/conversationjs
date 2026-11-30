@@ -137,6 +137,15 @@ export const DONE_VERBS = ['Baked', 'Brewed', 'Churned', 'Cogitated', 'Cooked', 
 
 export type HistoryMode = 'animate' | 'instant' | number;
 
+/** What the player does when an option isn't given (read by the code generator, which writes only what differs). */
+export const PLAYER_DEFAULTS = {
+    speed: 1,
+    loop: false,
+    history: 'animate' as HistoryMode,
+    maxLag: 15_000,
+    showThinking: false,
+} as const;
+
 export interface PlayerOptions {
     timing?: Partial<Timing>;
     limits?: Partial<Limits>;
@@ -220,11 +229,11 @@ export class Player {
         this.stats = options.stats ? new StatsTracker(options.stats === true ? {} : options.stats) : undefined;
         this.options = {
             stats: options.stats ?? false,
-            speed: options.speed ?? 1,
-            loop: options.loop ?? false,
-            history: options.history ?? 'animate',
-            maxLag: options.maxLag ?? 15_000,
-            showThinking: options.showThinking ?? false,
+            speed: options.speed ?? PLAYER_DEFAULTS.speed,
+            loop: options.loop ?? PLAYER_DEFAULTS.loop,
+            history: options.history ?? PLAYER_DEFAULTS.history,
+            maxLag: options.maxLag ?? PLAYER_DEFAULTS.maxLag,
+            showThinking: options.showThinking ?? PLAYER_DEFAULTS.showThinking,
             verbs: options.verbs ?? WORKING_VERBS,
             doneVerbs: options.doneVerbs ?? DONE_VERBS,
             timing: { ...DEFAULT_TIMING, ...options.timing },
