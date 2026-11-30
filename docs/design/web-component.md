@@ -66,6 +66,17 @@ be distributed by just a plain lib, and how should we present it?"
   is escaped for the template literal too; Prettier's Svelte plugin writes every attribute in double quotes, so a
   `"` there is always `&quot;`; Vue and Svelte set a defined element's static attributes as properties
   (`el.loop = ""`), so the element's boolean properties read a string as the attribute would (a fix to CVJ-56).
+- **CVJ-58 (2026-11-30):** "Get the code" at `#code` (`#react` still opens it), `examples/react-demo/src/CodePage.tsx`:
+  framework tabs (HTML first), React's forms as before, HTML with a "From the CDN" choice, a Vue setup note. The HTML
+  preview (`HtmlPreview.tsx`) puts the markup in the page (its `<script>` tags left out) with the page's own
+  `<conversation-player>`: the library's class from the new `@conversationjs/element/class` entry (no auto-define),
+  subclassed through the element's new extension point, `sourceForUrl(url, follow)`, to read the page's log. Vue,
+  Angular and Svelte are read-only; their preview is the same player in plain HTML. The sidebar drives the element
+  through the bridge's own `PreviewControls` (the element and React's controls both have it; the element now exposes
+  `player`). Found in Chrome: the sidebar passed `player.toggle` bare, which works for React's closures but not for
+  the element's methods (they need their `this`, as a media element's do); now called as methods, with a test that
+  clicks the sidebar's buttons. Checked in Chrome: every tab, pause and seek from the sidebar kept across tabs and
+  between the HTML and React previews, a hand edit of the HTML running.
 
 ## Proposed design
 

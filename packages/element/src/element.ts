@@ -1,4 +1,4 @@
-import { fromUrl, TranscriptClient, type HistoryMode, type SessionMeta, type TranscriptSource } from '@conversationjs/core';
+import { fromUrl, TranscriptClient, type HistoryMode, type Player, type SessionMeta, type TranscriptSource } from '@conversationjs/core';
 import terminalCss from '../../core/src/terminal.css?raw';
 import { Playback, type PlaybackOptions, type PlaybackStatus } from './playback';
 import { h } from './render/dom';
@@ -243,6 +243,19 @@ export class ConversationPlayerElement extends Base {
         return this.playback?.error;
     }
     /** The source follows a live log. */
+    /** The core Player, for what the element doesn't surface (null before a source). */
+    get player(): Player | null {
+        return this.playback?.player ?? null;
+    }
+
+    /**
+     * How `src` is read: `fromUrl` by default. Override it in a subclass to read differently (headers for a private
+     * log, a cache, the files a page already holds).
+     */
+    protected sourceForUrl(url: string, follow: boolean): TranscriptSource {
+        return fromUrl(url, { follow });
+    }
+
     get live(): boolean {
         return this.playback?.live ?? false;
     }
@@ -435,7 +448,7 @@ export class ConversationPlayerElement extends Base {
             choose();
             return;
         }
-        playback.setSource(src ? fromUrl(src, { follow: this.flag('follow') }) : null);
+        playback.setSource(src ? this.sourceForUrl(src, this.flag('follow')) : null);
     }
     private viewKey: string | undefined;
     private lastExplicit: TranscriptSource | null = null;

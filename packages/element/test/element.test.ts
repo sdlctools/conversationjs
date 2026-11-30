@@ -144,6 +144,27 @@ describe('<conversation-player>', () => {
         expect(element.hasAttribute('loop')).toBe(false);
     });
 
+    it('reads src through sourceForUrl, which a subclass can override', async () => {
+        const asked: string[] = [];
+        customElements.define(
+            'page-session-player',
+            class extends ConversationPlayerElement {
+                protected override sourceForUrl(url: string): TranscriptSource {
+                    asked.push(url);
+                    return { live: false, label: url, start: (sink) => (sink.write(SAMPLE, { history: true }), sink.historyEnd(), sink.end(), () => {}) };
+                }
+            },
+        );
+        const element = document.createElement('page-session-player') as ConversationPlayerElement;
+        element.setAttribute('src', '/conversations/a.jsonl');
+        element.setAttribute('autoplay', 'false');
+        document.body.appendChild(element);
+        await settle();
+        expect(asked).toEqual(['/conversations/a.jsonl']);
+        expect(element.duration).toBeGreaterThan(30_000);
+        expect(element.player?.isEnded).toBe(true);
+    });
+
     it('takes a property set before it was defined', async () => {
         const early = document.createElement('late-session-player') as ConversationPlayerElement;
         early.log = SAMPLE;

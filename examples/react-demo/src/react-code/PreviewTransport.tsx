@@ -39,13 +39,19 @@ export const PreviewTransport = ({ bridge, startAt, onStartAt, idle }: PreviewTr
     return (
         <div className="preview-transport">
             <div className="preview-buttons">
-                <button type="button" aria-label="Restart" title="Restart" onClick={player.restart}>
+                <button type="button" aria-label="Restart" title="Restart" onClick={() => player.restart()}>
                     <Icon d={RESTART} />
                 </button>
-                <button type="button" className="primary" aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'} onClick={player.toggle}>
+                <button
+                    type="button"
+                    className="primary"
+                    aria-label={playing ? 'Pause' : 'Play'}
+                    title={playing ? 'Pause' : 'Play'}
+                    onClick={() => player.toggle()}
+                >
                     <Icon d={playing ? PAUSE : PLAY} />
                 </button>
-                <button type="button" aria-label="Skip to the end" title="Skip to the end" onClick={player.skipToEnd} disabled={!seekable}>
+                <button type="button" aria-label="Skip to the end" title="Skip to the end" onClick={() => player.skipToEnd()} disabled={!seekable}>
                     <Icon d={END} />
                 </button>
                 <span className="time">

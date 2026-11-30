@@ -18,7 +18,7 @@ const raw = {
 // The element runs in browsers; core stays a dependency (jsDelivr's /+esm resolves it for a script tag). The
 // terminal's stylesheet (core's terminal.css) is inlined as a string, for the shadow root.
 export default defineConfig({
-    entry: { index: 'src/index.ts', code: 'src/code/index.ts' },
+    entry: { index: 'src/index.ts', class: 'src/class.ts', code: 'src/code/index.ts' },
     format: 'esm',
     platform: 'browser',
     target: 'es2022',

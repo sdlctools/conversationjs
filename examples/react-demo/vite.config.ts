@@ -24,6 +24,8 @@ export default defineConfig(({ command, mode }) => {
                       { find: /^@conversationjs\/react\/styles\.css$/, replacement: src('../../packages/core/src/terminal.css') },
                       { find: /^@conversationjs\/react$/, replacement: src('../../packages/react/src/index.ts') },
                       { find: /^@conversationjs\/react\/code$/, replacement: src('../../packages/react/src/code/index.ts') },
+                      { find: /^@conversationjs\/element\/class$/, replacement: src('../../packages/element/src/class.ts') },
+                      { find: /^@conversationjs\/element\/code$/, replacement: src('../../packages/element/src/code/index.ts') },
                       { find: /^@conversationjs\/core$/, replacement: src('../../packages/core/src/index.ts') },
                       { find: /^@conversationjs\/core\/code-layout$/, replacement: src('../../packages/core/src/code-layout.ts') },
                       { find: /^@conversationjs\/export$/, replacement: src('../../packages/export/src/index.ts') },

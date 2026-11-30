@@ -9,6 +9,7 @@ const reactCodeSource = fileURLToPath(new URL('./packages/react/src/code/index.t
 const codeLayoutSource = fileURLToPath(new URL('./packages/core/src/code-layout.ts', import.meta.url));
 const elementSource = fileURLToPath(new URL('./packages/element/src/index.ts', import.meta.url));
 const elementCodeSource = fileURLToPath(new URL('./packages/element/src/code/index.ts', import.meta.url));
+const elementClassSource = fileURLToPath(new URL('./packages/element/src/class.ts', import.meta.url));
 
 /** The libraries' sources, for every project (exact names, so a subpath never lands on an index). */
 const sources = [
@@ -19,6 +20,7 @@ const sources = [
     { find: /^@conversationjs\/react\/code$/, replacement: reactCodeSource },
     { find: /^@conversationjs\/element$/, replacement: elementSource },
     { find: /^@conversationjs\/element\/code$/, replacement: elementCodeSource },
+    { find: /^@conversationjs\/element\/class$/, replacement: elementClassSource },
 ];
 
 export default defineConfig({

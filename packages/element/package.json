@@ -38,6 +38,10 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
+        "./class": {
+            "types": "./dist/class.d.ts",
+            "default": "./dist/class.js"
+        },
         "./code": {
             "types": "./dist/code.d.ts",
             "default": "./dist/code.js"
