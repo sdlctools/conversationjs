@@ -1,6 +1,7 @@
 # A Web Component: `<conversation-player>`, for every framework and plain HTML (CVJ-52)
 
-Status: **agreed** (2026-11-30); the user's answers are under "Decisions". Building: sub-tasks CVJ-53 to CVJ-59.
+Status: **built** (2026-11-30): CVJ-53 to CVJ-59 are merged into `feature/CVJ-52-web-component`, waiting for the
+user's review. What building changed or found is under "Built".
 
 ## What it is
 
@@ -77,6 +78,8 @@ be distributed by just a plain lib, and how should we present it?"
   the element's methods (they need their `this`, as a media element's do); now called as methods, with a test that
   clicks the sidebar's buttons. Checked in Chrome: every tab, pause and seek from the sidebar kept across tabs and
   between the HTML and React previews, a hand edit of the HTML running.
+- **CVJ-59 (2026-11-30):** the element's README (plain HTML and the CDN, Angular, Vue, Svelte, React 18 and 19,
+  attributes, controlling it, theming with `::part`, extending it), the root README and `ARCHITECTURE.md`.
 
 ## Proposed design
 
