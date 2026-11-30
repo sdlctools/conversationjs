@@ -177,8 +177,8 @@ Three more findings came out of real data:
     ```
 
 - **The canvas package leaked.** `@napi-rs/canvas` 1.2.1 keeps about 2 MB of native memory every time pixels are read
-  back (`getImageData`, `canvas.data()`), and garbage collection never frees it: 750 reads took a process from 135 MB to
-  1.7 GB. The whole session only fit by running segments in separate processes. Browsers don't have this problem, but
+  back (`getImageData`, `canvas.data()`), and garbage collection never frees it: 750 reads took a process from 140 MB
+  to 1.7–2.0 GB (two runs). The whole session only fit by running segments in separate processes. Browsers don't have this problem, but
   the command-line version would.
 - **Home directories are in nearly every frame.** Bash tool calls show their full command, and commands are full of
   `cd /home/<user>/…`. Masking secrets doesn't hide that, so the redactor's optional `--home` layer matters most for

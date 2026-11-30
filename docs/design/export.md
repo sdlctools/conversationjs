@@ -104,7 +104,7 @@ What it added:
 - **Paths with the user's home directory are in nearly every frame** (`cd /home/<user>/…` in Bash headers). Secrets
   masking alone doesn't hide them: redaction's `--home` (CVJ-36) matters for a shared GIF.
 - **`@napi-rs/canvas` 1.2.1 leaks the pixels it returns:** `getImageData` (and `canvas.data()`) keeps about 2 MB a call
-  that GC never frees (1,000 calls: 135 MB → 1.7 GB). The whole session only fit in segments run by separate
+  that GC never frees (750 calls: 140 MB → 1.7–2.0 GB, in two runs). The whole session only fit in segments run by separate
   processes. Not a browser problem (`OffscreenCanvas`), but the Node version must use another canvas or work round it.
 
 ### The renderer trial: canvas or glyph atlas (2026-11-29)
