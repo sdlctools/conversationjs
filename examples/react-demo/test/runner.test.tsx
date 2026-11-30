@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { reactCode, type ReactCodeOptions } from '@conversationjs/react/code';
+import { CodePreview } from '../src/react-code/CodePreview';
+import { compile, evaluate, fileKey, VirtualFiles } from '../src/react-code/runner';
+
+const SAMPLE = readFileSync(resolve(__dirname, '../public/sample-session.jsonl'), 'utf8');
+const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
+const FIRST_PROMPT = 'Add retries to the image import job, with a test';
+
+const withSample = (...paths: string[]) => {
+    const files = new VirtualFiles();
+    for (const path of paths) files.set(path, SAMPLE);
+    return files;
+};
+
+const js = (code: string) => {
+    const compiled = compile(code);
+    if (!compiled.ok) throw new Error(compiled.error.message);
+    return compiled.js;
+};
+
+const run = (code: string, files: VirtualFiles) => {
+    const evaluated = evaluate(js(code), files);
+    if (!evaluated.ok) throw new Error(evaluated.error.message);
+    return evaluated.Component;
+};
+
+describe("the React code page's runner", () => {
+    it('names one file by its URL, its import and its bare path', () => {
+        expect(fileKey(`/conversations/${UUID}.jsonl`)).toBe(`conversations/${UUID}.jsonl`);
+        expect(fileKey(`./conversations/${UUID}.jsonl?raw`)).toBe(`conversations/${UUID}.jsonl`);
+    });
+
+    for (const form of ['player', 'hook'] as const)
+        for (const load of ['url', 'import'] as const)
+            it(`runs the generated ${form} code, the log by ${load}, on the page's log`, async () => {
+                const log = load === 'url' ? `/conversations/${UUID}.jsonl` : `./conversations/${UUID}.jsonl`;
+                const options: ReactCodeOptions = { form, load, log, props: { theme: 'light', history: 'instant', reducedMotion: 'ignore' } };
+                const Component = run(reactCode(options).code, withSample(log));
+                const { container } = render(<Component />);
+                await waitFor(() => expect(container.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent(FIRST_PROMPT));
+                expect(container.querySelector('.cvj-terminal')).toHaveClass('cvj-theme-light');
+            });
+
+    it('compiles and evaluates the live form (the page decides whether it can connect)', () => {
+        for (const session of [undefined, UUID]) {
+            const compiled = compile(reactCode({ form: 'live', ...(session && { session }) }).code);
+            expect(compiled.ok).toBe(true);
+            if (compiled.ok) expect(evaluate(compiled.js, new VirtualFiles()).ok).toBe(true);
+        }
+    });
+
+    it('says where code fails to compile, in the code as written', () => {
+        // Line 2, column 14 (1-based): the `;` where an operand should be.
+        expect(compile('const x = 1;\nconst a = 1 +;\n')).toEqual({ ok: false, error: { stage: 'compile', message: 'Unexpected token', line: 2, column: 14 } });
+    });
+
+    it('imports only from its table, and says what it has', () => {
+        const unknown = evaluate(js('import x from "lodash";\nexport default () => x;'), new VirtualFiles());
+        expect(unknown).toMatchObject({ ok: false, error: { stage: 'run' } });
+        if (!unknown.ok) expect(unknown.error.message).toMatch(/can't import "lodash".*@conversationjs\/react/);
+
+        const code = 'import log from "./other.jsonl?raw";\nexport default () => <p>{log.length}</p>;';
+        const missing = evaluate(js(code), withSample(`/conversations/${UUID}.jsonl`));
+        if (missing.ok) throw new Error('expected an error');
+        expect(missing.error.message).toBe(`There's no ./other.jsonl in this preview; it holds conversations/${UUID}.jsonl.`);
+    });
+
+    it('asks for a component when the code exports none', () => {
+        const result = evaluate(js('export const n = 1;'), new VirtualFiles());
+        expect(result).toMatchObject({ ok: false, error: { message: expect.stringMatching(/^Export a component/) } });
+    });
+});
+
+describe('the preview', () => {
+    const files = withSample(`/conversations/${UUID}.jsonl`);
+    const good = reactCode({ log: `/conversations/${UUID}.jsonl`, props: { history: 'instant', reducedMotion: 'ignore' } }).code;
+
+    it('keeps the last working preview while the code does not compile, and says why', async () => {
+        const { container, rerender } = render(<CodePreview code={good} files={files} delay={0} />);
+        await waitFor(() => expect(container.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent(FIRST_PROMPT));
+        rerender(<CodePreview code={good.replace('<TranscriptPlayer', '<TranscriptPlayer <')} files={files} delay={0} />);
+        await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/doesn't compile at line \d+, column \d+/));
+        expect(screen.getByRole('alert')).toHaveTextContent('The preview shows the last code that worked.');
+        expect(container.querySelector('.cvj-terminal')).toBeInTheDocument();
+        rerender(<CodePreview code={good} files={files} delay={0} />);
+        await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    });
+
+    it('shows an error thrown while rendering in place of the preview', async () => {
+        const throwing = 'export default function A() {\n  throw new Error("nope");\n}\n';
+        const quiet = console.error;
+        console.error = () => {};
+        try {
+            render(<CodePreview code={throwing} files={files} delay={0} />);
+            await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('The code failed: nope'));
+        } finally {
+            console.error = quiet;
+        }
+    });
+});

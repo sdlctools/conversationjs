@@ -12,11 +12,12 @@
   },
   "dependencies": {
     "@conversationjs/core": "*",
+    "@conversationjs/export": "*",
     "@conversationjs/react": "*",
+    "@conversationjs/redact": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@conversationjs/export": "*",
-    "@conversationjs/redact": "*"
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
