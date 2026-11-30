@@ -33,6 +33,16 @@ export default defineConfig({
                         { find: /^@conversationjs\/core$/, replacement: coreSource },
                         { find: /^@conversationjs\/export$/, replacement: exportSource },
                         { find: /^@conversationjs\/react$/, replacement: reactSource },
+                    ],
+                },
+                test: { name: 'element', root: 'packages/element', environment: 'jsdom', include: ['test/**/*.test.ts?(x)'], setupFiles: ['test/setup.ts'] },
+            },
+            {
+                resolve: {
+                    alias: [
+                        { find: /^@conversationjs\/core$/, replacement: coreSource },
+                        { find: /^@conversationjs\/export$/, replacement: exportSource },
+                        { find: /^@conversationjs\/react$/, replacement: reactSource },
                         { find: /^@conversationjs\/react\/code$/, replacement: reactCodeSource },
                     ],
                 },
