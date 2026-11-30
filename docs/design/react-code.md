@@ -40,6 +40,12 @@ changed. It could be really cool if we can change the component code and it will
    but you decide." Built as `TranscriptPlayer`'s `showSeekBar` (a 96 px slider and the time in the title bar, before
    the buttons; still while a live log is followed) and `startAt` (ms of playback) on the hook and the component;
    the page has a Seek bar checkbox and a Start at slider as long as the loaded log.
+10. **Player controls in the sidebar, play/pause on the terminal** (2026-11-30, CVJ-51), replacing decision 9's seek
+    bar: "we need to add player controls just like in regular MP3 playing application… full player control in the
+    sidebar and just play pause in the terminal. And also don't move from pause to play if I touch the slider." The
+    page's Preview section has restart, play/pause, skip to the end, a seek bar and the time; seeking keeps play or
+    pause; "Start here" writes the position into the code (`startAt`). `TranscriptPlayer`'s `showSeekBar` is gone
+    (never released); `startAt` stays.
 
 ## Built
 
@@ -64,6 +70,12 @@ changed. It could be really cool if we can change the component code and it will
   seeks once it's long enough; one that ends short starts at its end); restart and loop go back to 0; under
   `prefers-reduced-motion` the settled end still wins. The hook form gets a range input of its own. `formatClock` in
   core ("0:28") replaces the player page's own clock.
+- **CVJ-51 (2026-11-30):** decision 10. Moving decision 9's Start at slider rewrote the code, and the preview, a new
+  component, started playing again: that was the pause-to-play jump. Now the preview's `useTranscriptPlayer` and
+  `TranscriptPlayer` are the library's own, wrapped to report their controls to the page (`react-code/bridge.ts`); the
+  sidebar drives the player through that, and a re-run of the code (an option, an edit) resumes where the reader
+  left the last one, the same position, playing or paused. A new log starts as the code says. Code that shows no
+  `TranscriptPlayer` or `useTranscriptPlayer` runs as it is, and the sidebar says it has nothing to drive.
 
 ## Proposed design
 

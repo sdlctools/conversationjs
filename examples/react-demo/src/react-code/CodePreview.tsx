@@ -1,4 +1,5 @@
 import { Component, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import type { PreviewBridge } from './bridge';
 import { compile, evaluate, type CodeError, type VirtualFiles } from './runner';
 
 /*
@@ -32,9 +33,11 @@ export interface CodePreviewProps {
     filesRevision?: number;
     /** How long to wait after the last change (ms); the first run doesn't wait. */
     delay?: number;
+    /** The page's link to the preview's player. */
+    bridge?: PreviewBridge;
 }
 
-export const CodePreview = ({ code, files, filesRevision = 0, delay = 300 }: CodePreviewProps) => {
+export const CodePreview = ({ code, files, filesRevision = 0, delay = 300, bridge }: CodePreviewProps) => {
     const [shown, setShown] = useState<{ Component: ComponentType; run: number } | null>(null);
     const [error, setError] = useState<CodeError | null>(null);
     const last = useRef<string | null>(null);
@@ -46,7 +49,7 @@ export const CodePreview = ({ code, files, filesRevision = 0, delay = 300 }: Cod
             if (!compiled.ok) return setError(compiled.error);
             const key = `${filesRevision}\n${compiled.js}`;
             if (key === last.current) return setError(null);
-            const evaluated = evaluate(compiled.js, files);
+            const evaluated = evaluate(compiled.js, files, bridge);
             if (!evaluated.ok) return setError(evaluated.error);
             last.current = key;
             runs.current += 1;
@@ -59,7 +62,7 @@ export const CodePreview = ({ code, files, filesRevision = 0, delay = 300 }: Cod
         }
         const timer = setTimeout(run, delay);
         return () => clearTimeout(timer);
-    }, [code, files, filesRevision, delay]);
+    }, [code, files, filesRevision, delay, bridge]);
 
     const Shown = shown?.Component;
     return (

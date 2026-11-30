@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { reactCode, type ReactCodeOptions } from '@conversationjs/react/code';
+import { PreviewBridge } from '../src/react-code/bridge';
 import { CodePreview } from '../src/react-code/CodePreview';
 import { compile, evaluate, fileKey, VirtualFiles } from '../src/react-code/runner';
 
@@ -100,5 +101,53 @@ describe('the preview', () => {
         } finally {
             console.error = quiet;
         }
+    });
+});
+
+describe("the preview's player, driven from the page", () => {
+    const log = `/conversations/${UUID}.jsonl`;
+    const files = withSample(log);
+    const codeFor = (form: 'player' | 'hook', theme: 'dark' | 'light' = 'dark') =>
+        reactCode({ form, log, props: { theme, reducedMotion: 'ignore', autoPlay: false } }).code;
+
+    for (const form of ['player', 'hook'] as const)
+        it(`reaches the ${form} form's player, and seeking leaves it paused or playing`, async () => {
+            const bridge = new PreviewBridge();
+            render(<CodePreview code={codeFor(form)} files={files} delay={0} bridge={bridge} />);
+            await waitFor(() => expect(bridge.current?.duration).toBeGreaterThan(0));
+            act(() => bridge.current!.seek(20_000));
+            expect(bridge.current!.position).toBe(20_000);
+            expect(bridge.current!.playing).toBe(false);
+            act(() => bridge.current!.play());
+            act(() => bridge.current!.seek(5_000));
+            expect(bridge.current!.playing).toBe(true);
+        });
+
+    it('resumes a re-run where the reader left it: the same position, paused or playing', async () => {
+        const bridge = new PreviewBridge();
+        const { rerender, container } = render(<CodePreview code={codeFor('player')} files={files} delay={0} bridge={bridge} />);
+        await waitFor(() => expect(bridge.current?.duration).toBeGreaterThan(0));
+        act(() => bridge.current!.seek(20_000));
+        rerender(<CodePreview code={codeFor('player', 'light')} files={files} delay={0} bridge={bridge} />);
+        await waitFor(() => expect(container.querySelector('.cvj-terminal')).toHaveClass('cvj-theme-light'));
+        await waitFor(() => expect(bridge.current?.position).toBe(20_000));
+        expect(bridge.current!.playing).toBe(false);
+    });
+
+    it('starts as the code says after forget (a new log)', async () => {
+        const bridge = new PreviewBridge();
+        const { rerender } = render(<CodePreview code={codeFor('player')} files={files} delay={0} bridge={bridge} />);
+        await waitFor(() => expect(bridge.current?.duration).toBeGreaterThan(0));
+        act(() => bridge.current!.seek(20_000));
+        bridge.forget();
+        rerender(<CodePreview code={codeFor('player', 'light')} files={files} delay={0} bridge={bridge} />);
+        await waitFor(() => expect(bridge.current?.position).toBe(0));
+    });
+
+    it('has no player to drive when the code shows none', async () => {
+        const bridge = new PreviewBridge();
+        render(<CodePreview code={'export default () => <p>hello</p>;'} files={files} delay={0} bridge={bridge} />);
+        await waitFor(() => expect(screen.getByText('hello')).toBeInTheDocument());
+        expect(bridge.current).toBeNull();
     });
 });

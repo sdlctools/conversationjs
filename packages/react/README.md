@@ -86,12 +86,12 @@ The same behaviour is available for any growing container: `useFollowOutput(ref,
 
 ## `<TranscriptPlayer source={…} />`
 
-The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button,
-`showSeekBar` for a small seek bar and the time before them). It takes every hook option and every `Terminal` prop, and
-`labels` for translation. A `ref` gets the controls.
+The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button). It takes
+every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls, for controls of
+your own (`seek`, `position`, `duration`…).
 
 ```tsx
-<TranscriptPlayer source={source} startAt={28_000} showSeekBar /> // starts at 0:28; the reader can move through it
+<TranscriptPlayer source={source} startAt={28_000} /> // starts 0:28 into the replay
 ```
 
 ## Live sessions

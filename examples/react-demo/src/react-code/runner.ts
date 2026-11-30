@@ -3,6 +3,7 @@ import * as JsxRuntime from 'react/jsx-runtime';
 import * as Conversation from '@conversationjs/react';
 import { transform } from 'sucrase';
 import type { ComponentType } from 'react';
+import type { PreviewBridge } from './bridge';
 
 /*
   Runs the React code page's code in this page (docs/design/react-code.md, "The preview"). The code is compiled by
@@ -67,8 +68,31 @@ const IMPORTABLE = ['react', '@conversationjs/react', '@conversationjs/react/sty
 
 const asModule = (exports: object) => ({ __esModule: true, ...exports });
 
+/** The library's player, reporting its controls to the page (bridge.ts); otherwise the library's own. */
+function reporting(bridge: PreviewBridge) {
+    const useTranscriptPlayer: typeof Conversation.useTranscriptPlayer = (source, options) => {
+        const controls = Conversation.useTranscriptPlayer(source, options);
+        const owner = React.useRef({}).current;
+        React.useLayoutEffect(() => bridge.report(owner, controls));
+        React.useLayoutEffect(() => () => bridge.leave(owner), [owner]);
+        return controls;
+    };
+    const TranscriptPlayer = React.forwardRef<Conversation.TranscriptPlayerControls, Conversation.TranscriptPlayerProps>(function TranscriptPlayer(props, ref) {
+        const owner = React.useRef({}).current;
+        React.useLayoutEffect(() => () => bridge.leave(owner), [owner]);
+        // The handle is new on every render of the player: each one reports; null (between two) is not a leave.
+        const report = (controls: Conversation.TranscriptPlayerControls | null) => {
+            if (controls) bridge.report(owner, controls);
+            if (typeof ref === 'function') ref(controls);
+            else if (ref) ref.current = controls;
+        };
+        return React.createElement(Conversation.TranscriptPlayer, { ...props, ref: report });
+    });
+    return { useTranscriptPlayer, TranscriptPlayer };
+}
+
 /** The modules the code may import, with `fromUrl` reading the page's files first. */
-function modules(files: VirtualFiles): Record<string, object> {
+function modules(files: VirtualFiles, bridge?: PreviewBridge): Record<string, object> {
     const fromUrl: typeof Conversation.fromUrl = (url, options) => {
         const text = files.text(url);
         return text === undefined ? Conversation.fromUrl(url, options) : Conversation.fromText(text, url);
@@ -76,7 +100,7 @@ function modules(files: VirtualFiles): Record<string, object> {
     return {
         react: asModule(React),
         'react/jsx-runtime': asModule(JsxRuntime),
-        '@conversationjs/react': asModule({ ...Conversation, fromUrl }),
+        '@conversationjs/react': asModule({ ...Conversation, fromUrl, ...(bridge && reporting(bridge)) }),
         // The page has the stylesheet already.
         '@conversationjs/react/styles.css': asModule({}),
     };
@@ -84,9 +108,12 @@ function modules(files: VirtualFiles): Record<string, object> {
 
 export type Evaluated = { ok: true; Component: ComponentType } | { ok: false; error: CodeError };
 
-/** Runs compiled code and takes its component: the default export, or else the only exported function. */
-export function evaluate(js: string, files: VirtualFiles): Evaluated {
-    const table = modules(files);
+/**
+ * Runs compiled code and takes its component: the default export, or else the only exported function. With a
+ * `bridge`, the code's player reports to the page.
+ */
+export function evaluate(js: string, files: VirtualFiles, bridge?: PreviewBridge): Evaluated {
+    const table = modules(files, bridge);
     const require = (specifier: string): object => {
         const known = table[specifier];
         if (known) return known;

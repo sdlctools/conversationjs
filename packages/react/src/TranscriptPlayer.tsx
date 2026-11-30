@@ -1,5 +1,4 @@
 import { forwardRef, useImperativeHandle, type ReactNode } from 'react';
-import { formatClock } from '@conversationjs/core';
 import { TRANSCRIPT_PLAYER_DEFAULTS } from './defaults';
 import { Terminal, type TerminalProps } from './Terminal';
 import { useTranscriptPlayer, type SourceInput, type TranscriptPlayerControls, type UseTranscriptPlayerOptions } from './useTranscriptPlayer';
@@ -14,12 +13,10 @@ import { useTranscriptPlayer, type SourceInput, type TranscriptPlayerControls, t
 
 export interface TranscriptPlayerProps extends UseTranscriptPlayerOptions, Omit<TerminalProps, 'frame' | 'actions'> {
     source: SourceInput;
-    /** Labels for the buttons and the seek bar, for translation. */
-    labels?: { play?: string; pause?: string; restart?: string; seek?: string };
+    /** Labels for the buttons, for translation. */
+    labels?: { play?: string; pause?: string; restart?: string };
     /** Show a restart button beside play/pause (default false). */
     showRestart?: boolean;
-    /** Show a small seek bar and the time in the title bar, before the buttons (default false). */
-    showSeekBar?: boolean;
     /** More buttons for the title bar, after the built-in ones; given the controls. */
     actions?: (controls: TranscriptPlayerControls) => ReactNode;
 }
@@ -40,37 +37,11 @@ const RestartIcon = () => (
     </svg>
 );
 
-/** A slider over the replay and the time; still while a live log is being followed (there is no end to seek to). */
-const SeekBar = ({ controls, label }: { controls: TranscriptPlayerControls; label: string }) => {
-    const { position, duration, seek, live, status } = controls;
-    const at = Math.min(position, duration);
-    return (
-        <span className="cvj-seek">
-            <input
-                type="range"
-                className="cvj-seek-range"
-                min={0}
-                max={Math.max(1, duration)}
-                step={100}
-                value={at}
-                disabled={(live && status !== 'ended') || duration === 0}
-                aria-label={label}
-                aria-valuetext={`${formatClock(at)} of ${formatClock(duration)}`}
-                onChange={(event) => seek(Number(event.target.value))}
-            />
-            <span className="cvj-seek-time" aria-hidden>
-                {formatClock(at)} / {formatClock(duration)}
-            </span>
-        </span>
-    );
-};
-
 export const TranscriptPlayer = forwardRef<TranscriptPlayerControls, TranscriptPlayerProps>(function TranscriptPlayer(props, ref) {
     const {
         source,
         labels,
         showRestart = TRANSCRIPT_PLAYER_DEFAULTS.showRestart,
-        showSeekBar = TRANSCRIPT_PLAYER_DEFAULTS.showSeekBar,
         actions,
         // player options
         autoPlay,
@@ -114,7 +85,6 @@ export const TranscriptPlayer = forwardRef<TranscriptPlayerControls, TranscriptP
             frame={controls.frame}
             actions={
                 <>
-                    {showSeekBar && <SeekBar controls={controls} label={labels?.seek ?? 'Position in the session'} />}
                     {showRestart && (
                         <button
                             type="button"
