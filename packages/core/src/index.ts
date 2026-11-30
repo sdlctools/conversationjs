@@ -17,6 +17,7 @@ export {
     SPINNER_GLYPHS,
     WORKING_VERBS,
     DONE_VERBS,
+    PLAYER_DEFAULTS,
     type Timing,
     type PlayerOptions,
     type HistoryMode,

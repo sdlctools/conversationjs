@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     fromText,
     Player,
+    PLAYER_DEFAULTS,
     type ConversationStats,
     type Frame,
     type PlayerOptions,
@@ -10,6 +11,7 @@ import {
     type TranscriptSource,
     type Skipped,
 } from '@conversationjs/core';
+import { TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from './defaults';
 
 /*
   The hook: a `Player` driven by requestAnimationFrame, re-rendering only
@@ -97,7 +99,12 @@ export const usePrefersReducedMotion = (): boolean => {
 const MAX_STEP = 100;
 
 export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptPlayerOptions = {}): TranscriptPlayerControls => {
-    const { autoPlay = true, reducedMotion: motionPolicy = 'respect', speed: initialSpeed = 1, ...playerOptions } = options;
+    const {
+        autoPlay = TRANSCRIPT_PLAYER_HOOK_DEFAULTS.autoPlay,
+        reducedMotion: motionPolicy = TRANSCRIPT_PLAYER_HOOK_DEFAULTS.reducedMotion,
+        speed: initialSpeed = PLAYER_DEFAULTS.speed,
+        ...playerOptions
+    } = options;
     const prefersReduced = usePrefersReducedMotion();
     const reduced = motionPolicy === 'respect' && prefersReduced;
 
