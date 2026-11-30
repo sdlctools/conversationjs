@@ -1,0 +1,64 @@
+{
+    "name": "@conversationjs/element",
+    "version": "0.1.0",
+    "description": "<conversation-player>: Claude Code session logs replayed as a live terminal, as a Web Component for any framework or plain HTML.",
+    "keywords": [
+        "web-component",
+        "custom-element",
+        "claude",
+        "claude-code",
+        "transcript",
+        "jsonl",
+        "terminal",
+        "replay"
+    ],
+    "license": "MIT",
+    "author": "Valentin Kantor <kantorvv@gmail.com>",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sdlctools/conversationjs.git",
+        "directory": "packages/element"
+    },
+    "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/element#readme",
+    "bugs": {
+        "url": "https://github.com/sdlctools/conversationjs/issues"
+    },
+    "type": "module",
+    "sideEffects": [
+        "./dist/index.js",
+        "./src/index.ts"
+    ],
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./class": {
+            "types": "./dist/class.d.ts",
+            "default": "./dist/class.js"
+        },
+        "./code": {
+            "types": "./dist/code.d.ts",
+            "default": "./dist/code.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "scripts": {
+        "build": "tsdown",
+        "typecheck": "tsc -p .",
+        "prepublishOnly": "npm run build"
+    },
+    "dependencies": {
+        "@conversationjs/core": "0.1.0"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}

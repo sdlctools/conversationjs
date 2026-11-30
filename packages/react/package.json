@@ -47,7 +47,7 @@
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "scripts": {
-        "build": "tsdown && cp src/styles.css dist/styles.css",
+        "build": "tsdown && cp ../core/src/terminal.css dist/styles.css",
         "typecheck": "tsc -p .",
         "prepublishOnly": "npm run build"
     },
