@@ -1,4 +1,6 @@
 /*
+  @conversationjs/core/code-layout — for the code generators (@conversationjs/react/code, @conversationjs/element/code).
+
   A small layout printer, after Wadler's "prettier printer" and Prettier's own: code is described as groups that
   print on one line when they fit and break their lines when they don't. The generator builds its code with it the
   way Prettier lays the same code out (default options: 80 columns, 2 spaces), so code pasted into a project that

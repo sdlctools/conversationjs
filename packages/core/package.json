@@ -40,6 +40,10 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
+        "./code-layout": {
+            "types": "./dist/code-layout.d.ts",
+            "default": "./dist/code-layout.js"
+        },
         "./terminal.css": "./dist/terminal.css",
         "./package.json": "./package.json"
     },

@@ -4,6 +4,7 @@
         "types": ["node"],
         "paths": {
             "@conversationjs/core": ["../core/src/index.ts"],
+            "@conversationjs/core/code-layout": ["../core/src/code-layout.ts"],
             "@conversationjs/react": ["../react/src/index.ts"],
             "@conversationjs/export": ["../export/src/index.ts"]
         }

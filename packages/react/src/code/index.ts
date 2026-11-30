@@ -1,6 +1,6 @@
 import { PLAYER_DEFAULTS, type HistoryMode } from '@conversationjs/core';
 import { TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from '../defaults';
-import { conditionalGroup, group, hardline, ifBreak, indent, join, line, print, softline, type Doc } from './layout';
+import { conditionalGroup, group, hardline, ifBreak, indent, join, line, print, softline, type Doc } from '@conversationjs/core/code-layout';
 
 /*
   @conversationjs/react/code — the React code that shows a session as a terminal, for a "get the code" page.
