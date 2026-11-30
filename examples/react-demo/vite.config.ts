@@ -24,8 +24,14 @@ export default defineConfig(({ command, mode }) => {
                       { find: /^@conversationjs\/react\/styles\.css$/, replacement: src('../../packages/react/src/styles.css') },
                       { find: /^@conversationjs\/react$/, replacement: src('../../packages/react/src/index.ts') },
                       { find: /^@conversationjs\/core$/, replacement: src('../../packages/core/src/index.ts') },
+                      { find: /^@conversationjs\/export$/, replacement: src('../../packages/export/src/index.ts') },
+                      { find: /^@conversationjs\/redact$/, replacement: src('../../packages/redact/src/index.ts') },
                   ],
         },
+        // The export finds its fonts, its worker and HarfBuzz's WebAssembly next to its own files: keep it (and
+        // HarfBuzz) out of dependency pre-bundling.
+        optimizeDeps: { exclude: ['@conversationjs/export', 'harfbuzzjs'] },
+        worker: { format: 'es' },
         server: { host: '127.0.0.1', port: 5180 },
     };
 });
