@@ -29,6 +29,9 @@ export const resolveLevels = (text: string, dir: Direction): { levels: Uint8Arra
     return { levels, rtl: ((paragraphs[0]?.level ?? 0) & 1) === 1 };
 };
 
+/** A character as drawn in a right-to-left run (`(` → `)`, `❯` → `❮`; most characters are unchanged). */
+export const mirror = (ch: string): string => bidi.getMirroredCharacter(ch) ?? ch;
+
 /** Display order for one row (rule L2): reverse every run at each level from the highest down to the lowest odd one. */
 export const reorder = <T extends { level: number; g: string }>(items: readonly T[]): T[] => {
     if (!items.some((c) => c.level > 0)) return [...items];
