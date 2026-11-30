@@ -44,6 +44,10 @@ changed. It could be really cool if we can change the component code and it will
   uses `TranscriptPlayer` (its pause button keeps moving content stoppable), and the hook form puts its own buttons
   beside the `Terminal`. The defaults are exported constants (`TERMINAL_DEFAULTS`, core's `PLAYER_DEFAULTS`…). The
   `code` entry has no `'use client'`, so a server component can call it.
+- **CVJ-48 (2026-11-30):** the runner in `examples/react-demo/src/react-code/` (`runner.ts`, `CodePreview.tsx`), as
+  below, except: `fromUrl` and `?raw` imports read the page's logs as text (`fromText`), not through Blob URLs: no URL
+  to revoke, and jsdom can test it. The example app has a vitest project of its own (jsdom); its test runs every
+  generated form on the sample.
 
 ## Proposed design
 
