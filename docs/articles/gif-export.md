@@ -1,8 +1,8 @@
 # From a Claude Code session to a GIF: one exporter for the browser and the command line
 
-> **Status: draft.** This article describes the design of conversationjs's GIF export (CVJ-37) and the two trials that
-> shaped it. It will be finalized, and published, once the export is built. The numbers
-> below are from the trials, run on 2026-11-29.
+> **Status: draft, to be published after review.** This article describes conversationjs's GIF export (CVJ-37), now
+> built as `@conversationjs/export`, and the four trials that shaped it. The numbers are from the trials, run on
+> 2026-11-29 and 2026-11-30.
 
 ![The sample session exported as a GIF by the glyph-atlas renderer](../images/gif-export/sample-session.gif)
 

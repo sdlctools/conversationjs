@@ -1,7 +1,7 @@
 # Where the work stands, and what comes next
 
-Handoff written 2026-11-29, last updated 2026-11-30, when CVJ-37 (GIF export) went from design and trials to
-building. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
+Handoff written 2026-11-29, last updated 2026-11-30, when CVJ-37 (GIF export) was built: every sub-task merged into
+`feature/CVJ-37-gif-export`, waiting for the user's review. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
 [`docs/design/`](design/) (`live-streaming.md`, `redaction.md`, `export.md`), then this file. Work is tracked in Jira, project **CVJ** (coolapp-dev.atlassian.net), from 2026-11-29 on; [`KANBAN.jsonl`](../KANBAN.jsonl) is the old board, kept as history. To resume: **"Read docs/next.md and continue."**
 
 ## Where we stopped
@@ -18,7 +18,8 @@ before it's shared.
       `conversationjs-redact` command.
     - Merged into `development` as PR #4 (`f4a9f8c`).
     - CVJ-36 (the optional layers) is not started: see "Not done yet".
-- **GIF export (CVJ-37)** is being built on `feature/CVJ-37-gif-export` (from `development`, local, not pushed). Its
+- **GIF export (CVJ-37)** is built on `feature/CVJ-37-gif-export` (from `development`, local, not pushed): all seven
+  sub-tasks merged (In Review in Jira; CVJ-37 itself In Progress until the user's review). Its
   design is agreed: [`docs/design/export.md`](design/export.md) (decisions 1–9, four trials), with
   [`docs/guides/arabic.md`](guides/arabic.md) and a draft article for publishing, `docs/articles/gif-export.md`.
     - Two versions from one package, `@conversationjs/export`: the browser (Web Workers) and the command
@@ -102,8 +103,9 @@ masks only secrets by default, with markers, not fakes.
 
 ## Not done yet, in order
 
-1. **CVJ-37, GIF export:** build the sub-tasks in order (see "Where we stopped"), each merged into
-   `feature/CVJ-37-gif-export`; then the user's review, and a PR into `development`.
+1. **CVJ-37, GIF export:** built. Next: the user's review of `feature/CVJ-37-gif-export` (what building found is in
+   `docs/design/export.md`, "Built"); then, when they ask, push it and open a PR into `development`; Jira to Done
+   when merged. Open: the user's verb list.
 2. **CVJ-36, redaction's optional layers** (designed in `docs/design/redaction.md`, "Optional layers"), all off by
    default:
     - `--emails` and `--home`;

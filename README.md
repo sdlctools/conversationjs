@@ -13,6 +13,7 @@ packages/core      @conversationjs/core   parser, player, stats, sources (zero d
 packages/react     @conversationjs/react  useTranscriptPlayer hook, <Terminal>, <TranscriptPlayer>
 packages/server    @conversationjs/server Node: sessions served live to the browser, Vite plugin, CLI
 packages/redact    @conversationjs/redact a log made safe to share: secrets masked (library and CLI)
+packages/export    @conversationjs/export a session as an animated GIF, in the browser or on the command line
 examples/react-demo                       Vite app: sample, files, URLs, and your own sessions followed live
 fixtures/                                 a made-up session in Claude Code's exact log format
 ```
@@ -82,11 +83,13 @@ the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is p
   thin package over `core`.
 - **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 24 (the packages' minimum) can `require()` ESM, so a CJS build isn't worth the dual
   package hazard.
-- **Four packages:** `@conversationjs/core` is browser-safe and runs in Node too, `@conversationjs/react` binds it, and
+- **Five packages:** `@conversationjs/core` is browser-safe and runs in Node too, `@conversationjs/react` binds it, and
   `@conversationjs/server` holds the Node-only parts: the session finder, the live streaming server, the Vite plugin and
   the `conversationjs` CLI. That keeps `node:fs` away from browser bundles and lets the server take dependencies.
   `@conversationjs/redact` stands apart: it masks secrets in a log before it's shared (`conversationjs-redact`), and
-  nothing else depends on it.
+  nothing else depends on it. `@conversationjs/export` turns a session into an animated GIF, the same frames as the
+  `Terminal`, in the browser (`exportGif`, `useGifExport`) or on the command line (`conversationjs-export`); its
+  design and trials are in `docs/design/export.md`.
 - **CSS shipped as a file** (`@conversationjs/react/styles.css`), themed with `--cvj-*` custom properties. No CSS-in-JS
   runtime, it is SSR-safe, and it is easy to override.
 - **`'use client'`** is at the top of the React bundle, so it works in React Server Component apps (Next.js).

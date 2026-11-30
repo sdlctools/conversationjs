@@ -36,7 +36,7 @@ jobs:
         run: npm run check:packages
       - name: Build the example against the built packages
         run: npm run build:example
-      - name: Run the built packages (import and play the sample, list sessions, redact a line)
+      - name: Run the built packages (import and play the sample, list sessions, redact a line, export a GIF)
         run: |
           node --input-type=module -e "
             import { readFileSync } from 'node:fs';
@@ -52,9 +52,12 @@ jobs:
           "
           node packages/server/dist/cli.js list --projects /nonexistent
           echo '{"type":"user","text":"API_KEY=Zq8fP2mK9vL4xR7tB3nW"}' | node packages/redact/dist/bin.js - | grep -F '[redacted: secret-assignment 1]'
+          node packages/export/dist/bin.js fixtures/sample-session.jsonl -o "$RUNNER_TEMP/sample.gif"
+          head -c 6 "$RUNNER_TEMP/sample.gif" | grep -Fx GIF89a
       - name: Pack (what npm publish would upload)
         run: |
           npm pack --dry-run -w @conversationjs/core
           npm pack --dry-run -w @conversationjs/react
           npm pack --dry-run -w @conversationjs/server
           npm pack --dry-run -w @conversationjs/redact
+          npm pack --dry-run -w @conversationjs/export

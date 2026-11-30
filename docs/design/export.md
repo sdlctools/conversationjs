@@ -1,7 +1,7 @@
 # Export: a conversation as a GIF, in the browser and on the command line (CVJ-37)
 
-Status: **agreed, apart from the verb list** (below). Nothing is built yet beyond two throwaway trials (below), which are
-not in the repo.
+Status: **built** (2026-11-30): CVJ-39 to CVJ-45 are merged into `feature/CVJ-37-gif-export`, waiting for the user's
+review. Open: the verb list (below). What building changed or found is under "Built", after the trials.
 
 ## Decisions (the user)
 
@@ -295,6 +295,33 @@ atlas's GIFs came out byte-identical to the first run, the canvas's with the sam
 exports byte-identical to one-process exports for both renderers. **The times did not:** the first runs shared the CPU
 with other renders, which slowed them (most of all the canvas). The times in this document are from the clean reruns;
 the atlas's lead fell from the 4.6× first reported to 2.6×.
+
+## Built (2026-11-30)
+
+The design below was built as `@conversationjs/export` (and `useGifExport`, the Terminal's `dir` prop, the example
+app's Export GIF page), sub-task by sub-task: CVJ-39 (themes), CVJ-40 (layout and renderers), CVJ-45 (the Terminal's
+`dir`), CVJ-41 (frames and encoder), CVJ-42 (the command), CVJ-43 (the browser), CVJ-44 (the page). 200 tests pass.
+
+What building found, beyond the trials:
+
+- **A Persian ZWNJ rides in the cluster before it.** `Intl.Segmenter` attaches the zero-width non-joiner to the
+  preceding grapheme, so the joined-forms strategy now looks for a joiner inside a cluster (the trial had split text
+  by code point and missed it). The guide says so.
+- **Parity with the DOM, checked side by side in Chrome for each `dir`,** found three things in the export's layout:
+  a diff's line number must end next to its sign in either direction (the DOM aligns it to its column's end); the
+  window's own text (the token counter) goes through bidi (`tokens 29172` under `rtl`); a right-to-left line's gutter
+  marks are mirrored (`❯` → `❮`), as the browser draws them.
+- **The GIF file is written here** (header, palette, loop, frames at their offset); gifenc only compresses the pixels.
+  Its ES build and its CommonJS build export differently; a small shim takes both. Each pixel of an RGBA frame is
+  matched by exact colour (deterministic), not by gifenc's bucket cache.
+- **Turns count prompts and slash commands;** the player's `history: N` counts prompts, so the export converts.
+- **On a page, fonts go to `document.fonts`;** in a Worker, to `self.fonts` (found by the production-build check).
+- **The browser worker is a plain message handler,** which the real Web Worker wraps and the tests run in-process:
+  the GIF from three workers equals one pass, byte for byte. The command's worker threads equal one thread on a real
+  77-turn session (4 threads: 5.0 s against 11.6 s).
+- In Vite, `@conversationjs/export` and `harfbuzzjs` stay out of dependency pre-bundling: they find their fonts, worker
+  and WebAssembly next to their own files. A production build emits all of them as assets (checked with `vite
+preview` in Chrome: an Arabic log exported line by line, joined, with colour emoji and CJK).
 
 ## Proposed design
 
