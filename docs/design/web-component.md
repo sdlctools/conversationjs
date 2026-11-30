@@ -1,7 +1,6 @@
 # A Web Component: `<conversation-player>`, for every framework and plain HTML (CVJ-52)
 
-Status: **draft** (2026-11-30). The user's answers so far are under "Decisions"; the questions still open are at the
-end. The user asked to start building right after the draft.
+Status: **agreed** (2026-11-30); the user's answers are under "Decisions". Building: sub-tasks CVJ-53 to CVJ-59.
 
 ## What it is
 
@@ -34,6 +33,11 @@ be distributed by just a plain lib, and how should we present it?"
    element, added if people ask.
 5. **The code page gets a framework switcher**: HTML (the element), React (`TranscriptPlayer`, as now), Vue, Angular,
    Svelte.
+6. **The name is `<conversation-player>`**; the class is exported, so a page with a clash can register it under
+   another name.
+7. **The sub-tasks merge into `feature/CVJ-52-web-component` without asking**, each when it's done and checked, as for
+   CVJ-37 and CVJ-46; the user reviews the whole at the end.
+8. **The page is "Get the code", at `#code`**; `#react` still opens it.
 
 ## Proposed design
 
@@ -122,21 +126,21 @@ editor. The options, the sidebar's player controls and the preview stay; only th
 
 ## Proposed split into issues
 
-1. **The shared stylesheet:** `terminal.css` moves to core; react copies it; the theme test follows it.
-2. **The renderer:** `TerminalView`, with scrolling, expanding, the screen-reader list, and the parity test against the
+Created in Jira 2026-11-30 as sub-tasks of CVJ-52, each on `feature/CVJ-n-…` merged into `feature/CVJ-52-web-component`:
+
+1. **CVJ-53, the shared stylesheet:** `terminal.css` moves to core; react copies it; the theme test follows it.
+2. **CVJ-54, the renderer:** `TerminalView`, with scrolling, expanding, the screen-reader list, and the parity test against the
    React `Terminal`.
-3. **Playback:** `Playback` (play, pause, seek, speed, `startAt`, reduced motion).
-4. **The element:** `<conversation-player>`, attributes, properties, methods, events, live sessions, registering.
-5. **The generator:** `@conversationjs/element/code` (HTML, Vue, Angular, Svelte) and its checks.
-6. **The page:** Get the code, the framework switcher, the HTML preview, the sidebar for the element.
-7. **The docs:** the element's README (plain HTML and the CDN, Angular, Vue, Svelte, React 19), ARCHITECTURE.
+3. **CVJ-55, playback:** `Playback` (play, pause, seek, speed, `startAt`, reduced motion).
+4. **CVJ-56, the element:** `<conversation-player>`, attributes, properties, methods, events, live sessions, registering.
+5. **CVJ-57, the generator:** `@conversationjs/element/code` (HTML, Vue, Angular, Svelte) and its checks.
+6. **CVJ-58, the page:** Get the code, the framework switcher, the HTML preview, the sidebar for the element.
+7. **CVJ-59, the docs:** the element's README (plain HTML and the CDN, Angular, Vue, Svelte, React 19), ARCHITECTURE.
 
 1 comes first; 2 and 3 can go in either order; 4 needs both; 5 and 6 after 4.
 
 ## Open questions (for the user)
 
-1. **The element's name:** `<conversation-player>` (proposed: reads well in markup), or prefixed, `<cvj-player>`
-   (less likely to clash with another library's element)?
-2. **The sub-tasks' branches:** as for CVJ-37 and CVJ-46 (each merged into `feature/CVJ-52-web-component` when it's
-   done and checked, and you review the whole at the end), or each one waiting for your approval?
-3. **The page's new name and route:** "Get the code" at `#code` (proposed), or keep "React code" with framework tabs?
+1. ~~The element's name~~ Answered: `<conversation-player>` (decision 6).
+2. ~~The sub-tasks' branches~~ Answered: as before (decision 7).
+3. ~~The page's name~~ Answered: Get the code, `#code` (decision 8).
