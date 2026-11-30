@@ -541,3 +541,10 @@ a.button {
 .settings input[aria-invalid='true'] {
     border-color: #d9534f;
 }
+.settings label.wide {
+    grid-column: 1 / -1;
+}
+.settings input[type='range'] {
+    accent-color: var(--accent);
+    padding: 0;
+}

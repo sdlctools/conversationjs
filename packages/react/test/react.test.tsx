@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { frameAt, fromText, Terminal, TranscriptPlayer, useTranscriptPlayer } from '../src/index';
+import { frameAt, fromText, Terminal, TranscriptPlayer, useTranscriptPlayer, type TranscriptSource } from '../src/index';
 import { setReducedMotion } from './setup';
 
 const SAMPLE = readFileSync(resolve(__dirname, '../../../fixtures/sample-session.jsonl'), 'utf8');
@@ -65,6 +65,56 @@ describe('the hook and the drop-in player', () => {
         render(<TranscriptPlayer source={source} title="~/stepline — claude" />);
         expect(screen.getByRole('button', { name: 'Play the session' })).toBeInTheDocument();
         await waitFor(() => expect(screen.getByTestId('cvj-status')).toHaveTextContent('for 25s'));
+    });
+
+    it('starts where startAt says, and restarts from the beginning', () => {
+        const { result } = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false, startAt: 28_000 }));
+        expect(result.current.position).toBe(28_000);
+        expect(result.current.frame.committedCount).toBeGreaterThan(0);
+        act(() => result.current.restart());
+        expect(result.current.position).toBe(0);
+        // Past the end: the end.
+        const past = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false, startAt: 10_000_000 }));
+        expect(past.result.current.position).toBe(past.result.current.duration - 1);
+    });
+
+    it('waits for a log that arrives in pieces to reach startAt', async () => {
+        const lines = SAMPLE.split('\n');
+        const cut = lines.slice(0, 6).join('\n') + '\n';
+        const pieces: TranscriptSource = {
+            live: false,
+            start(sink) {
+                sink.write(cut, { history: true });
+                const timer = setTimeout(() => {
+                    sink.write(SAMPLE.slice(cut.length), { history: true });
+                    sink.historyEnd();
+                    sink.end();
+                }, 20);
+                return () => clearTimeout(timer);
+            },
+        };
+        const { result } = renderHook(() => useTranscriptPlayer(pieces, { autoPlay: false, startAt: 28_000 }));
+        expect(result.current.duration).toBeLessThan(28_000);
+        expect(result.current.position).toBe(0);
+        await waitFor(() => expect(result.current.position).toBe(28_000));
+    });
+
+    it('seeks from the seek bar in the title bar, and says where it is', () => {
+        render(<TranscriptPlayer source={SAMPLE} autoPlay={false} startAt={28_000} showSeekBar />);
+        const bar = screen.getByRole('slider', { name: 'Position in the session' });
+        expect(bar).toHaveValue('28000');
+        expect(bar).toHaveAttribute('aria-valuetext', expect.stringMatching(/^0:28 of 0:\d\d$/));
+        expect(bar.closest('.cvj-titlebar')).not.toBeNull();
+        act(() => {
+            fireEvent.change(bar, { target: { value: '5000' } });
+        });
+        expect(bar).toHaveValue('5000');
+        expect(bar).toHaveAttribute('aria-valuetext', expect.stringMatching(/^0:05 of /));
+    });
+
+    it('has no seek bar unless asked', () => {
+        render(<TranscriptPlayer source={SAMPLE} autoPlay={false} />);
+        expect(screen.queryByRole('slider')).toBeNull();
     });
 
     it('can be paused and played', async () => {

@@ -58,6 +58,7 @@ export {
     revealLines,
     charCount,
     formatDuration,
+    formatClock,
     formatTokens,
     formatBytes,
     relativePath,

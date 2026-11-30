@@ -25,9 +25,11 @@ export const TERMINAL_DEFAULTS = {
 export const TRANSCRIPT_PLAYER_HOOK_DEFAULTS = {
     autoPlay: true,
     reducedMotion: 'respect',
+    startAt: 0,
 } as const satisfies UseTranscriptPlayerOptions;
 
 /** What `TranscriptPlayer` adds. */
 export const TRANSCRIPT_PLAYER_DEFAULTS = {
     showRestart: false,
+    showSeekBar: false,
 } as const;

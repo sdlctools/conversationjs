@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { reactCode, type CodeForm, type CodeProps, type LogLoading } from '@conversationjs/react/code';
-import type { HistoryMode } from '@conversationjs/react';
+import { formatClock, Player, type HistoryMode } from '@conversationjs/react';
 import { CodeEditor, type CodeEditorHandle } from './react-code/CodeEditor';
 import { CodePreview } from './react-code/CodePreview';
 import { VirtualFiles } from './react-code/runner';
@@ -33,6 +33,15 @@ const HISTORY: { label: string; value: HistoryMode }[] = [
 ];
 
 const IDENTIFIER = /^[A-Z][A-Za-z0-9_]*$/;
+
+/** How long the log plays with these options, in ms: the range of "Start at". */
+const durationOf = (text: string, history: HistoryMode, showThinking: boolean): number => {
+    const player = new Player({ history, showThinking, loop: false });
+    player.write(text, { history: true });
+    player.historyEnd();
+    player.end();
+    return player.duration;
+};
 
 export const ReactCodePage = () => {
     const [source, setSource] = useState<Source>({ kind: 'sample' });
@@ -91,7 +100,7 @@ export const ReactCodePage = () => {
 
     const set = <K extends keyof CodeProps>(key: K, value: CodeProps[K]) => setProps((current) => ({ ...current, [key]: value }));
     const check = (
-        key: 'loop' | 'chrome' | 'scrollback' | 'showTokens' | 'expandable' | 'autoPlay' | 'showThinking' | 'showRestart',
+        key: 'loop' | 'chrome' | 'scrollback' | 'showTokens' | 'expandable' | 'autoPlay' | 'showThinking' | 'showRestart' | 'showSeekBar',
         label: string,
         initial: boolean,
     ) => (
@@ -113,6 +122,9 @@ export const ReactCodePage = () => {
     };
 
     const live = form === 'live';
+    const history = props.history ?? (live ? 1 : 'animate');
+    const duration = useMemo(() => (log ? durationOf(log.text, history, props.showThinking ?? false) : 0), [log, history, props.showThinking]);
+    const startAt = Math.min(props.startAt ?? 0, duration);
     return (
         <main className="app-main">
             <section
@@ -226,10 +238,7 @@ export const ReactCodePage = () => {
                 <div className="settings">
                     <label>
                         History
-                        <select
-                            value={HISTORY.findIndex((h) => h.value === (props.history ?? (live ? 1 : 'animate')))}
-                            onChange={(e) => set('history', HISTORY[Number(e.target.value)]!.value)}
-                        >
+                        <select value={HISTORY.findIndex((h) => h.value === history)} onChange={(e) => set('history', HISTORY[Number(e.target.value)]!.value)}>
                             {HISTORY.map((h, i) => (
                                 <option key={h.label} value={i}>
                                     {h.label}
@@ -251,6 +260,21 @@ export const ReactCodePage = () => {
                     {check('autoPlay', 'Play at once', true)}
                     {check('showThinking', 'Thinking', false)}
                     {check('showRestart', 'Restart button', false)}
+                    {check('showSeekBar', 'Seek bar', false)}
+                    {!live && (
+                        <label className="wide">
+                            Start at {formatClock(startAt)} of {formatClock(duration)}
+                            <input
+                                type="range"
+                                min={0}
+                                max={Math.max(1, duration)}
+                                step={100}
+                                value={startAt}
+                                disabled={duration === 0}
+                                onChange={(e) => set('startAt', Number(e.target.value))}
+                            />
+                        </label>
+                    )}
                 </div>
 
                 <h2>How it looks</h2>
