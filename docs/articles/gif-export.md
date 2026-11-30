@@ -344,6 +344,82 @@ emoji then need a few palette entries of their own.
 - **Multi-line prompts.** A prompt's newlines reach the input box; the canvas and the atlas both need to show its last
   lines, as the DOM's box does.
 
+## Trial 3: Unicode, fonts, Node canvases and a real browser
+
+The first two trials ran in Node, in one font, on mostly English text. The third closed those gaps, with the code
+arranged as the package will be: an export core with no platform code in it (turns, frame keys, segments, encoding), a
+shared layout, and two renderers that take fonts as bytes and a canvas as a function. **Node (in worker threads) and
+Chrome (in Web Workers) ran the very same files.**
+
+### A layout that knows Unicode
+
+The layout now works on **grapheme clusters** (`Intl.Segmenter`), not code points: `ℹ️`, `👍🏽`, `👨‍👩‍👧` or an
+accented letter is one unit. Each takes **0, 1 or 2 cells** (East Asian widths, and two for emoji presentation), and
+wrapping counts cells. Then the **Unicode bidirectional algorithm** ([bidi-js](https://github.com/lojjic/bidi-js),
+MIT) resolves each logical line with a left-to-right base, as the DOM `Terminal` does, and each wrapped row is put in
+display order, with brackets mirrored inside right-to-left runs.
+
+The test lines from trial 2, as Chrome's DOM draws them (the reference, top) and as the two renderers draw them in a
+Web Worker:
+
+![The Unicode test lines: the DOM reference, the atlas and the canvas, in Chrome](../images/gif-export/unicode-chrome-dom-vs-renderers.jpg)
+
+Hebrew now reads in the right order in both renderers, brackets mirrored as in the DOM; Chinese, Japanese and Korean
+take two cells; emoji come in colour; Claude Code's symbols, Greek, Cyrillic and accents are right. The atlas finds
+each glyph along a chain: a drawn shape, the chosen font, a **symbols font**, **bundled script fonts** (Noto Sans Hebrew,
+26 KB; Noto Sans Arabic, 238 KB), and, for what no bundled font has (CJK, colour emoji), **the platform's canvas**,
+once per character.
+
+One gap remains: **Arabic letters aren't joined.** Arabic letters change shape with their neighbours, and drawing one
+per cell loses that; the DOM joins them. Shaping each Arabic run as a whole is the next thing to try.
+
+### Fonts: yours or ours
+
+The atlas parses font files itself, so a font is just bytes: one of ours, or the user's. Five monospace fonts drew
+the same moment of the sample session:
+
+![The same frame in DejaVu Sans Mono, JetBrains Mono, Liberation Mono, Noto Sans Mono and Ubuntu Mono](../images/gif-export/font-sheet.png)
+
+Every one lacks some of the characters Claude Code prints. JetBrains Mono lacks the spinner's glyphs (`✻ ✢ ✳ ∗ ✽`);
+others lack `❯` or `✓`. So a symbols font (DejaVu Sans Mono) always sits behind the chosen one, and fills in 2 to 5
+glyphs per font. Two limits: a variable font gives only its default weight (Ubuntu Mono's bold came out regular), so
+a user's font needs a file per style; and font collections (`.ttc`, the usual form of CJK fonts) and colour-emoji
+fonts can't be read this way, which is why those come from the platform.
+
+### A canvas package for Node
+
+For the command line's `canvas` renderer, and for the atlas's last fallback, Node needs a canvas. Three packages drew
+and read back 750 frames each:
+
+| Package                      | Memory after 0 / 250 / 500 / 750 frames | Draw + read a frame | Colour emoji |
+| ---------------------------- | --------------------------------------- | ------------------- | ------------ |
+| `@napi-rs/canvas` 1.2.1      | 151 / 789 / 1,415 / 2,039 MB (leaks)    | 3.0 ms              | yes          |
+| `skia-canvas` 4.0.1          | 267 / 277 / 339 / 317 MB                | 12.4 ms             | yes          |
+| `canvas` (node-canvas) 3.2.3 | 71 / 145 / 145 / 145 MB                 | 12.5 ms             | no           |
+
+The fastest leaks; of the two that don't, skia-canvas also draws colour emoji. It becomes an optional dependency of
+the command line: the atlas, the default, doesn't need it.
+
+### In a real browser
+
+All eight sessions again, the last 30 turns, four workers each, in Chrome 158 and in Node:
+
+|                          | Glyph atlas       | Canvas                           |
+| ------------------------ | ----------------- | -------------------------------- |
+| Chrome 158 (Web Workers) | 30.9 s · 212.4 MB | 84.9 s · 250.3 MB                |
+| Node (worker threads)    | 32.8 s · 212.4 MB | 263.9 s · 284.7 MB (skia-canvas) |
+
+- **The browser is as fast as Node** for the atlas, and its own canvas is three times faster than skia-canvas.
+- **The same bytes in Chrome and Node.** The atlas's GIF of the sample session has the same SHA-256 in both
+  (`b75adf3c…`). Of the eight sessions, the five without emoji came out byte-identical, Hebrew included, and all eight
+  the same size; the three with emoji differ only in the emoji, which each platform draws its own way.
+- **The atlas leads in the browser too:** 2.7× faster than Chrome's canvas and 15% smaller.
+
+Two bugs turned up on the way, both in the platform fallback. A grey emoji (`💀`, and the family `👨‍👩‍👧`, which this
+machine's emoji font draws in grey) was mistaken for text and painted as a tinted shape; it is now treated as a
+picture whenever its pixels aren't the white it was asked to draw. And a font list ending in `sans-serif` sent the
+family emoji to a font that drew a box; the fallback now names one font and lets the platform choose.
+
 ## Where the design stands
 
 Decided:
@@ -351,16 +427,18 @@ Decided:
 1. **Two versions from one implementation:** the browser and `conversationjs-export`.
 2. **The themes become data in `@conversationjs/core`,** shared by the DOM `Terminal` and both exports. The CSS keeps
    its custom properties, and a test checks they match the data.
-3. **Fonts are selectable:** the ones we bundle (JetBrains Mono, DejaVu Sans Mono) or your own font file.
+3. **Fonts are selectable:** the ones we bundle (JetBrains Mono, DejaVu Sans Mono) or your own font file, with a
+   symbols font, Hebrew and Arabic fonts, and the platform behind it.
 4. **By default, the last 30 turns,** or any number, or `all`.
 5. **The working verbs stay varied.** Each turn shows one of Claude Code's "-ing" verbs ("Clauding…", "Noodling…"),
    picked from the turn's id so a replay always shows the same one, and the list can be replaced.
 
 6. **Both renderers, the user's choice; the glyph atlas by default.** One option, `renderer: 'atlas' | 'canvas'`. The
    atlas is faster, smaller and the same everywhere, with no native package. The canvas uses the platform's own text
-   engine and the system's fonts, which helps with emoji and rare scripts until the atlas's fallback chain is built;
-   on the command line it needs an optional canvas package. Both share the layout, so bidirectional text and wide
-   characters, which come next, reach both.
+   engine and the system's fonts; on the command line it needs an optional canvas package (skia-canvas). Both share
+   the layout, with bidirectional text and wide characters.
+
+Still open: joining Arabic letters.
 
 The work is split into six parts: the themes as data (CVJ-39), the renderer (CVJ-40), the encoder (CVJ-41), the
 command line (CVJ-42), the browser part (CVJ-43), and the example app's "Export GIF" page (CVJ-44). The first three
@@ -373,6 +451,9 @@ are shared; the last three can follow in any order.
 - **Frames:** 10 per second of playback, merged by `frame.key`; the player's default timings.
 - **Trial 1:** `@napi-rs/canvas` 1.2.1 and gifenc 1.0.3; palette quantized from 24 frames spread over the playback.
 - **Trial 2:** the same, plus opentype.js 2.0.0 for the atlas; the layout shared by both renderers; 9-pixel cells.
+- **Trial 3:** bidi-js 1.1.0 and get-east-asian-width 1.7.0 in the layout; skia-canvas 4.0.1 and node-canvas 3.2.3
+  surveyed; JetBrains Mono 2.304, Noto Sans Hebrew and Arabic; Chrome 158 driven through the Claude in Chrome
+  extension; Node in worker threads.
 - **Verification:** GIFs decoded with ImageMagick and compared frame by frame; segmented exports compared byte for byte
   with one-process exports.
 - **Privacy:** every real log was redacted before rendering. The images in this article come only from the

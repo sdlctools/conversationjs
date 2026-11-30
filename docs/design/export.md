@@ -166,10 +166,90 @@ What it showed:
   input box; the box should show the last lines, as the DOM's does (up to 4).
 - **The last 30 turns still make large GIFs:** 4–55 MB here, as the first trial predicted (about 20 KB per printed line).
 
+### Trial 3: Node canvas packages, fonts, Unicode, the browser (2026-11-30)
+
+What trials 1 and 2 left unmeasured, with the code reorganized as the package would be: a platform-neutral export core
+(turns, frame keys, segments, encoding), a Unicode-aware shared layout, and both renderers taking fonts as bytes and a
+canvas as a function, so **Node (worker threads) and Chrome (Web Workers) ran the same files**. Runbook and results:
+`examples/private/gif-export-trial-3/` (gitignored).
+
+**1. A Node canvas package that doesn't leak.** 750 frames each (about 2,000 characters drawn, then the whole frame
+read back):
+
+| Package                      | Memory after 0 / 250 / 500 / 750 frames | Leak per frame | Draw + read a frame | Colour emoji  |
+| ---------------------------- | --------------------------------------- | -------------- | ------------------- | ------------- |
+| `@napi-rs/canvas` 1.2.1      | 151 / 789 / 1,415 / 2,039 MB            | 2.5 MB         | 3.0 ms              | yes           |
+| `skia-canvas` 4.0.1          | 267 / 277 / 339 / 317 MB                | none           | 12.4 ms             | yes           |
+| `canvas` (node-canvas) 3.2.3 | 71 / 145 / 145 / 145 MB                 | none           | 12.5 ms             | no (outlines) |
+
+`@napi-rs/canvas` 1.2.1 is the latest release, and recreating the canvas every 50 frames doesn't free the memory. So
+for the command line's `canvas` renderer: **skia-canvas** (no leak, colour emoji), as an optional dependency. It is
+4× slower per frame than `@napi-rs/canvas`, and its exports took 8× as long as the atlas's (below).
+
+**2. Fonts.** opentype.js read every monospace font tried, the variable Ubuntu Mono included. What each lacks of the
+characters Claude Code prints:
+
+| Font                   | Lacks                                     |
+| ---------------------- | ----------------------------------------- |
+| DejaVu Sans Mono       | `⎿ ⎯` (drawn as shapes anyway)            |
+| JetBrains Mono 2.304   | `⎿ ✻ ✢ ✳ ∗ ✽ ☐ ☒ ⎯`: the spinner's glyphs |
+| Liberation Mono        | `❯ ∴ ⎿ ✻ ✢ ✳ ∗ ✽ ✓ ✗ ☐ ☒ ⎯`               |
+| Noto Sans Mono         | `❯ ⎿ ✻ ✢ ✳ ∗ ✽ ✓ ✗ ☐ ☒ ⎯`                 |
+| Ubuntu Mono (variable) | 16 of them, `❯ ●` included                |
+
+So **a symbols font is always behind the chosen one**: DejaVu Sans Mono (335 KB). With it, JetBrains Mono and the
+user's own fonts draw the sample session cleanly (2–5 glyphs from the symbols font). Limits: a **variable font gives
+only its default instance** (bold came out regular), so a user's font needs a file per style; opentype.js reads
+neither **font collections (`.ttc`, the usual CJK fonts) nor colour emoji** (bitmap tables), so those come from the
+platform. JetBrains Mono's npm package has only WOFF2, which opentype.js can't read either: the TTFs come from its
+release.
+
+**3. Unicode.** The shared layout now splits text into grapheme clusters (`Intl.Segmenter`), gives each a width of 0,
+1 or 2 cells (East Asian widths; emoji presentation), wraps by cells, and runs the **bidirectional algorithm**
+(bidi-js, MIT) on each logical line with a left-to-right base (as the DOM `Terminal`, `dir="ltr"`), then reorders each
+row and mirrors brackets in right-to-left runs. Against the DOM in Chrome (the reference):
+
+| Test line                                        | Atlas (Chrome and Node)                                                                               | Canvas         | DOM          |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------- | ------------ |
+| Hebrew; Hebrew with English, digits and brackets | right order, mirrored brackets (Noto Sans Hebrew, 26 KB)                                              | right order    | the same     |
+| CJK (Chinese, Japanese, Korean)                  | two cells each, from the platform                                                                     | two cells each | proportional |
+| Emoji, skin tones, ZWJ sequences                 | as the platform draws them (colour; the family 👨‍👩‍👧 is a grey substitute on this machine, in all three) | the same       | the same     |
+| Claude Code's symbols, `⎯`                       | right (symbols font, shapes)                                                                          | right          | the same     |
+| Greek, Cyrillic, combining accents               | right                                                                                                 | right          | the same     |
+| **Arabic**                                       | **letters not joined**                                                                                | **not joined** | joined       |
+
+**Arabic is the gap**: drawing one letter per cell loses the joining (the letters' initial, medial and final forms).
+A fix to try in CVJ-40: shape each Arabic run as a whole (the platform's canvas, or opentype.js's Arabic features)
+and draw it over its cells. Without any canvas (Node with no canvas package), the atlas draws CJK and emoji as boxes;
+everything else comes from bundled fonts.
+
+**4. The browser.** The eight sessions of trial 2, the last 30 turns, 4 Workers, Chrome 158 against Node (worker
+threads), the same files:
+
+|                          | Atlas             | Canvas                           |
+| ------------------------ | ----------------- | -------------------------------- |
+| Chrome 158 (Web Workers) | 30.9 s · 212.4 MB | 84.9 s · 250.3 MB                |
+| Node (worker threads)    | 32.8 s · 212.4 MB | 263.9 s · 284.7 MB (skia-canvas) |
+
+- **Browsers are fast enough:** the atlas takes the same time in Chrome as in Node; Chrome's canvas is 3× faster than
+  skia-canvas in Node.
+- **The same bytes:** the atlas's GIFs from Chrome and Node were byte-identical for the 5 sessions with no emoji
+  (Hebrew included, from the bundled font), and the same size for all 8. The three with emoji differ only where the
+  platform draws them. The sample session: SHA-256 `b75adf3c05fa8283…` in both.
+- **The atlas leads in the browser too:** 2.7× faster than Chrome's own canvas, 15% smaller.
+
+**Found and fixed on the way:**
+
+- A grey emoji (💀, the family 👨‍👩‍👧) was taken for text and drawn as a tinted mask (a white box, for the family):
+  an emoji drawn by the platform is now a picture whenever its pixels aren't the white it was asked to draw.
+- A font stack ending in `sans-serif` sent the family emoji to a font that drew a box; the platform fallback now
+  names the font alone and lets the platform pick.
+- A turn starts with a prompt or a slash command: the export counts both (session H has 31 turns, not 30).
+
 ### Rerunning the trials
 
-Each trial has a runbook next to its scripts and results: `examples/private/gif-export-trial/README.md` and
-`examples/private/gif-export-trial-2/README.md`. **They are gitignored** (`examples/private/` holds the user's own
+Each trial has a runbook next to its scripts and results: `examples/private/gif-export-trial/README.md`,
+`examples/private/gif-export-trial-2/README.md` and `examples/private/gif-export-trial-3/README.md`. **They are gitignored** (`examples/private/` holds the user's own
 logs), so they exist only on the machine the trials ran on. They list what's needed (the core and redact packages
 built, the scripts' pinned packages, DejaVu Sans Mono or `CVJ_FONT_DIR`, ImageMagick), where each log comes from and
 how it is redacted, and one script per step (`run.sh` for trial 1; `prepare-logs.sh`, `run-all.sh`, `verify.sh` for
@@ -261,6 +341,11 @@ The GIF has to look the same on every machine, so the font is never taken from t
 Mono, which covers the most glyphs), or their own monospace font file (`--font-file` on the command line, a file
 picker on the page). A character the font lacks falls back as above, drawn in its cell so it can't shift the columns.
 
+From trial 3: behind the chosen font there is always **DejaVu Sans Mono as the symbols font** (JetBrains Mono, and
+every other font tried, lacks Claude Code's spinner glyphs), then **Noto Sans Hebrew and Noto Sans Arabic** (26 KB and
+238 KB), then the platform's canvas for CJK and colour emoji. A user's own font: TTF or OTF, one file per style (a
+variable font gives only its default instance).
+
 ### Options
 
 - **Which part:** a range of turns (`from`/`to`, as the server's `from: { turns: -N }`), and earlier history either
@@ -304,4 +389,5 @@ Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
 ## Open questions (for the user)
 
 1. ~~Canvas or glyph atlas?~~ Answered: both, the atlas by default (decision 7).
-2. **The verb list** the user found: to compare with ours (58 working verbs, 8 done verbs) and adopt as the default.
+2. **Arabic joining** (trial 3): shape Arabic runs as a whole, or accept unjoined letters in the first version?
+3. **The verb list** the user found: to compare with ours (58 working verbs, 8 done verbs) and adopt as the default.
