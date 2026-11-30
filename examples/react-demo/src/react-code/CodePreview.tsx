@@ -20,7 +20,7 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
 const ErrorNote = ({ error, stale }: { error: CodeError; stale?: boolean }) => (
     <div className="code-error" role="alert">
         <strong>{error.stage === 'compile' ? "The code doesn't compile" : 'The code failed'}</strong>
-        {error.line !== undefined && ` at line ${error.line}, column ${error.column}`}: {error.message}
+        {error.line !== undefined && ` at line ${error.line}, column ${error.column}`}: {error.message.replace(/[^.!?]$/, '$&.')}
         {stale && <span className="hint"> The preview shows the last code that worked.</span>}
     </div>
 );

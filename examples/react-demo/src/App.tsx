@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent } from 'react';
 import { StatsPanel } from './StatsPanel';
 import { ExportPage } from './ExportPage';
 import {
@@ -106,6 +106,12 @@ const HISTORY_OPTIONS: { label: string; value: HistoryMode }[] = [
     { label: 'Show history at once', value: 'instant' },
 ];
 
+// The React code page brings a compiler and an editor: loaded when it's opened, not with the player.
+const ReactCodePage = lazy(() => import('./ReactCodePage').then((module) => ({ default: module.ReactCodePage })));
+
+type View = 'player' | 'export' | 'react';
+const viewOf = (hash: string): View => (hash === '#export' ? 'export' : hash === '#react' ? 'react' : 'player');
+
 export const App = () => {
     const [choice, setChoice] = useState<Choice>({ kind: 'sample' });
     const [speed, setSpeed] = useState(1);
@@ -116,9 +122,9 @@ export const App = () => {
     const [rows, setRows] = useState(22);
     const [theme, setTheme] = useState<'dark' | 'light'>('dark');
     const [dir, setDir] = useState<'ltr' | 'rtl' | 'auto'>('ltr');
-    const [view, setView] = useState(() => (typeof location !== 'undefined' && location.hash === '#export' ? 'export' : 'player'));
+    const [view, setView] = useState(() => viewOf(typeof location === 'undefined' ? '' : location.hash));
     useEffect(() => {
-        const onHash = () => setView(location.hash === '#export' ? 'export' : 'player');
+        const onHash = () => setView(viewOf(location.hash));
         window.addEventListener('hashchange', onHash);
         return () => window.removeEventListener('hashchange', onHash);
     }, []);
@@ -173,11 +179,18 @@ export const App = () => {
                     <a href="#export" className={view === 'export' ? 'active' : undefined}>
                         Export GIF
                     </a>
+                    <a href="#react" className={view === 'react' ? 'active' : undefined}>
+                        React code
+                    </a>
                 </nav>
             </header>
 
             {view === 'export' ? (
                 <ExportPage />
+            ) : view === 'react' ? (
+                <Suspense fallback={<p className="hint">Loading the React code page…</p>}>
+                    <ReactCodePage />
+                </Suspense>
             ) : (
                 <>
                     <main className="app-main">
@@ -414,6 +427,9 @@ const sample = fromUrl('/sample-session.jsonl');
 
 <TranscriptPlayer source={sample} title="~/stepline — claude"
   rows={14} loop theme="light" />`}</pre>
+                            <p>
+                                <a href="#react">React code</a> writes this for your own session, with the options you pick, and runs it as you edit it.
+                            </p>
                             <h2>Following a live session</h2>
                             <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
 import { conversationsVitePlugin } from '@conversationjs/server';
