@@ -48,7 +48,7 @@ Each cell: **shared**, **own copy**, **copied in**, or **absent**, and how, in a
 | `packages/{react,server,redact}/dist`, `examples/react-demo/dist` | built when the human runs `check:packages` / `build:example` | absent: built only by those checks | the demo develops against sources (Vite aliases). Only `npm run dev:dist` and CI's checks need them |
 | Env and secrets files | none for the app. `.jst/jira-sdlc-tools.local.env` is jira-sdlc's, not the app's | absent: nothing copied in | the app reads only `CONVERSATIONJS_SESSIONS`, `CONVERSATIONJS_PROJECTS_DIR` and `USE_DIST` from the environment, no secrets |
 | Database, cache, queue | absent | absent | none in the repo |
-| Untracked `examples/e01fbb94-….jsonl` | the user's real conversation log, untracked | absent: never copied in | `docs/next.md`: a real log that holds a credential, given only for redaction work |
+| Gitignored `examples/private/e01fbb94-….jsonl` | the user's real conversation log, gitignored | absent: never copied in | `docs/next.md`: a real log that holds a credential, given only for redaction work |
 
 ## Diagram
 

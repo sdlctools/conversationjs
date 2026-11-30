@@ -6,6 +6,7 @@
  * frames however you like (`@conversationjs/react` draws them in React).
  */
 export * from './types';
+export { THEMES, TERMINAL_METRICS, cssVariableName, themeCssVariables, solidColor, type Theme, type ThemeColors } from './theme';
 export { TranscriptParser, parseTranscript, cleanPromptText, type ParserChange } from './parser';
 export {
     Player,

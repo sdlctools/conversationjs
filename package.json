@@ -7,17 +7,18 @@
     "packages/react",
     "packages/server",
     "packages/redact",
+    "packages/export",
     "examples/react-demo"
   ],
   "scripts": {
-    "build": "npm run build -w @conversationjs/core && npm run build -w @conversationjs/react && npm run build -w @conversationjs/server && npm run build -w @conversationjs/redact",
-    "typecheck": "tsc -p packages/core && tsc -p packages/react && tsc -p packages/server && tsc -p packages/redact && tsc -p examples/react-demo",
+    "build": "npm run build -w @conversationjs/core && npm run build -w @conversationjs/export && npm run build -w @conversationjs/react && npm run build -w @conversationjs/server && npm run build -w @conversationjs/redact",
+    "typecheck": "tsc -p packages/core && tsc -p packages/export && tsc -p packages/react && tsc -p packages/server && tsc -p packages/redact && tsc -p examples/react-demo",
     "test": "vitest run",
     "test:watch": "vitest",
     "fixture": "node scripts/make-fixture.mjs",
     "dev": "npm run dev -w @conversationjs/example-react",
     "dev:sessions": "npm run dev:sessions -w @conversationjs/example-react",
-    "check:packages": "npm run build && publint packages/core && publint packages/react && publint packages/server && publint packages/redact && attw --pack packages/core --profile esm-only && attw --pack packages/react --profile esm-only --exclude-entrypoints ./styles.css && attw --pack packages/server --profile esm-only && attw --pack packages/redact --profile esm-only",
+    "check:packages": "npm run build && publint packages/core && publint packages/react && publint packages/server && publint packages/redact && publint packages/export && attw --pack packages/core --profile esm-only && attw --pack packages/react --profile esm-only --exclude-entrypoints ./styles.css && attw --pack packages/server --profile esm-only && attw --pack packages/redact --profile esm-only && attw --pack packages/export --profile esm-only",
     "build:example": "USE_DIST=1 npm run build -w @conversationjs/example-react"
   },
   "devDependencies": {
@@ -27,16 +28,17 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
     "prettier": "^3.6.0",
     "publint": "^0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "skia-canvas": "^4.0.1",
     "tsdown": "^0.23.7",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2",
-    "@types/ws": "^8.18.2"
+    "vitest": "^5.1.2"
   },
   "repository": {
     "type": "git",

@@ -4,8 +4,10 @@
     "types": ["vite/client"],
     "paths": {
       "@conversationjs/core": ["../../packages/core/src/index.ts"],
-      "@conversationjs/react": ["../../packages/react/src/index.ts"]
+      "@conversationjs/react": ["../../packages/react/src/index.ts"],
+      "@conversationjs/export": ["../../packages/export/src/index.ts"],
+      "@conversationjs/redact": ["../../packages/redact/src/index.ts"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "../../packages/export/src/types/vendor.d.ts"]
 }
