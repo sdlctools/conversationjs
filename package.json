@@ -18,7 +18,7 @@
     "fixture": "node scripts/make-fixture.mjs",
     "dev": "npm run dev -w @conversationjs/example-react",
     "dev:sessions": "npm run dev:sessions -w @conversationjs/example-react",
-    "check:packages": "npm run build && publint packages/core && publint packages/react && publint packages/server && publint packages/redact && publint packages/export && attw --pack packages/core --profile esm-only && attw --pack packages/react --profile esm-only --exclude-entrypoints ./styles.css && attw --pack packages/server --profile esm-only && attw --pack packages/redact --profile esm-only && attw --pack packages/export --profile esm-only",
+    "check:packages": "npm run build && publint packages/core && publint packages/react && publint packages/server && publint packages/redact && publint packages/export && attw --pack packages/core --profile esm-only --exclude-entrypoints ./terminal.css && attw --pack packages/react --profile esm-only --exclude-entrypoints ./styles.css && attw --pack packages/server --profile esm-only && attw --pack packages/redact --profile esm-only && attw --pack packages/export --profile esm-only",
     "build:example": "USE_DIST=1 npm run build -w @conversationjs/example-react"
   },
   "devDependencies": {
