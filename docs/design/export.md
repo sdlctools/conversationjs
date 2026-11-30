@@ -314,6 +314,8 @@ What building found, beyond the trials:
 - **The GIF file is written here** (header, palette, loop, frames at their offset); gifenc only compresses the pixels.
   Its ES build and its CommonJS build export differently; a small shim takes both. Each pixel of an RGBA frame is
   matched by exact colour (deterministic), not by gifenc's bucket cache.
+- **The rasterizer lost a shape's last pixel column at a cell's right edge** (edges clamped to `w - 1`), so box-drawing
+  lines came out dashed. Found by the export page's live preview, which draws a box; edges now clamp to `w`.
 - **Turns count prompts and slash commands;** the player's `history: N` counts prompts, so the export converts.
 - **On a page, fonts go to `document.fonts`;** in a Worker, to `self.fonts` (found by the production-build check).
 - **The browser worker is a plain message handler,** which the real Web Worker wraps and the tests run in-process:
