@@ -28,3 +28,5 @@ export {
     type SegmentResult,
 } from './frames';
 export { gifHeader, gifFrame, GIF_TRAILER, concat, quantizePalette, createIndexer, type Rect } from './gif';
+export { exportGif, EXPORT_FONT_FAMILY, type ExportOptions, type ExportProgress, type GifExport, type WorkerLike } from './browser/export';
+export { createHandler, prepareJob, type WorkerJob, type WorkerRequest, type WorkerReply } from './browser/handler';
