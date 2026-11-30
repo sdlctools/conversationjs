@@ -35,23 +35,29 @@ flowchart LR
         R["hooks · Terminal · TranscriptPlayer<br/>styles.css"]
     end
 
+    subgraph element["@conversationjs/element"]
+        E["&lt;conversation-player&gt;<br/>TerminalView · Playback"]
+    end
+
     APP["your app<br/>(examples/react-demo)"]
 
     LOGS -- read, tailed --> S
     S -- uses the parser --> C
     S <-- "WebSocket / SSE" --> C
     C --> R --> APP
+    C --> E --> APP
     LOGS -. "or: a file, a URL, a pasted log" .-> C
 ```
 
-| Package                  | Runs in        | Depends on                                     | What it is                                                                                                                                                                                                                                            |
-| ------------------------ | -------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@conversationjs/core`   | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client                                                                                                                          |
-| `@conversationjs/react`  | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                                                                                                                                              |
-| `@conversationjs/server` | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                                                                                                               |
-| `@conversationjs/redact` | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]` (library and `conversationjs-redact`); a step before uploading, used by nothing else                                                                                               |
-| `@conversationjs/export` | browser, Node  | core, bidi-js, opentype.js, harfbuzzjs, gifenc | A session as an animated GIF: layout on a grid of cells (Unicode, bidi, `dir`, Arabic), the glyph-atlas and canvas renderers, the encoder; `exportGif` in Web Workers and `conversationjs-export` in worker threads ([design](docs/design/export.md)) |
-| `examples/react-demo`    | browser + Vite | core, react, server, export, redact            | The example app: sample, files, URLs, and your sessions live (opt-in); an Export GIF page; a React code page                                                                                                                                          |
+| Package                   | Runs in        | Depends on                                     | What it is                                                                                                                                                                                                                                                          |
+| ------------------------- | -------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@conversationjs/core`    | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client                                                                                                                                        |
+| `@conversationjs/react`   | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                                                                                                                                                            |
+| `@conversationjs/server`  | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                                                                                                                             |
+| `@conversationjs/redact`  | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]` (library and `conversationjs-redact`); a step before uploading, used by nothing else                                                                                                             |
+| `@conversationjs/export`  | browser, Node  | core, bidi-js, opentype.js, harfbuzzjs, gifenc | A session as an animated GIF: layout on a grid of cells (Unicode, bidi, `dir`, Arabic), the glyph-atlas and canvas renderers, the encoder; `exportGif` in Web Workers and `conversationjs-export` in worker threads ([design](docs/design/export.md))               |
+| `@conversationjs/element` | browser        | core                                           | `<conversation-player>`, a Web Component for any framework or plain HTML: a plain-DOM terminal (`TerminalView`, held to the React `Terminal`'s DOM by a test) and `Playback`; `/code` writes HTML, Vue, Angular and Svelte ([design](docs/design/web-component.md)) |
+| `examples/react-demo`     | browser + Vite | core, react, element, server, export, redact   | The example app: sample, files, URLs, and your sessions live (opt-in); an Export GIF page; Get the code (HTML, React, Vue, Angular, Svelte)                                                                                                                         |
 
 All the packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
 (section 9).
@@ -64,9 +70,10 @@ packages/
   server/src   claude-home.ts log-info.ts catalog.ts tail.ts turn-index.ts hub.ts flow.ts access.ts http.ts websocket.ts server.ts cli.ts
   redact/src   rules.ts redactor.ts cli.ts bin.ts
   export/src   layout.ts frames.ts gif.ts fonts.ts text/ (clusters, bidi, arabic) render/ (atlas, canvas, raster, palette, shaper)
+  element/src  element.ts playback.ts render/ (terminal-view, lines, follow, dom) code/ (elementCode) class.ts
                browser/ (export, handler, worker) node/cli.ts bin.ts; export/fonts: the bundled fonts and their licences
 examples/react-demo   App.tsx StatsPanel.tsx vite.config.ts public/sample-session.jsonl
-                      ReactCodePage.tsx (lazy) react-code/ (runner: sucrase, the import table, virtual files; CodePreview; CodeEditor)
+                      CodePage.tsx (lazy, Get the code) react-code/ (runner, CodePreview, HtmlPreview, CodeEditor, PreviewTransport, bridge)
 scripts/              make-fixture.mjs (the sample), simulate-session.mjs (a live session, written line by line)
 fixtures/             sample-session.jsonl (made up, in Claude Code's exact format)
 docs/                 DESIGN.md, design/ (live-streaming, redaction, export), guides/arabic.md, articles/gif-export.md, images/
@@ -266,6 +273,19 @@ stateDiagram-v2
 It lets go on the reader's input, not on scroll events, which arrive after a render could already have snapped the reader back down.
 
 ---
+
+### The Web Component (`@conversationjs/element`)
+
+`<conversation-player>` is the same player for everything that isn't React (and for React 19): a custom element with
+a shadow root that adopts core's `terminal.css`. Inside, **`TerminalView`** draws a `Frame` in plain DOM, the React
+`Terminal`'s markup and behaviour without React (settled lines kept by key, scrolling like a terminal, expanding,
+the screen-reader list), and **`Playback`** drives a core `Player` on animation frames by `useTranscriptPlayer`'s rules.
+The two renderers are kept apart on purpose until a decision to merge them; `test/parity.test.tsx` gives both the same
+played frames and compares their DOM. Options are attributes (`window-title`, `theme`, `start-at`, `loop`,
+`autoplay="false"`…); it's controlled as a media element (`play()`, `seek()`, `position`; `play`, `pause`, `timeupdate`
+events); `src` is read through `sourceForUrl()`, a subclass's extension point. `/class` exports it without defining
+the tag; `/code` writes HTML, Vue, Angular and Svelte with the shared printer `@conversationjs/core/code-layout`.
+Design: [`docs/design/web-component.md`](docs/design/web-component.md).
 
 ## 4. The server (`@conversationjs/server`)
 
