@@ -290,7 +290,8 @@ button.link {
 
 .settings {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a long option doesn't push its column past the panel. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
 }
 .settings label {
@@ -298,6 +299,14 @@ button.link {
     gap: 4px;
     font-size: 12px;
     color: var(--muted);
+}
+.settings label {
+    min-width: 0;
+}
+.settings select,
+.settings input:not([type='checkbox']) {
+    width: 100%;
+    min-width: 0;
 }
 .settings label.check {
     display: flex;
@@ -456,4 +465,79 @@ a.button {
     margin-top: 4px;
     font-size: 11px;
     color: var(--muted);
+}
+
+/* React code */
+.code-stage {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+.code-stage.is-dragging {
+    outline: 2px dashed var(--accent);
+    outline-offset: 6px;
+}
+.code-preview {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+.code-preview > button {
+    justify-self: start;
+}
+.code-error,
+.code-note {
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.code-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.code-file {
+    font:
+        12.5px ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+    color: var(--muted);
+}
+.code-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+.code-editor {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 13px;
+}
+.code-editor .cm-editor {
+    max-height: 520px;
+}
+.code-editor .cm-scroller {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.code-steps {
+    display: grid;
+    gap: 6px;
+}
+.code-steps > code {
+    justify-self: start;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+}
+.settings input[aria-invalid='true'] {
+    border-color: #d9534f;
 }

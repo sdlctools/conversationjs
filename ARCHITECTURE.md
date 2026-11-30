@@ -51,7 +51,7 @@ flowchart LR
 | `@conversationjs/server` | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                                                                                                               |
 | `@conversationjs/redact` | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]` (library and `conversationjs-redact`); a step before uploading, used by nothing else                                                                                               |
 | `@conversationjs/export` | browser, Node  | core, bidi-js, opentype.js, harfbuzzjs, gifenc | A session as an animated GIF: layout on a grid of cells (Unicode, bidi, `dir`, Arabic), the glyph-atlas and canvas renderers, the encoder; `exportGif` in Web Workers and `conversationjs-export` in worker threads ([design](docs/design/export.md)) |
-| `examples/react-demo`    | browser + Vite | core, react, server, export, redact            | The example app: sample, files, URLs, and your sessions live (opt-in); an Export GIF page                                                                                                                                                             |
+| `examples/react-demo`    | browser + Vite | core, react, server, export, redact            | The example app: sample, files, URLs, and your sessions live (opt-in); an Export GIF page; a React code page                                                                                                                                          |
 
 All the packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
 (section 9).
@@ -66,7 +66,7 @@ packages/
   export/src   layout.ts frames.ts gif.ts fonts.ts text/ (clusters, bidi, arabic) render/ (atlas, canvas, raster, palette, shaper)
                browser/ (export, handler, worker) node/cli.ts bin.ts; export/fonts: the bundled fonts and their licences
 examples/react-demo   App.tsx StatsPanel.tsx vite.config.ts public/sample-session.jsonl
-                      react-code/ (runner: sucrase, the import table, virtual files; CodePreview)
+                      ReactCodePage.tsx (lazy) react-code/ (runner: sucrase, the import table, virtual files; CodePreview; CodeEditor)
 scripts/              make-fixture.mjs (the sample), simulate-session.mjs (a live session, written line by line)
 fixtures/             sample-session.jsonl (made up, in Claude Code's exact format)
 docs/                 DESIGN.md, design/ (live-streaming, redaction, export), guides/arabic.md, articles/gif-export.md, images/

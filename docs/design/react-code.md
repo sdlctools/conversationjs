@@ -1,6 +1,7 @@
 # React code: a session's component code, with a live, editable preview (CVJ-46)
 
-Status: **agreed** (2026-11-30); the user's answers are under "Decisions". Building: sub-tasks of CVJ-46.
+Status: **built** (2026-11-30): CVJ-47 to CVJ-49 are merged into `feature/CVJ-46-react-code`, waiting for the user's
+review. What building changed is under "Built".
 
 ## What it is
 
@@ -48,6 +49,12 @@ changed. It could be really cool if we can change the component code and it will
   below, except: `fromUrl` and `?raw` imports read the page's logs as text (`fromText`), not through Blob URLs: no URL
   to revoke, and jsdom can test it. The example app has a vitest project of its own (jsdom); its test runs every
   generated form on the sample.
+- **CVJ-49 (2026-11-30):** the page at `#react`, as below. Also: the folder in the log's path is a field (default
+  `conversations`), and the file name is the log's session id; the page is loaded lazily, so sucrase and CodeMirror
+  stay out of the player's bundle (241 kB; the page is 724 kB on its own); the settings grid now keeps long fields
+  inside the panel on every page. Checked in Chrome, in development and in the production build: options change the
+  code and the preview; a hand edit runs; Ctrl+Z after an option change brings the edit back; a compile error keeps
+  the last preview; the hook form (RTL) and the live form's note.
 
 ## Proposed design
 
