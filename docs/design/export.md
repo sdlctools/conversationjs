@@ -1,7 +1,7 @@
 # Export: a conversation as a GIF, in the browser and on the command line (CVJ-37)
 
-Status: **draft; most decisions taken** (below). The renderer waits on the atlas trial. Nothing is built yet beyond a throwaway
-spike (below), which is not in the repo.
+Status: **agreed, apart from the verb list** (below). Nothing is built yet beyond two throwaway trials (below), which are
+not in the repo.
 
 ## Decisions (the user)
 
@@ -16,6 +16,8 @@ spike (below), which is not in the repo.
 5. **An export takes the last 30 turns by default**, with any number of turns or `all` as options.
 6. **Six sub-issues** (below), each on its own `feature/CVJ-n-…` branch merged into `feature/CVJ-37-gif-export`,
    which goes to `development` as one PR.
+7. **Both renderers, the user's choice** (2026-11-30): "add two options to the user choice with which to generate the
+   GIF, … with canvas, either with Atlas". The glyph atlas is the default; the canvas is an option (see "Drawing").
 
 ## What it is
 
@@ -195,8 +197,9 @@ Proposed instead: **a terminal is a grid of cells, so frames are drawn from a gl
 
 - Each glyph is rasterized once, as an alpha mask per style (regular, bold, italic) and font size. A frame is the
   cells' backgrounds plus the glyphs' masks tinted with their colour, written into an RGBA buffer by plain TypeScript.
-- **The atlas for the common characters is made at build time and shipped** (ASCII, Latin-1, box drawing, arrows,
-  Claude Code's glyphs), so the browser and Node draw them identically and Node needs no native package for them.
+- **Glyphs are rasterized at run time from the font file** (the trial: 6–8 ms a session, 80–110 glyphs), so the
+  browser and Node draw them identically, Node needs no native package for them, and a user's own font works the same
+  way as ours. No build step.
 - **Other characters** (CJK, emoji, rarer symbols) are rasterized on first use by the platform's canvas
   (`OffscreenCanvas` in the browser; in Node an optional canvas package, or a box if there is none), wide ones over
   two cells.
@@ -205,7 +208,26 @@ Proposed instead: **a terminal is a grid of cells, so frames are drawn from a gl
   nondeterminism goes away).
 - It is also fast: only the rows that changed are drawn, and there's no per-frame readback from a canvas.
 
-Tried: see "The renderer trial" above. The atlas was faster, smaller and lighter on memory, and looked the same; both need bidi and wide-character support.
+Tried: see "The renderer trial" above. The atlas was faster, smaller and lighter on memory, and looked the same; both
+need bidi and wide-character support.
+
+**Decided (decision 7): both renderers, chosen by the user; the atlas by default.** One option,
+`renderer: 'atlas' | 'canvas'`: on `exportGif()`, `--renderer` on the command line, a selector on the page. Both take
+the same drawing operations from the shared layout, so frames, layout, segments and the encoder stay common, and the
+layout's fixes (bidi, wide characters) reach both.
+
+|                        | `atlas` (default)          | `canvas`                                                       |
+| ---------------------- | -------------------------- | -------------------------------------------------------------- |
+| Output                 | the same bytes everywhere  | the platform's text engine: differs slightly by browser and OS |
+| Speed, size, memory    | the trial's winner         | 4.6× slower, 16% larger                                        |
+| Rare scripts and emoji | through the fallback chain | the system's fonts, as they are                                |
+| Palette                | exact (from the theme)     | sampled from a few frames, each pixel matched to its nearest   |
+| In the browser         | nothing extra              | `OffscreenCanvas`, built in                                    |
+| On the command line    | nothing extra              | an optional canvas package; without it, a message saying which |
+| Tests                  | byte for byte              | images compared with a tolerance                               |
+
+The canvas in Node: `@napi-rs/canvas` leaks the pixels it returns, so either the export runs it in segment processes
+(as the trial did) or another canvas package is used; to be checked when CVJ-42 is built.
 
 ### One theme for the DOM and the GIF
 
@@ -250,8 +272,9 @@ CVJ-36 is built, "Hide my home directory".
 Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
 
 1. **CVJ-39:** the theme as data in `core`, with the test that keeps `styles.css` in step.
-2. **CVJ-40:** the renderer: wrapping, layout, the glyph atlas and its build step, the font, `drawFrame`; checked against the DOM
-   `Terminal` by snapshots.
+2. **CVJ-40:** the renderers: the shared layout (wrapping, bidi, wide characters, gutters), the `atlas` renderer
+   (rasterizer, shapes for box drawing, the fallback chain, the exact palette) and the `canvas` renderer behind one
+   interface, the fonts (ours or the user's); checked against the DOM `Terminal` by snapshots.
 3. **CVJ-41:** the encoder: `frames`, the theme palette, `GifWriter` with offsets; checked by decoding its output.
 4. **CVJ-42:** the command, `conversationjs-export`: options, segments in parallel, progress on stderr.
 5. **CVJ-43:** the browser part: the Worker (several for long exports), `exportGif`, progress and cancelling; `useGifExport` in
@@ -262,7 +285,5 @@ Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
 
 ## Open questions (for the user)
 
-1. **Canvas or glyph atlas** (decision 2): the trial above and `examples/private/gif-export-trial-2/`. My
-   recommendation: the atlas (faster, smaller, the same pixels everywhere, no native package in Node), with glyph
-   sources falling back to the platform's canvas for what the fonts lack.
+1. ~~Canvas or glyph atlas?~~ Answered: both, the atlas by default (decision 7).
 2. **The verb list** the user found: to compare with ours (58 working verbs, 8 done verbs) and adopt as the default.

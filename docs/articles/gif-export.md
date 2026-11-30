@@ -1,7 +1,7 @@
 # From a Claude Code session to a GIF: one exporter for the browser and the command line
 
 > **Status: draft.** This article describes the design of conversationjs's GIF export (CVJ-37) and the two trials that
-> shaped it. It will be finalized, and published, once the renderer is chosen and the export is built. The numbers
+> shaped it. It will be finalized, and published, once the export is built. The numbers
 > below are from the trials, run on 2026-11-29.
 
 ![The sample session exported as a GIF by the glyph-atlas renderer](../images/gif-export/sample-session.gif)
@@ -349,8 +349,11 @@ Decided:
 5. **The working verbs stay varied.** Each turn shows one of Claude Code's "-ing" verbs ("Clauding…", "Noodling…"),
    picked from the turn's id so a replay always shows the same one, and the list can be replaced.
 
-To decide: **the renderer.** The trials point to the glyph atlas (faster, smaller, the same pixels everywhere, no
-native package), with the fallback chain above. Either way, bidirectional text and wide characters come next.
+6. **Both renderers, the user's choice; the glyph atlas by default.** One option, `renderer: 'atlas' | 'canvas'`. The
+   atlas is faster, smaller and the same everywhere, with no native package. The canvas uses the platform's own text
+   engine and the system's fonts, which helps with emoji and rare scripts until the atlas's fallback chain is built;
+   on the command line it needs an optional canvas package. Both share the layout, so bidirectional text and wide
+   characters, which come next, reach both.
 
 The work is split into six parts: the themes as data (CVJ-39), the renderer (CVJ-40), the encoder (CVJ-41), the
 command line (CVJ-42), the browser part (CVJ-43), and the example app's "Export GIF" page (CVJ-44). The first three
