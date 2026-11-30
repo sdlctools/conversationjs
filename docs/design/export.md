@@ -1,7 +1,6 @@
 # Export: a conversation as a GIF, in the browser and on the command line (CVJ-37)
 
-Status: **built** (2026-11-30): CVJ-39 to CVJ-45 are merged into `feature/CVJ-37-gif-export`, waiting for the user's
-review. Open: the verb list (below). What building changed or found is under "Built", after the trials.
+Status: **done** (2026-11-30): CVJ-39 to CVJ-45, merged into `development` as PR #7. Open: the verb list (below). What building changed or found is under "Built", after the trials.
 
 ## Decisions (the user)
 

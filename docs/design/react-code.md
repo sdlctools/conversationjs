@@ -1,7 +1,7 @@
 # React code: a session's component code, with a live, editable preview (CVJ-46)
 
-Status: **built** (2026-11-30): CVJ-47 to CVJ-49 are merged into `feature/CVJ-46-react-code`, waiting for the user's
-review. What building changed is under "Built".
+Status: **done** (2026-11-30): CVJ-47 to CVJ-51, merged into `development` as PR #8. What building changed is under
+"Built".
 
 ## What it is
 
