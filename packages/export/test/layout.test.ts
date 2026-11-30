@@ -53,6 +53,10 @@ describe('layout', () => {
         const text = screenText(ops, layout);
         expect(text[0]!.trimStart()).toBe('Hello world ●');
         expect(text[1]).toContain('12');
+        // The window's text reads as the browser shows it, and the prompt mark is mirrored.
+        const rtlFrame = frameOps({ ...frame, tokens: 29172 }, layout);
+        expect(screenText(rtlFrame, layout).some((r) => r.trim() === 'tokens 29172')).toBe(true);
+        expect(screenText(rtlFrame, layout).at(-1)!.trim()).toBe('❮');
         expect(firstCol(ops, layout, diffY!)).toBeGreaterThan(30);
     });
 

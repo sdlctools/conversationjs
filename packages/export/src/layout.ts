@@ -1,6 +1,6 @@
 import type { Frame, Line, Span, ThemeColors } from '@conversationjs/core';
 import { clusterWidth, graphemes, ZWJ, ZWNJ } from './text/clusters';
-import { resolveLevels, reorder, type Direction } from './text/bidi';
+import { mirror, resolveLevels, reorder, type Direction } from './text/bidi';
 import { joinArabicCells, mergeArabicWords, type Cluster } from './text/arabic';
 
 /*
@@ -217,8 +217,9 @@ const lineRows = (line: Line, L: Layout, blinkOn: boolean): Row[] => {
             if (line.kind === 'diff-ctx') base = 'dim';
             const sign = line.kind === 'diff-add' ? '+' : line.kind === 'diff-del' ? '-' : ' ';
             gutter = [
-                // The line number is one run, so it reads the same in a mirrored line.
-                { col: 5, cells: plain(String(line.lineNo ?? '').padStart(4, ' '), 'dim') },
+                // The line number is one run (it reads the same in a mirrored line) ending next to the sign, as the
+                // DOM aligns it to its column's end in either direction.
+                { col: 9 - String(line.lineNo ?? '').length, cells: plain(String(line.lineNo ?? ''), 'dim') },
                 { col: 10, cells: plain(sign, line.kind === 'diff-add' ? 'success' : line.kind === 'diff-del' ? 'error' : 'dim') },
             ];
             break;
@@ -264,7 +265,8 @@ const lineRows = (line: Line, L: Layout, blinkOn: boolean): Row[] => {
         for (const piece of wrap(cells, width))
             rows.push({ ...(bg ? { bg } : {}), rtl: rtl || dirBase === 'rtl', runs: [{ col: indent, cells: reorder(piece) }] });
     }
-    rows[0]!.runs.unshift(...gutter);
+    // A right-to-left line's gutter marks are drawn mirrored, as the browser draws them (`❯` → `❮`).
+    rows[0]!.runs.unshift(...(rows[0]!.rtl ? gutter.map((r) => ({ ...r, cells: r.cells.map((c) => ({ ...c, g: mirror(c.g) })) })) : gutter));
     return rows;
 };
 
@@ -336,19 +338,21 @@ export const frameOps = (frame: Frame, L: Layout): DrawOp[] => {
         status.push(...plain(st.glyph, 'accent'), ...plain(' ', 'accent'));
         status.push(...plain(`${st.verb}…`, 'accent'), ...plain(' ', 'dim'), ...plain(`(${details})`, 'dim'));
     }
-    if (status.length) {
-        const text = status.map((c) => c.g).join('');
-        const { levels } = resolveLevels(text, windowRtl ? 'rtl' : 'ltr');
+    // The window's text runs through bidi too: under 'rtl', "29172 tokens" reads "tokens 29172", as in the browser.
+    const windowRun = (cells: Cell[]): Cell[] => {
+        const { levels } = resolveLevels(cells.map((c) => c.g).join(''), windowRtl ? 'rtl' : 'ltr');
         let k = 0;
-        const leveled = status.map((c) => {
-            const level = levels ? levels[k]! : 0;
-            k += c.g.length;
-            return { ...c, level };
-        });
-        place(statusY, { col: 0, cells: reorder(leveled) }, windowRtl, 'bg');
-    }
+        return reorder(
+            cells.map((c) => {
+                const level = levels ? levels[k]! : 0;
+                k += c.g.length;
+                return { ...c, level };
+            }),
+        );
+    };
+    if (status.length) place(statusY, { col: 0, cells: windowRun(status) }, windowRtl, 'bg');
     if (frame.tokens !== undefined) {
-        const cells = plain(`${frame.tokens} tokens`, 'dim');
+        const cells = windowRun(plain(`${frame.tokens} tokens`, 'dim'));
         place(statusY + L.rowHeight, { col: L.cols - runWidth(cells), cells }, windowRtl, 'bg');
     }
 
@@ -367,7 +371,7 @@ export const frameOps = (frame: Frame, L: Layout): DrawOp[] => {
     const visible = all.slice(from);
     const boxRtl = L.dir === 'rtl' || (L.dir === 'auto' && inputRtl);
     const boxY = L.box.y + 2;
-    place(boxY, { col: 0.25, cells: plain('❯', 'dim') }, boxRtl, 'bg');
+    place(boxY, { col: 0.25, cells: plain(boxRtl ? mirror('❯') : '❯', 'dim') }, boxRtl, 'bg');
     place(boxY, { col: 2.25, cells: reorder(visible) }, boxRtl, 'bg');
     if (frame.cursor) place(boxY, { col: 2.25 + runWidth(visible), cells: plain('▌', 'dim') }, boxRtl, 'bg');
     return ops;

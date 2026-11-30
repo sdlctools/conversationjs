@@ -52,6 +52,13 @@ export interface TerminalProps {
      * terminal toggles all (default true).
      */
     expandable?: boolean;
+    /**
+     * The terminal's direction (default 'ltr'). 'rtl' makes the whole terminal right to left, as an RTL page: lines
+     * start at the right, gutters on the right, the token counter on the left. 'auto' decides line by line from each
+     * line's first strong character (Arabic or Hebrew lines at the right, English at the left); the window itself
+     * stays left to right. The GIF export takes the same option, so its frames match.
+     */
+    dir?: 'ltr' | 'rtl' | 'auto';
     className?: string;
     style?: CSSProperties;
 }
@@ -140,11 +147,12 @@ const lineParts = (line: Line, blinkOn: boolean): { className: string; content: 
 };
 
 /** One transcript line. Memoised: settled lines never change. A `toggle` line expands or collapses its block on a click. */
-export const LineView = memo(function LineView({ line, blinkOn, toggle }: { line: Line; blinkOn: boolean; toggle?: LineToggle }) {
+export const LineView = memo(function LineView({ line, blinkOn, toggle, dir }: { line: Line; blinkOn: boolean; toggle?: LineToggle; dir?: 'auto' }) {
     const { className, content, state } = lineParts(line, blinkOn);
     return (
         <div
             className={cx(className, toggle && 'cvj-toggle', toggle === 'collapse' && 'cvj-expanded')}
+            dir={dir}
             data-state={state}
             data-block={toggle ? line.block : undefined}
             title={toggle === 'expand' ? 'Show all (ctrl+o: all)' : toggle === 'collapse' ? 'Show less' : undefined}
@@ -210,6 +218,7 @@ export const Terminal = ({
     transcriptForScreenReaders = true,
     showTokens = true,
     expandable = true,
+    dir = 'ltr',
     className,
     style,
 }: TerminalProps) => {
@@ -289,7 +298,7 @@ export const Terminal = ({
                     <span className="cvj-actions">{actions}</span>
                 </div>
             )}
-            <div className="cvj-screen" dir="ltr">
+            <div className="cvj-screen" dir={dir === 'rtl' ? 'rtl' : 'ltr'}>
                 {/* Focusable when it scrolls, so a keyboard can scroll it; what it shows is hidden from screen readers, which read the list below. */}
                 <div
                     ref={scroller}
@@ -312,7 +321,13 @@ export const Terminal = ({
                 >
                     <div className="cvj-lines" aria-hidden onClick={expandable ? toggleBlock : undefined}>
                         {visible.map(({ line, key, toggle }) => (
-                            <LineView key={key} line={line} toggle={toggle} blinkOn={line.tool?.state === 'running' ? frame.blinkOn : true} />
+                            <LineView
+                                key={key}
+                                line={line}
+                                toggle={toggle}
+                                dir={dir === 'auto' ? 'auto' : undefined}
+                                blinkOn={line.tool?.state === 'running' ? frame.blinkOn : true}
+                            />
                         ))}
                     </div>
                 </div>
@@ -327,7 +342,7 @@ export const Terminal = ({
                         )}
                     </div>
                 </div>
-                <div className="cvj-prompt" aria-hidden>
+                <div className="cvj-prompt" aria-hidden dir={dir === 'auto' ? 'auto' : undefined}>
                     <span className="cvj-gutter">❯</span>
                     <span className="cvj-input">
                         {frame.input}
