@@ -37,13 +37,13 @@ changed. It could be really cool if we can change the component code and it will
 
 ## Built
 
-- **CVJ-47 (2026-11-30):** `reactCode()` in `@conversationjs/react/code`, as below, with these changes from the
-  draft: the code is laid out as **Prettier with its defaults** lays it out (double quotes, 2 spaces, 80 columns), so
-  pasting it into a project leaves nothing to reformat; a test holds ~370 generated files to Prettier's output and
-  typechecks ~80 of them against the packages. The live form uses `TranscriptPlayer` (its pause button keeps moving
-  content stoppable), and the hook form puts its own buttons beside the `Terminal`. The defaults are exported
-  constants (`TERMINAL_DEFAULTS`, core's `PLAYER_DEFAULTS`…). The `code` entry has no `'use client'`, so a server
-  component can call it.
+- **CVJ-47 (2026-11-30):** `reactCode()` in `@conversationjs/react/code`, as below, with these changes from the draft:
+  the code is laid out as **Prettier with its defaults** lays it out (double quotes, 2 spaces, 80 columns), so pasting
+  it into a project leaves nothing to reformat; a test holds ~400 generated files (every form, loading and a spread of
+  props, titles of every length) to Prettier's output and typechecks all of them against the packages. The live form
+  uses `TranscriptPlayer` (its pause button keeps moving content stoppable), and the hook form puts its own buttons
+  beside the `Terminal`. The defaults are exported constants (`TERMINAL_DEFAULTS`, core's `PLAYER_DEFAULTS`…). The
+  `code` entry has no `'use client'`, so a server component can call it.
 
 ## Proposed design
 
