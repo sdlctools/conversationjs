@@ -36,8 +36,12 @@ export interface CodeProps {
     history?: HistoryMode;
     showThinking?: boolean;
     reducedMotion?: 'respect' | 'ignore';
+    /** Where the replay starts, in ms of playback. */
+    startAt?: number;
     /** A restart button beside play/pause. */
     showRestart?: boolean;
+    /** A seek bar and the time in the title bar (in the hook form, a range input of your own). */
+    showSeekBar?: boolean;
 }
 
 export interface ReactCodeOptions {
@@ -179,7 +183,7 @@ const terminalProps = (props: CodeProps): [string, string | number | boolean][] 
 const playerProps = (props: CodeProps, form: CodeForm): [string, string | number | boolean][] => {
     const out: [string, string | number | boolean][] = [];
     const defaults = { ...PLAYER_DEFAULTS, ...TRANSCRIPT_PLAYER_HOOK_DEFAULTS };
-    for (const key of ['speed', 'loop', 'autoPlay', 'showThinking', 'reducedMotion'] as const) {
+    for (const key of ['startAt', 'speed', 'loop', 'autoPlay', 'showThinking', 'reducedMotion'] as const) {
         const value = props[key];
         if (value !== undefined && value !== defaults[key]) out.push([key, value]);
     }
@@ -231,6 +235,9 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
     const terminal = terminalProps(props);
     const player = playerProps(props, form);
     const restart = props.showRestart !== undefined && props.showRestart !== TRANSCRIPT_PLAYER_DEFAULTS.showRestart;
+    const seekBar = props.showSeekBar !== undefined && props.showSeekBar !== TRANSCRIPT_PLAYER_DEFAULTS.showSeekBar;
+    /** TranscriptPlayer's own buttons and bar. */
+    const flags = [...(seekBar ? ['showSeekBar'] : []), ...(restart ? ['showRestart'] : [])];
     const install = 'npm install @conversationjs/react';
 
     if (form === 'live') {
@@ -245,7 +252,7 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
             returnJsx(
                 jsx({
                     name: 'TranscriptPlayer',
-                    attributes: ['source={source}', ...attributes([...terminal, ...player]), ...(restart ? ['showRestart'] : [])],
+                    attributes: ['source={source}', ...attributes([...terminal, ...player]), ...flags],
                 }),
             ),
         );
@@ -271,7 +278,7 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
             returnJsx(
                 jsx({
                     name: 'TranscriptPlayer',
-                    attributes: [`source={${source}}`, ...attributes([...terminal, ...player]), ...(restart ? ['showRestart'] : [])],
+                    attributes: [`source={${source}}`, ...attributes([...terminal, ...player]), ...flags],
                 }),
             ),
         ];
@@ -292,6 +299,21 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
                         { name: 'Terminal', attributes: ['frame={player.frame}', ...attributes(terminal)] },
                         button('player.toggle', '{player.playing ? "Pause" : "Play"}'),
                         ...(restart ? [button('player.restart', 'Restart')] : []),
+                        ...(seekBar
+                            ? [
+                                  {
+                                      name: 'input',
+                                      attributes: [
+                                          'type="range"',
+                                          'aria-label="Position"',
+                                          'min={0}',
+                                          'max={player.duration}',
+                                          'value={player.position}',
+                                          'onChange={(e) => player.seek(Number(e.target.value))}',
+                                      ],
+                                  },
+                              ]
+                            : []),
                     ]),
                 ),
             ),

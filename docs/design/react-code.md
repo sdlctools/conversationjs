@@ -35,6 +35,11 @@ changed. It could be really cool if we can change the component code and it will
    with a note that the code was edited.
 8. **The live form's preview, without the dev server's sessions,** says so and how to start them; it doesn't fake a
    live session.
+9. **A seek bar on the terminal and a start position** (2026-11-30, CVJ-50): "add this slider with conversation
+   position… in React component… not this big… Should be on the terminal because of the pause and play button there,
+   but you decide." Built as `TranscriptPlayer`'s `showSeekBar` (a 96 px slider and the time in the title bar, before
+   the buttons; still while a live log is followed) and `startAt` (ms of playback) on the hook and the component;
+   the page has a Seek bar checkbox and a Start at slider as long as the loaded log.
 
 ## Built
 
@@ -55,6 +60,10 @@ changed. It could be really cool if we can change the component code and it will
   inside the panel on every page. Checked in Chrome, in development and in the production build: options change the
   code and the preview; a hand edit runs; Ctrl+Z after an option change brings the edit back; a compile error keeps
   the last preview; the hook form (RTL) and the live form's note.
+- **CVJ-50 (2026-11-30):** decision 9. `startAt` waits until the log has reached it (a log that arrives in pieces
+  seeks once it's long enough; one that ends short starts at its end); restart and loop go back to 0; under
+  `prefers-reduced-motion` the settled end still wins. The hook form gets a range input of its own. `formatClock` in
+  core ("0:28") replaces the player page's own clock.
 
 ## Proposed design
 
