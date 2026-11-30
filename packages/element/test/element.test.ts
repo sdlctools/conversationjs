@@ -132,6 +132,18 @@ describe('<conversation-player>', () => {
         expect(opened).toEqual(['newest', 'chosen']);
     });
 
+    it('reads a string given to a boolean property as the attribute would be read (as Vue and Svelte set them)', async () => {
+        const { element } = await make({}, (el) => {
+            el.log = SAMPLE;
+        });
+        (element as unknown as { loop: string }).loop = '';
+        (element as unknown as { autoplay: string }).autoplay = 'false';
+        expect(element.loop).toBe(true);
+        expect(element.autoplay).toBe(false);
+        element.loop = false;
+        expect(element.hasAttribute('loop')).toBe(false);
+    });
+
     it('takes a property set before it was defined', async () => {
         const early = document.createElement('late-session-player') as ConversationPlayerElement;
         early.log = SAMPLE;

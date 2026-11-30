@@ -57,6 +57,15 @@ be distributed by just a plain lib, and how should we present it?"
   theme's, which are declared inside). The stylesheet is inlined at build time (a small `?raw` plugin in
   `tsdown.config.ts`; Vite reads `?raw` itself). Checked in Chrome on a plain page with no build step (an import map
   standing in for jsDelivr): playing, `pause()`/`seek()` from the page, events, `::part` theming.
+- **CVJ-57 (2026-11-30):** `elementCode()` in `@conversationjs/element/code` (HTML, Vue, Angular, Svelte). The layout
+  printer moved to core as `@conversationjs/core/code-layout` (the element's generator can't depend on react).
+  Checked: Prettier's own output for every framework (with the Svelte plugin), Vue's compiler (the tag a custom
+  element), Svelte's compiler, Angular's template parser and a typecheck against `@angular/core`, the HTML playing in
+  jsdom. Building found: Angular interpolates `{{…}}` in an attribute even after entities are decoded, so such a
+  value is bound as a string literal (`[attr.window-title]="'…'"`), and everything inside the component's template
+  is escaped for the template literal too; Prettier's Svelte plugin writes every attribute in double quotes, so a
+  `"` there is always `&quot;`; Vue and Svelte set a defined element's static attributes as properties
+  (`el.loop = ""`), so the element's boolean properties read a string as the attribute would (a fix to CVJ-56).
 
 ## Proposed design
 

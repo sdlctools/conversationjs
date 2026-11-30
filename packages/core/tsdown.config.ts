@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-    entry: { index: 'src/index.ts' },
+    entry: { index: 'src/index.ts', 'code-layout': 'src/code-layout.ts' },
     format: 'esm',
     platform: 'neutral',
     target: 'es2022',

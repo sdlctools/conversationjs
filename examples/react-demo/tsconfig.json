@@ -4,6 +4,7 @@
         "types": ["vite/client", "node"],
         "paths": {
             "@conversationjs/core": ["../../packages/core/src/index.ts"],
+            "@conversationjs/core/code-layout": ["../../packages/core/src/code-layout.ts"],
             "@conversationjs/react": ["../../packages/react/src/index.ts"],
             "@conversationjs/react/code": ["../../packages/react/src/code/index.ts"],
             "@conversationjs/export": ["../../packages/export/src/index.ts"],

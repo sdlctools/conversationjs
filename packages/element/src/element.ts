@@ -306,13 +306,13 @@ export class ConversationPlayerElement extends Base {
     get loop(): boolean {
         return this.flag('loop');
     }
-    set loop(value: boolean) {
+    set loop(value: boolean | string) {
         this.setFlag('loop', value);
     }
     get autoplay(): boolean {
         return this.flag('autoplay');
     }
-    set autoplay(value: boolean) {
+    set autoplay(value: boolean | string) {
         this.setFlag('autoplay', value);
     }
 
@@ -519,7 +519,15 @@ export class ConversationPlayerElement extends Base {
         return value !== null && value !== 'false';
     }
 
-    private setFlag(name: (typeof ON_BY_DEFAULT)[number] | (typeof OFF_BY_DEFAULT)[number], value: boolean): void {
+    /**
+     * A boolean property. Given a string, it's the attribute's text (Vue and Svelte set a defined element's static
+     * attributes as properties: `loop=""` arrives as `el.loop = ""`, `autoplay="false"` as `el.autoplay = "false"`).
+     */
+    private setFlag(name: (typeof ON_BY_DEFAULT)[number] | (typeof OFF_BY_DEFAULT)[number], value: boolean | string): void {
+        if (typeof value === 'string') {
+            this.setAttribute(name, value);
+            return;
+        }
         if ((ON_BY_DEFAULT as readonly string[]).includes(name)) {
             if (value) this.removeAttribute(name);
             else this.setAttribute(name, 'false');
