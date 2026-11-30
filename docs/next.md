@@ -1,157 +1,123 @@
 # Where the work stands, and what comes next
 
-Handoff written 2026-11-29, last updated 2026-11-30, when CVJ-37 (GIF export) was built and opened for review as **PR #7** into
-`development`. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
-[`docs/design/`](design/) (`live-streaming.md`, `redaction.md`, `export.md`), then this file. Work is tracked in Jira, project **CVJ** (coolapp-dev.atlassian.net), from 2026-11-29 on; [`KANBAN.jsonl`](../KANBAN.jsonl) is the old board, kept as history. To resume: **"Read docs/next.md and continue."**
+Handoff written 2026-11-29, rewritten 2026-11-30 after the user merged the GIF export (CVJ-37) into `development` as
+PR #7. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
+[`docs/design/`](design/) (`live-streaming.md`, `redaction.md`, `export.md`) and
+[`docs/guides/arabic.md`](guides/arabic.md), then this file. Work is tracked in Jira, project **CVJ**
+(coolapp-dev.atlassian.net). To resume: **"Read docs/next.md and continue."**
 
 ## Where we stopped
 
-conversationjs is four packages: `@conversationjs/core`, `/react`, `/server` and `/redact`, plus the example app. It
-replays and **live-streams** Claude Code session logs as a terminal in the browser, with stats, and **redacts** a log
-before it's shared.
+conversationjs is five packages, `@conversationjs/core`, `/react`, `/server`, `/redact` and `/export`, plus the
+example app. It replays and live-streams Claude Code session logs as a terminal in the browser, redacts a log before
+it's shared, and **exports a session as an animated GIF** in the browser or on the command line.
 
-- **Live streaming** (the epic: CVJ-23, CVJ-24, CVJ-31 to CVJ-34) is in `development`, merged by the user as PR #3
-  (`2ebb245`). Node 24 is the minimum everywhere; CI runs 24 and 26.
-- **Redaction (CVJ-29)** has an agreed design, [`docs/design/redaction.md`](design/redaction.md). It's a standalone
-  tool, a pipeline step before uploading a log, not part of the server. By default it masks only secrets.
-    - **CVJ-35 is done:** the package `@conversationjs/redact`, its secret rules, `--mask` and `--mask-file`, and the
-      `conversationjs-redact` command.
-    - Merged into `development` as PR #4 (`f4a9f8c`).
-    - CVJ-36 (the optional layers) is not started: see "Not done yet".
-- **GIF export (CVJ-37)** is built on `feature/CVJ-37-gif-export`, pushed, with **PR #7** into `development` (the
-  user asked for it, 2026-11-30): all seven sub-tasks merged; CVJ-37 and its sub-tasks In Review in Jira. Its
-  design is agreed: [`docs/design/export.md`](design/export.md) (decisions 1–9, four trials), with
-  [`docs/guides/arabic.md`](guides/arabic.md) and a draft article for publishing, `docs/articles/gif-export.md`.
-    - Two versions from one package, `@conversationjs/export`: the browser (Web Workers) and the command
-      `conversationjs-export`; two renderers, the glyph atlas by default and the canvas as an option; Unicode, bidi,
-      `dir: 'ltr' | 'rtl' | 'auto'`, Arabic shaped by HarfBuzz; the last 30 turns by default.
-    - Sub-tasks in Jira, in building order: CVJ-39 (themes as data in core), CVJ-40 (layout and renderers), CVJ-45
-      (the Terminal's `dir` prop), CVJ-41 (frames and encoder), CVJ-42 (command line), CVJ-43 (browser), CVJ-44 (the
-      example page).
-    - **How the user wants it built** (2026-11-30): "You can implement each issue, commit, then merge it into a big
-      branch. Will do my checks when everything is done." Each sub-task on `feature/CVJ-n-<slug>` from
-      `feature/CVJ-37-gif-export`, merged back (`--no-ff`) when done and checked, with no approval step; the user
-      reviews the whole epic at the end. Pushing is still not covered.
-    - The trials' scripts, runbooks and results are in `examples/private/gif-export-trial{,-2,-3,-4}/` (gitignored).
+- **GIF export (CVJ-37) is done:** merged as PR #7 (`19be669`, 2026-11-30), CI green on Node 24 and 26; CVJ-37 and
+  CVJ-39 to CVJ-45 are Done in Jira. Design, decisions 1–9, four trials and what building found:
+  [`docs/design/export.md`](design/export.md). A draft article for publishing: `docs/articles/gif-export.md`.
+- **Nothing is in progress.** The user hasn't chosen the next piece of work: ask before starting one (see "Open
+  decisions").
 
-**Don't commit `examples/private/e01fbb94-5584-4e4b-bd41-893f5954f22c.jsonl`** (gitignored: `examples/private/` holds the user's private files, ignored by its own `.gitignore`). The user put it there
-(2026-11-29) as material for CVJ-29 ("reducting existing conversation", confirmed as redaction). It's a real
-conversation log, so the consent rule below applies. The user has given it for that feature; don't read it for
-anything else. **It holds a credential:** the contents of a Claude Code `~/.claude/sessions/*.key` file (a
-`peerToken`), twice, which an earlier session read. The redactor masks it; the user was told 2026-11-29.
+**Don't commit anything under `examples/private/`** (ignored by its own `.gitignore`): the user's real conversation
+log `e01fbb94-….jsonl` (it holds a Claude Code session credential, a `peerToken`; the redactor masks it), the trials'
+GIFs, scripts and runbooks (`gif-export-trial{,-2,-3,-4}/`, `cvj45-parity/`).
 
 ## How we work (agreed with the user)
 
-- **Commits:** "Every logical change you commit without asking me." (2026-11-29). One commit per logical change.
-  Message attribution: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-- **Pushing:** only when the user asks. Each push so far was asked for; no standing permission.
-- **Branches** (2026-11-29):
-    - A standalone feature: `feature/<slug>` from `development` (with its card id, as in `feature/CVJ-29-redaction`).
-      Once approved, push it and open a PR into `development` (`gh pr create --base development`).
-    - Part of an epic: "create branch for each feature like feature/CVJ-X-slug then when approved merge into
-      feature/live-streaming" (the live-streaming epic, now merged). Merge with `--no-ff`, mark the card done, delete
-      the branch. The epic then goes into `development` as one PR.
-    - The user merges PRs into `development` themselves (PRs #1, #2 and #3). Never merge a PR; never commit to `main`.
-- **Board: Jira, project CVJ** (the jira-sdlc skills, `.jst/`). Each piece of work is a Jira issue `CVJ-n`; new issues
-  start at CVJ-38. `KANBAN.jsonl` is retired: CVJ-1 to CVJ-37 were imported into Jira on 2026-11-29 with the same
-  numbers, statuses and links. Never add or edit a card there; read it only as history. (Was: in-progress when its
-  branch starts, review when built, done when merged.) "Split it into sub-features, so each one will go as a separate issue."
-- **Consent:** "I need to explicitly give consents to read my conversations" (2026-11-29). **Never run the server
-  against the real `~/.claude/projects`** (`npm run dev:sessions` without `CONVERSATIONJS_PROJECTS_DIR`). Use the
-  simulator (below). Never read `~/.claude/sessions/` (Claude Code's process registry; its `.key` files hold a
-  credential).
-- **Planning:** "Less hacks/workarounds, more long term architectural solutions." Design first for big features (as in
-  `docs/design/live-streaming.md`), with open questions put to the user before building.
+- **Commits:** "Every logical change you commit without asking me." (2026-11-29). One commit per logical change,
+  attribution `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Pushing:** only when the user asks; no standing permission. (The pushes of 2026-11-30 were for PR #7, at the
+  user's request: "finalize it, like open PR into development".)
+- **Branches:** a feature is `feature/CVJ-<n>-<slug>` from `development`, pushed and PR'd into `development`
+  (`gh pr create --base development`) when the user approves. An epic's parts branch from the epic branch and merge
+  into it (`--no-ff`). The user merges PRs; never merge one, never commit to `main` or straight to `development`.
+- **CVJ-37's permission has ended:** "You can implement each issue, commit, then merge it into a big branch. Will do
+  my checks when everything is done." (2026-11-30) covered CVJ-37's sub-tasks only; the next epic asks again.
+- **Jira:** every piece of work is a `CVJ-n` issue; "Split it into sub-features, so each one will go as a separate
+  issue." In Progress when its branch starts, In Review when built, Done when merged. `KANBAN.jsonl` is history only.
+- **Consent:** "I need to explicitly give consents to read my conversations" (2026-11-29). Never run the server
+  against the real `~/.claude/projects`; never read `~/.claude/sessions/`. The user's folder
+  `…/github-web-viewer/data/conversations` was given for the CVJ-37 trials only; ask before using it again.
+- **Planning:** "Less hacks/workarounds, more long term architectural solutions." Design first, open questions to the
+  user before building; trials when a choice needs data.
+- **Arabic matters to the user:** "If we can to care about Arabic, I'd like to." (2026-11-30). Keep
+  `docs/guides/arabic.md` current when touching text layout.
 
 ## Git state (checked 2026-11-30)
 
-- **On GitHub** (`sdlctools/conversationjs`, private): `development` at `47515d1` (PRs #1 to #6 merged);
-  `feature/CVJ-37-gif-export` pushed, with **PR #7** into `development` open.
-- **Local:** `feature/CVJ-37-gif-export` (in step with its remote), `development`, `main`. No stash, one worktree.
-- **Uncommitted:** nothing. The user's private files (their log, the CVJ-37 trial's GIFs and scripts) are in `examples/private/`, ignored by its own `.gitignore`.
-- **Checks** on `feature/CVJ-29-redaction` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (147 tests),
-  `npm run check:packages` (now four packages), `npm run build:example` and the four `npm pack --dry-run` all 0.
+- `development` at `19be669`, the same as `origin/development`. No stash, one worktree.
+- This handoff is committed on `docs/handoff-2026-11-30` (from `development`, local, not pushed); it reaches
+  `development` with the next PR, or its own when the user asks.
+- `feature/CVJ-37-gif-export` is fully merged but still exists, locally and on GitHub: deleting it was refused by the
+  permission check. If the user wants it gone:
+  `git branch -d feature/CVJ-37-gif-export && git push origin --delete feature/CVJ-37-gif-export`.
+- Checks on `development` (2026-11-30, by exit code): `npm run typecheck` 0, `npm test` 0 (200 tests). The same day:
+  `npm run check:packages`, `npm run build:example` and the five `npm pack --dry-run` exited 0.
 
 ## Open decisions (waiting on the user)
 
-- **The working verbs:** the user found a list of Claude Code's verbs, to compare with ours and adopt as the default
-  (open question in `docs/design/export.md`). Not blocking.
-- **A redacted copy of the user's log as a committed example:** "I would, but after we see how it goes" (decision 5
-  in the redaction design). Ask once the user has tried the tool.
+1. **What next?** CVJ-36 (redaction's optional layers), CVJ-6 (publish 0.1.0, now five packages), or another card.
+   Recommended, not yet agreed: CVJ-36 first; its `--home` hides home directories, which the trials found in nearly
+   every frame of a GIF.
+2. **The working verbs:** the user found a list of Claude Code's verbs, to compare with ours (58 working, 8 done) and
+   adopt as the default. Not blocking.
+3. **Publishing the article** `docs/articles/gif-export.md`: "we will going to publish it once we finalizing this
+   solution". It's built now: where and when? (It still says "draft, to be published after review".)
+4. **A redacted copy of the user's log as a committed example:** "I would, but after we see how it goes" (redaction
+   design, decision 5).
+5. **The merged branch** `feature/CVJ-37-gif-export`: delete it (above), or keep it?
 
-Settled 2026-11-29: CVJ-29 first; the LICENSE holder is the user's real name (CVJ-5, done; this unblocks publishing,
-CVJ-6); CVJ-30 kept (optional P3); CVJ-22 done; Node 24 as the minimum (CVJ-34); redaction is a standalone tool that
-masks only secrets by default, with markers, not fakes.
+## Done (details in `ARCHITECTURE.md`, the designs and git log)
 
-## Done (details in `ARCHITECTURE.md` and git log)
+- **core, react, server:** parsing, playback, stats and prices, live streaming (PR #3), the `Terminal` (now with
+  `dir: 'ltr' | 'rtl' | 'auto'`), themes as data (`THEMES`).
+- **redact** (CVJ-35, PR #4): secrets masked as `[redacted: <rule> N]`, the `conversationjs-redact` command.
+- **export** (CVJ-37, PR #7): the layout (graphemes, widths, bidi, `dir`, Arabic words shaped by HarfBuzz), the glyph
+  atlas (default, the same bytes everywhere) and canvas renderers, the GIF encoder (changed rectangles, parallel
+  segments), `exportGif()` in Web Workers, `useGifExport()`, `conversationjs-export`, the example app's Export GIF
+  page with a live terminal preview.
 
-- **core:** parser (classifyUserRecord, turn ends incl. headless runs, sub-agent linking), player (blocking, lag, history
-  modes, token counter, playbackTs), presenters (short by default, `expand()`), stats and pricing (checked against
-  Claude Code's own cost on 873 real logs), sources, scripted sessions with sub-agents (`scriptToLogs`), protocol v1,
-  `TranscriptClient`.
-- **react:** `useTranscriptPlayer`, `Terminal` (terminal-like scrolling, click/Ctrl+O expansion, token counter),
-  `TranscriptPlayer`, `useConversationStats`, `useTranscriptClient` / `useLiveSessions` / `useLiveSession`.
-- **server:** ClaudeHome, session state from the logs (working / waiting / idle), Catalog, shared tails, turn index
-  (`from: { turns: -N }`), flow control (`lagged`), compression, sub-agents, WebSocket/SSE/HTTP with Host and Origin
-  checks, CLI, opt-in Vite plugin.
-- **redact** (CVJ-35): known-format and context secret rules with false-alarm filters (placeholders, numbers, paths,
-  code, counts of model tokens), custom patterns, numbered markers, byte-for-byte pass-through of unchanged lines, the
-  `conversationjs-redact` command with a per-rule summary. On the user's 16.7 MB log: 0.41 s, one real credential
-  masked, no false alarms, the player's output unchanged.
-- **Docs:** README, package READMEs, `docs/DESIGN.md`, `docs/design/live-streaming.md`, `docs/design/redaction.md`,
-  `ARCHITECTURE.md`.
+## To do, in order (once the user picks)
 
-## Not done yet, in order
-
-1. **CVJ-37, GIF export: PR #7.** If the user asks for changes, make them on `feature/CVJ-37-gif-export`. The merge
-   is theirs; then Jira to Done (CVJ-37, CVJ-39 to CVJ-45). Open: the user's verb list.
-2. **CVJ-36, redaction's optional layers** (designed in `docs/design/redaction.md`, "Optional layers"), all off by
-   default:
-    - `--emails` and `--home`;
-    - `--viewable-only`: keep only the record types and fields the parser and presenters read, from one table, with a
-      parity test (the player's output from a redacted log equals the original's). The survey's findings for it are in
-      the design: account ids, file backups, raw API requests;
-    - `--drop images,thinking,tool-results,tool-inputs`, each leaving a visible marker.
-
-    Build it on a new `feature/CVJ-36-redact-layers` from `development`, then PR it. (`--home` matters for GIFs: the
-    trials found home directories in nearly every frame.)
-
-3. **A redacted example** of the user's log, if they want one (see "Open decisions").
-4. **Small fix:** `packages/server/tsdown.config.ts` uses `external`, which tsdown now flags as deprecated. Move it to
-   `deps.neverBundle`. It's only a warning; CVJ-35 avoided it in the redact package.
-5. Then the rest of the backlog (in Jira, project CVJ; priorities from the old board):
-    - P1: CVJ-6 (publish 0.1.0, now unblocked by CVJ-5);
-    - P2: CVJ-7, CVJ-8, CVJ-9, CVJ-10, CVJ-18, CVJ-26, CVJ-28;
-    - P3: CVJ-11 to CVJ-14, CVJ-19, CVJ-25, CVJ-27, CVJ-30.
+1. **CVJ-36, redaction's optional layers** (`docs/design/redaction.md`, "Optional layers"), all off by default:
+   `--emails` and `--home`; `--viewable-only` (only the fields the player reads, with a parity test);
+   `--drop images,thinking,tool-results,tool-inputs`. Branch `feature/CVJ-36-redact-layers` from `development`.
+2. **Export follow-ups** (not in Jira yet; from the design's known limits): subset the bundled fonts (the package is
+   1.2 MB packed); kashida to close Arabic word gaps; the cursor of an Arabic prompt at the left; bold Arabic; video
+   (MP4/WebM) for whole sessions; the user's verb list as the default.
+3. **Small fix:** `packages/server/tsdown.config.ts` uses the deprecated `external`; move it to `deps.neverBundle`.
+4. The backlog in Jira: P1 CVJ-6; P2 CVJ-7, CVJ-8, CVJ-9, CVJ-10, CVJ-18, CVJ-26, CVJ-28; P3 CVJ-11 to CVJ-14,
+   CVJ-19, CVJ-25, CVJ-27, CVJ-30.
 
 ## Environment and gotchas
 
-- Node 24 here; Node ≥ 24 is the minimum for development and for the packages (CVJ-34). `npm install` at the root; `npm run build`
-  before scripts that import `packages/*/dist`.
-- **Prettier and YAML:** the repo's `.prettierrc` has `tabWidth: 4`, but `ci.yml` is indented 2. Format it with
-  `npx prettier --tab-width 2`, or not at all.
-- **Read vitest by exit code.** A run can print "108 passed" and still exit 1 on an unhandled error. That's how CVJ-32
-  slipped through CVJ-24.
-- **Vite serves stale code** after files are changed by scripts (seen twice): restart the dev server, and check with
-  `curl …/@fs/<path> | grep <new identifier>`.
-- **Prettier reformats edited files**, so later exact-text edits fail: re-read before editing, or edit after
-  formatting. Watch it re-indent fenced blocks inside Markdown list items (a Mermaid diagram was moved to top level
-  for this).
-- tsdown emits `.mjs` for the Node platform: the server's and redact's configs set `fixedExtension: false`.
+- Node ≥ 24. `npm install` at the root; `npm run build` before anything that imports `packages/*/dist`. The root build
+  order is core → export → react → server → redact (react's types import export).
+- **Jira access:** the installed jira-sdlc plugin (0.9.4) doesn't read credential profiles, and
+  `.jst/jira-sdlc-tools.local.env` has no role credentials. What works: load
+  `~/.config/jira-sdlc/profiles/sdlctools.env` in a subshell and call the REST API through the gateway
+  (`https://api.atlassian.com/ex/jira/<cloudId>/rest/api/3`, the cloud id from
+  `https://coolapp-dev.atlassian.net/_edge/tenant_info`), Basic auth with the assigner pair. Never print the values.
+  Transitions: 11 To Do, 21 In Progress, 2 In Review, 31 Done.
+- **Chrome checks** use the Claude in Chrome extension; the user has to connect it. Don't click anything that opens a
+  native file dialog (the export page's terminal, Ctrl+O): it blocks the browser session; dispatch drops from a script.
+- **Vite:** keep `@conversationjs/export` and `harfbuzzjs` in `optimizeDeps.exclude` (fonts, worker, WebAssembly are
+  found next to their files). The first page load can stall while Vite optimizes dependencies: reload once. Import
+  harfbuzzjs dynamically in a Worker; a static import never finished.
+- **Measure timings with nothing else running.** The first trial timings ran beside other renders and overstated the
+  atlas (4.6×; clean, 2.6×). **Test text with real segmentation:** a trial check that split by code point missed that
+  `Intl.Segmenter` attaches a ZWNJ to the cluster before it.
+- Stop servers with `kill $(lsof -t -i:<port>)`, not `pkill -f <pattern>`: the pattern matched the calling shell and
+  killed it.
+- **Read vitest by exit code;** a run can print "passed" and exit 1. Prettier reformats edited files (re-read before
+  exact edits); `ci.yml` is indented 2, the repo's Prettier 4.
 - In jsdom tests `import.meta.url` isn't a file URL: use `resolve(__dirname, …)`. Tests alias `@conversationjs/core`
-  to its source (`vitest.config.ts`), never a stale `dist`.
-- `~/.claude/projects/*` folder names start with `-`: prefix with `./` in shell globs (`ls ./*/x.jsonl`).
-- In Chrome, don't press a real Ctrl+O in the terminal: if the take-over ever failed, the native file dialog would
-  block the browser session. Dispatch the key from a script instead.
-- **Live streaming without real sessions:**
-  `node scripts/simulate-session.mjs --dir /tmp/cvj-projects --speed 0.5` with
-  `CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions`.
-- **Session-only, gone with this session, nothing needed from them:**
-    - dev servers on 127.0.0.1:5180 (`npm run dev`, sessions off) and :5181 (live, reading only `/tmp/cvj-projects`);
-    - `/tmp/cvj-projects` (simulated logs), `/tmp/mmd` (a Mermaid renderer used to check `ARCHITECTURE.md`'s diagrams);
-    - `/tmp/ccsurvey` (one-off analysis scripts over the user's real logs, local only), `/tmp/ref-agentloggif/repo` (a
-      clone of the reference project, agent-log-gif);
-    - `/tmp/cvj29` (the log survey and match-shape scripts, and `out/redacted.jsonl`, the user's log redacted).
-- **For the user's other project, not this one:** jira-sdlc-web's `core/run_costs.read_usage` reads per-message usage
-  from `claude -p` stream-json. That usage is a start-of-message snapshot (output about 1.6% of real), so `tokens_cost`
-  undercounts output. Reported to the user 2026-11-29; whether they filed it there is not known.
+  and `/export` to their sources (`vitest.config.ts`).
+- **Live streaming without real sessions:** `node scripts/simulate-session.mjs --dir /tmp/cvj-projects --speed 0.5`
+  with `CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions`.
+- **Session-only, in `/tmp`, nothing needed from them** (gone at the next reboot): `/tmp/cvj-jira` (the Jira helper
+  script; it reads the profile, holds no secret), `/tmp/trial2-logs` (redacted copies of the user's conversations for
+  the trials; `examples/private/gif-export-trial-2/scripts/prepare-logs.sh` remakes them), `/tmp/t3`, `/tmp/trial*`,
+  `/tmp/cvj42`, `/tmp/mmd-check` (mermaid, to parse the docs' diagrams). No servers are running.
+- **For the user's other project:** jira-sdlc-web's `core/run_costs.read_usage` undercounts output tokens (reported
+  2026-11-29; whether it was filed there is not known).
