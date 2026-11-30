@@ -1,4 +1,4 @@
-import { createPlayer, type Player } from '@conversationjs/core';
+import { createPlayer, type Player, type PlayerOptions } from '@conversationjs/core';
 import { frameOps, type Layout } from './layout';
 import { concat, createIndexer, gifFrame, gifHeader, GIF_TRAILER, quantizePalette, type Rect } from './gif';
 import type { Rgb } from './render/palette';
@@ -17,6 +17,8 @@ export interface PlaybackOptions {
     turns?: number | 'all';
     /** Samples per second of playback (default 10). */
     fps?: number;
+    /** The player's own options: speed, the working verbs, thinking shown, timings. */
+    player?: Pick<PlayerOptions, 'speed' | 'verbs' | 'doneVerbs' | 'showThinking' | 'timing'>;
 }
 
 export interface Playback {
@@ -39,7 +41,7 @@ export const openPlayback = (log: string, options: PlaybackOptions = {}): Playba
     const want = options.turns ?? 30;
     if (want === 'all' || starts.length <= want) {
         // The player's `history: N` would print everything at once when there are N turns or fewer: animate all.
-        const player = createPlayer({ loop: false });
+        const player = createPlayer({ ...options.player, loop: false });
         player.write(log);
         player.end();
         return { player, turns: starts.length, animated: starts.length, step };
@@ -47,7 +49,7 @@ export const openPlayback = (log: string, options: PlaybackOptions = {}): Playba
     // The player counts prompts for `history: N`; a turn can also start with a command, so count the prompts among
     // the last N turn starts.
     const prompts = starts.slice(-want).filter((e) => e.type === 'prompt').length;
-    const player = createPlayer({ loop: false, history: Math.max(1, prompts) });
+    const player = createPlayer({ ...options.player, loop: false, history: Math.max(1, prompts) });
     player.write(log, { history: true });
     player.historyEnd();
     player.end();
