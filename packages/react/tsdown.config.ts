@@ -8,6 +8,6 @@ export default defineConfig({
     dts: { tsconfig: 'tsconfig.build.json' },
     sourcemap: true,
     clean: true,
-    external: ['react', 'react/jsx-runtime', '@conversationjs/core'],
+    external: ['react', 'react/jsx-runtime', '@conversationjs/core', '@conversationjs/export'],
     outputOptions: { banner: "'use client';" },
 });

@@ -3,7 +3,26 @@
 A Claude Code session as an animated GIF: the same frames as the conversationjs `Terminal`, in the browser or on
 the command line. Unicode, right-to-left text (`dir: 'ltr' | 'rtl' | 'auto'`) and Arabic shaping included.
 
-> Under construction (CVJ-37): the `exportGif()` API for browsers follows. Design: `docs/design/export.md`.
+Design: `docs/design/export.md` in the repository.
+
+## In the browser
+
+```ts
+import { exportGif } from '@conversationjs/export';
+
+const { blob, bytes, frames } = await exportGif(logText, {
+    turns: 30, // or 'all'
+    dir: 'auto',
+    onProgress: ({ phase, done, total }) => console.log(phase, done, total),
+    signal: abortController.signal,
+});
+```
+
+Segments are encoded in a pool of Web Workers (`workers`, default the processor count, at most 8); the page stays
+responsive and the log never leaves the browser. The options are the command's: `turns`, `renderer`, `dir`, `theme`,
+`font` (a bundled name, or your own `{ regular, bold?, italic? }` font bytes), `cols`, `rows`, `fontSize`, `fps`,
+`player: { speed }`, `title`, `chrome`, `maxBytes`. In React, `useGifExport()` from `@conversationjs/react` wraps it:
+`{ state, start, cancel, reset }`, with an object URL for the finished GIF.
 
 ## On the command line
 

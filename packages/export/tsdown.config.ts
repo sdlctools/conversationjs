@@ -4,7 +4,8 @@ import { defineConfig } from 'tsdown';
 // dist/ by `new URL('../fonts/…', import.meta.url)`. The command (and its worker threads) is Node.
 export default defineConfig([
     {
-        entry: { index: 'src/index.ts' },
+        // The browser export's module worker is built next to index.js (exportGif finds it as ./worker.js).
+        entry: { index: 'src/index.ts', worker: 'src/browser/worker.ts' },
         format: 'esm',
         platform: 'neutral',
         target: 'es2022',

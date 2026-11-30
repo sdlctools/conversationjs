@@ -3,8 +3,9 @@
     "compilerOptions": {
         "types": ["node"],
         "paths": {
-            "@conversationjs/core": ["../core/src/index.ts"]
+            "@conversationjs/core": ["../core/src/index.ts"],
+            "@conversationjs/export": ["../export/src/index.ts"]
         }
     },
-    "include": ["src", "test"]
+    "include": ["src", "test", "../export/src/types/vendor.d.ts"]
 }

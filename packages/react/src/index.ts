@@ -20,4 +20,5 @@ export { useFollowOutput, type FollowOutput } from './useFollowOutput';
 export { useConversationStats, type ConversationStatsState } from './useConversationStats';
 export { useTranscriptClient, useLiveSessions, useLiveSession } from './useLive';
 export { TranscriptPlayer, type TranscriptPlayerProps } from './TranscriptPlayer';
+export { useGifExport, type GifExportState, type GifExportControls } from './useGifExport';
 export * from '@conversationjs/core';
