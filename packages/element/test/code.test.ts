@@ -1,0 +1,221 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parseTemplate } from '@angular/compiler';
+import { compileScript, compileTemplate, parse as parseVue } from '@vue/compiler-sfc';
+import { format } from 'prettier';
+import * as sveltePlugin from 'prettier-plugin-svelte';
+import { compile as compileSvelte } from 'svelte/compiler';
+import ts from 'typescript';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { PLAYER_DEFAULTS, TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from '@conversationjs/react';
+import { CDN_VERSION, ELEMENT_DEFAULTS, elementCode, type ElementCodeOptions, type ElementCodeProps, type ElementFramework } from '../src/code/index';
+import '../src/index';
+
+const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
+const SAMPLE = readFileSync(resolve(__dirname, '../../../fixtures/sample-session.jsonl'), 'utf8');
+const FRAMEWORKS: ElementFramework[] = ['html', 'vue', 'angular', 'svelte'];
+const AWKWARD = `say "hi" & it's <b> {{ x }} {y} \\ — جلسة 🚀`;
+
+const PROPS: ElementCodeProps[] = [
+    {},
+    { theme: 'light', speed: 2 },
+    { loop: true, showRestart: true, startAt: 28_000 },
+    {
+        title: '~/projects/app — claude',
+        theme: 'light',
+        rows: 24,
+        dir: 'auto',
+        chrome: false,
+        scrollback: false,
+        showTokens: false,
+        expandable: false,
+        label: 'A session',
+        speed: 4,
+        loop: true,
+        autoPlay: false,
+        history: 'instant',
+        showThinking: true,
+        reducedMotion: 'ignore',
+        startAt: 12_300,
+        showRestart: true,
+    },
+    { title: AWKWARD, history: 3 },
+    { title: 'جلسة — كلود 🚀', dir: 'rtl' },
+];
+
+const CASES: ElementCodeOptions[] = [];
+for (const framework of FRAMEWORKS) {
+    for (const props of PROPS) {
+        CASES.push({ framework, props, log: `/conversations/${UUID}.jsonl` });
+        CASES.push({ framework, props, live: {} });
+    }
+    CASES.push({ framework, live: { server: 'ws://localhost:4777/v1/ws', session: UUID } });
+    CASES.push({ framework, name: 'MySessionViewer' });
+    // Titles of every length, so some elements end right at the 80th column.
+    for (let n = 1; n <= 40; n++) CASES.push({ framework, props: { title: 'ab'.repeat(n) } });
+}
+CASES.push({ framework: 'html', cdn: false, props: { theme: 'light' } });
+
+const prettierOptions = (framework: ElementFramework) =>
+    framework === 'html'
+        ? { parser: 'html' }
+        : framework === 'vue'
+          ? { parser: 'vue' }
+          : framework === 'svelte'
+            ? { parser: 'svelte', plugins: [sveltePlugin] }
+            : { parser: 'typescript' };
+
+const name = (options: ElementCodeOptions) => JSON.stringify(options).slice(0, 140);
+
+/** An Angular component's template as Angular gets it: the template literal's evaluated text. */
+const templateOf = (code: string): string => {
+    let text: string | undefined;
+    const visit = (node: ts.Node): void => {
+        if (ts.isPropertyAssignment(node) && node.name.getText() === 'template' && ts.isNoSubstitutionTemplateLiteral(node.initializer))
+            text = node.initializer.text;
+        ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('x.ts', code, ts.ScriptTarget.ES2022, true));
+    return text!;
+};
+
+describe('the element code generator', () => {
+    it("has the React components' defaults", () => {
+        expect(ELEMENT_DEFAULTS).toEqual({
+            ...TERMINAL_DEFAULTS,
+            speed: PLAYER_DEFAULTS.speed,
+            loop: PLAYER_DEFAULTS.loop,
+            history: PLAYER_DEFAULTS.history,
+            showThinking: PLAYER_DEFAULTS.showThinking,
+            autoPlay: TRANSCRIPT_PLAYER_HOOK_DEFAULTS.autoPlay,
+            reducedMotion: TRANSCRIPT_PLAYER_HOOK_DEFAULTS.reducedMotion,
+            startAt: TRANSCRIPT_PLAYER_HOOK_DEFAULTS.startAt,
+            showRestart: TRANSCRIPT_PLAYER_DEFAULTS.showRestart,
+        });
+    });
+
+    it("asks the CDN for this package's release line", () => {
+        const { version } = JSON.parse(readFileSync(resolve(__dirname, '../package.json'), 'utf8')) as { version: string };
+        expect(version.split('.').slice(0, 2).join('.')).toBe(CDN_VERSION);
+    });
+
+    it('writes plain HTML with only what differs from the defaults', () => {
+        expect(elementCode({ log: `/conversations/${UUID}.jsonl`, props: { theme: 'light', rows: 18, loop: true, autoPlay: true } }).code)
+            .toBe(`<!-- public/conversations/${UUID}.jsonl on your site; mask secrets before publishing it: npx conversationjs-redact -->
+<script
+  type="module"
+  src="https://cdn.jsdelivr.net/npm/@conversationjs/element@${CDN_VERSION}/+esm"
+></script>
+
+<conversation-player
+  src="/conversations/${UUID}.jsonl"
+  theme="light"
+  loop
+></conversation-player>
+`);
+    });
+
+    it('names the files and says what each framework needs', () => {
+        expect(elementCode({}).fileName).toBe('session-replay.html');
+        expect(elementCode({}).install).toBeNull();
+        expect(elementCode({ framework: 'vue' })).toMatchObject({ fileName: 'SessionReplay.vue', install: 'npm install @conversationjs/element' });
+        expect(elementCode({ framework: 'vue' }).setup?.code).toContain('isCustomElement: (tag) => tag === "conversation-player"');
+        expect(elementCode({ framework: 'angular', name: 'MySessionViewer' }).fileName).toBe('my-session-viewer.component.ts');
+        expect(elementCode({ framework: 'svelte', live: {} })).toMatchObject({ fileName: 'LiveSession.svelte', logFile: null });
+        expect(elementCode({ live: {} }).code).toContain('history="1"');
+    });
+
+    it('lays its code out as Prettier does', async () => {
+        for (const options of CASES) {
+            const { code } = elementCode(options);
+            expect(code, name(options)).toBe(await format(code, prettierOptions(options.framework ?? 'html')));
+        }
+    });
+
+    it('writes Vue that compiles, the tag a custom element', () => {
+        for (const options of CASES.filter((c) => c.framework === 'vue')) {
+            const { descriptor, errors } = parseVue(elementCode(options).code, { filename: 'SessionReplay.vue' });
+            expect(errors, name(options)).toEqual([]);
+            compileScript(descriptor, { id: 'x' });
+            const template = compileTemplate({
+                source: descriptor.template!.content,
+                filename: 'SessionReplay.vue',
+                id: 'x',
+                compilerOptions: { isCustomElement: (tag) => tag === 'conversation-player' },
+            });
+            expect(template.errors, name(options)).toEqual([]);
+        }
+    });
+
+    it('writes Svelte that compiles, with the braces of a title kept as text', () => {
+        for (const options of CASES.filter((c) => c.framework === 'svelte')) {
+            expect(() => compileSvelte(elementCode(options).code, { filename: 'SessionReplay.svelte' }), name(options)).not.toThrow();
+        }
+        const { js } = compileSvelte(elementCode({ framework: 'svelte', props: { title: AWKWARD } }).code, { filename: 'x.svelte' });
+        expect(js.code).toContain('{{ x }} {y}');
+    });
+
+    it('writes an Angular template that parses, with the braces of a title kept as text', () => {
+        for (const options of CASES.filter((c) => c.framework === 'angular')) {
+            const template = templateOf(elementCode(options).code);
+            const parsed = parseTemplate(template, 'session-replay.component.html');
+            expect(parsed.errors ?? [], name(options)).toEqual([]);
+        }
+        // A title with {{ }} is bound as a string literal: its value is the title, not an interpolation.
+        const template = templateOf(elementCode({ framework: 'angular', props: { title: AWKWARD + ' `${x}`' } }).code);
+        const element = parseTemplate(template, 'x.html').nodes[0] as unknown as { inputs: { name: string; value: { ast: { value: unknown } } }[] };
+        expect(element.inputs.find((input) => input.name === 'window-title')!.value.ast.value).toBe(AWKWARD + ' `${x}`');
+    });
+
+    describe('typechecks the Angular components against Angular', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'cvj-element-code-'));
+        afterAll(() => rmSync(dir, { recursive: true, force: true }));
+        it('every case', () => {
+            const files = CASES.filter((c) => c.framework === 'angular').map((options, i) => {
+                const path = join(dir, `case${i}.component.ts`);
+                writeFileSync(path, elementCode(options).code);
+                return path;
+            });
+            const root = resolve(__dirname, '../../..');
+            const program = ts.createProgram(files, {
+                target: ts.ScriptTarget.ES2022,
+                module: ts.ModuleKind.ESNext,
+                moduleResolution: ts.ModuleResolutionKind.Bundler,
+                experimentalDecorators: true,
+                strict: true,
+                noEmit: true,
+                skipLibCheck: true,
+                types: [],
+                lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
+                paths: {
+                    '@conversationjs/element': [resolve(root, 'packages/element/src/index.ts')],
+                    '@angular/core': [resolve(root, 'node_modules/@angular/core')],
+                },
+                baseUrl: root,
+            });
+            const errors = ts
+                .getPreEmitDiagnostics(program)
+                .filter((d) => d.file && files.includes(d.file.fileName))
+                .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+            expect(errors).toEqual([]);
+        }, 60_000);
+    });
+
+    it('writes HTML that plays, and an awkward title reads back as typed', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => new Response(SAMPLE)),
+        );
+        const holder = document.createElement('div');
+        holder.innerHTML = elementCode({ log: `/conversations/${UUID}.jsonl`, props: { title: AWKWARD, autoPlay: false, startAt: 20_000 } }).code;
+        document.body.appendChild(holder);
+        const player = holder.querySelector('conversation-player')!;
+        expect(player.getAttribute('window-title')).toBe(AWKWARD);
+        await vi.waitFor(() => expect(player.position).toBe(20_000));
+        expect(player.playing).toBe(false);
+        expect(player.shadowRoot!.querySelector('.cvj-title')).toHaveTextContent(AWKWARD);
+        holder.remove();
+        vi.unstubAllGlobals();
+    });
+});
