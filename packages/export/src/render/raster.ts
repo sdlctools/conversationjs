@@ -25,8 +25,10 @@ export const rasterize = (contours: readonly Contour[], w: number, h: number): F
             const dy = Math.min(y + 1, y1) - Math.max(y, y0);
             const xnext = x + dxdy * dy;
             const d = dy * dir;
-            const xa = Math.max(0, Math.min(w - 1, Math.min(x, xnext)));
-            const xb = Math.max(0, Math.min(w - 1, Math.max(x, xnext)));
+            // Clamped to the grid's edges, the right edge included: a shape that reaches it keeps its last column (its
+            // closing contribution lands on the next row's first slot, which the running sum below expects).
+            const xa = Math.max(0, Math.min(w, Math.min(x, xnext)));
+            const xb = Math.max(0, Math.min(w, Math.max(x, xnext)));
             const x0f = Math.floor(xa);
             const x1c = Math.ceil(xb);
             if (x1c <= x0f + 1) {
