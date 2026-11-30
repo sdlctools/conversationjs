@@ -436,6 +436,7 @@ Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
 5. **CVJ-43:** the browser part: the Worker (several for long exports), `exportGif`, progress and cancelling; `useGifExport` in
    `react`.
 6. **CVJ-44:** the example page, with "Mask secrets first".
+7. **CVJ-45:** the DOM `Terminal`'s `dir` prop (decision 9), in `@conversationjs/react`; checked against the export's layout.
 
 1–3 are shared; 4 and 5 are the two versions and can go in either order.
 
