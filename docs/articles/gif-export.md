@@ -420,6 +420,27 @@ machine's emoji font draws in grey) was mistaken for text and painted as a tinte
 picture whenever its pixels aren't the white it was asked to draw. And a font list ending in `sans-serif` sent the
 family emoji to a font that drew a box; the fallback now names one font and lets the platform choose.
 
+## Trial 4: Arabic
+
+Arabic is cursive: a letter takes one of up to four shapes depending on whether it joins the letters beside it, `ل`
+and `ا` must become the ligature `لا`, and vowel marks sit on the letters. A terminal grid that draws one letter per
+cell loses all of that. The fourth trial compared three ways to get it back, against Chrome's DOM:
+
+- **joined forms, one per cell**, from our own implementation of the Unicode joining rules (the forms come from
+  Unicode's presentation-form blocks, so no data table is shipped);
+- **whole words shaped by HarfBuzz**, the shaping engine of Chrome and Firefox, in its WebAssembly build;
+- **whole words shaped by the platform's canvas.**
+
+![Arabic test lines: the DOM, joined forms per cell, and HarfBuzz word shaping, in Chrome](../images/gif-export/arabic-dom-vs-renderers.png)
+
+HarfBuzz, shaping each word with the monospace font first and Noto Sans Arabic for letters it lacks, came closest to
+the DOM, covered Persian, Urdu, Kurdish, Pashto and Sindhi, and gave the same pixels in Node and Chrome. It costs 434
+KB of WebAssembly, loaded only when a log contains Arabic, and nothing measurable in time. Everything learned (the
+rules, the pipeline, a checklist and a test corpus) is in a guide of its own:
+[Arabic in the GIF export](../guides/arabic.md).
+
+![An Arabic session exported: a prompt typed, an answer streaming in, the end](../images/gif-export/arabic-session-stills.png)
+
 ## Where the design stands
 
 Decided:
@@ -438,7 +459,7 @@ Decided:
    engine and the system's fonts; on the command line it needs an optional canvas package (skia-canvas). Both share
    the layout, with bidirectional text and wide characters.
 
-Still open: joining Arabic letters.
+7. **Arabic is drawn properly:** words shaped by HarfBuzz in the atlas, by the platform in the canvas renderer.
 
 The work is split into six parts: the themes as data (CVJ-39), the renderer (CVJ-40), the encoder (CVJ-41), the
 command line (CVJ-42), the browser part (CVJ-43), and the example app's "Export GIF" page (CVJ-44). The first three
@@ -451,6 +472,8 @@ are shared; the last three can follow in any order.
 - **Frames:** 10 per second of playback, merged by `frame.key`; the player's default timings.
 - **Trial 1:** `@napi-rs/canvas` 1.2.1 and gifenc 1.0.3; palette quantized from 24 frames spread over the playback.
 - **Trial 2:** the same, plus opentype.js 2.0.0 for the atlas; the layout shared by both renderers; 9-pixel cells.
+- **Trial 4:** harfbuzzjs 1.6.4; DejaVu Sans Mono and Noto Sans Arabic; a synthetic Arabic session from the core's
+  `scriptToJsonl`.
 - **Trial 3:** bidi-js 1.1.0 and get-east-asian-width 1.7.0 in the layout; skia-canvas 4.0.1 and node-canvas 3.2.3
   surveyed; JetBrains Mono 2.304, Noto Sans Hebrew and Arabic; Chrome 158 driven through the Claude in Chrome
   extension; Node in worker threads.

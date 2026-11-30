@@ -18,6 +18,8 @@ not in the repo.
    which goes to `development` as one PR.
 7. **Both renderers, the user's choice** (2026-11-30): "add two options to the user choice with which to generate the
    GIF, … with canvas, either with Atlas". The glyph atlas is the default; the canvas is an option (see "Drawing").
+8. **Arabic is supported properly** (2026-11-30): "If we can to care about Arabic, I'd like to." Arabic words are
+   shaped by HarfBuzz (trial 4); how to handle Arabic is documented in [`docs/guides/arabic.md`](../guides/arabic.md).
 
 ## What it is
 
@@ -246,10 +248,39 @@ threads), the same files:
   names the font alone and lets the platform pick.
 - A turn starts with a prompt or a slash command: the export counts both (session H has 31 turns, not 30).
 
+### Trial 4: Arabic (2026-11-30)
+
+Trial 3 left Arabic unjoined: one isolated letter per cell. Trial 4 tried three ways to draw Arabic (and Persian,
+Urdu, Kurdish, Pashto, Sindhi) properly in the grid, against Chrome's DOM, on test lines covering joining, the lam-alef
+ligature, vowel marks, tatweel, three digit sets, the zero-width non-joiner, Arabic punctuation and Arabic inside code.
+The full account, and how to handle Arabic, is the guide: [`docs/guides/arabic.md`](../guides/arabic.md). Runbook and
+results: `examples/private/gif-export-trial-4/` (gitignored).
+
+| Strategy                                                                       | Result                                                                                                                   |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| A: joined forms per cell (our own joining rules, Unicode presentation forms)   | joined, close to the DOM; needs a shaper for marks; 118 letters (Kurdish, Pashto, Sindhi) have no presentation forms     |
+| B: whole words, HarfBuzz, Noto Sans Arabic                                     | perfect shapes, wide gaps between words in the monospace grid                                                            |
+| **B′: whole words, HarfBuzz, the monospace font first, then Noto Sans Arabic** | **closest to the DOM**; every language tried, no missing glyph; same pixels in Node and Chrome (hash `47d2d15f` in both) |
+| C: whole words, the platform's canvas                                          | as good as B′, depends on the platform (the `canvas` renderer does this)                                                 |
+
+- **Chosen: B′ for the atlas, C for the canvas renderer.** HarfBuzz (harfbuzzjs, MIT, 434 KB of WebAssembly) loads in
+  10 ms and shapes about 130 words a millisecond; it is loaded only for logs with Arabic-script text. Noto Sans
+  Arabic (238 KB) is bundled as the Arabic fallback.
+- **The layout's part:** zero-width joiners kept until words are formed (a Persian ZWNJ stops a join); Arabic words
+  (letters, marks, tatweel, Arabic punctuation; never digits) formed before wrapping; the prompt box laid out like the
+  transcript, so an Arabic prompt is typed right to left and joined.
+- **An animated Arabic session** (synthetic, 138 frames) exported the same in time and size with or without shaping:
+  shaping costs nothing measurable.
+- **Found:** a static `import` of harfbuzzjs in a Vite-served Worker never finishes (its top-level `await`); a
+  dynamic `import()` works.
+- **Known limits** (in the guide): gaps between words; lines that start with Arabic grow leftwards while streaming;
+  the cursor of an Arabic prompt sits at the wrong end; bold Arabic is drawn regular; no Nastaliq for Urdu.
+
 ### Rerunning the trials
 
 Each trial has a runbook next to its scripts and results: `examples/private/gif-export-trial/README.md`,
-`examples/private/gif-export-trial-2/README.md` and `examples/private/gif-export-trial-3/README.md`. **They are gitignored** (`examples/private/` holds the user's own
+`examples/private/gif-export-trial-2/README.md`, `examples/private/gif-export-trial-3/README.md` and
+`examples/private/gif-export-trial-4/README.md`. **They are gitignored** (`examples/private/` holds the user's own
 logs), so they exist only on the machine the trials ran on. They list what's needed (the core and redact packages
 built, the scripts' pinned packages, DejaVu Sans Mono or `CVJ_FONT_DIR`, ImageMagick), where each log comes from and
 how it is redacted, and one script per step (`run.sh` for trial 1; `prepare-logs.sh`, `run-all.sh`, `verify.sh` for
@@ -389,5 +420,5 @@ Created in Jira 2026-11-29 as sub-tasks of CVJ-37:
 ## Open questions (for the user)
 
 1. ~~Canvas or glyph atlas?~~ Answered: both, the atlas by default (decision 7).
-2. **Arabic joining** (trial 3): shape Arabic runs as a whole, or accept unjoined letters in the first version?
+2. ~~Arabic joining?~~ Answered: supported properly, by HarfBuzz (decision 8, trial 4).
 3. **The verb list** the user found: to compare with ours (58 working verbs, 8 done verbs) and adopt as the default.
