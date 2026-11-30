@@ -1,0 +1,12 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "types": ["node"],
+        "paths": {
+            "@conversationjs/core": ["../core/src/index.ts"],
+            "@conversationjs/react": ["../react/src/index.ts"],
+            "@conversationjs/export": ["../export/src/index.ts"]
+        }
+    },
+    "include": ["src", "test", "../export/src/types/vendor.d.ts"]
+}
