@@ -1,17 +1,32 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { reactCode, type CodeForm, type CodeProps, type LogLoading } from '@conversationjs/react/code';
 import type { HistoryMode } from '@conversationjs/react';
+import { CDN_VERSION, elementCode, type ElementFramework } from '@conversationjs/element/code';
 import { CodeEditor, type CodeEditorHandle } from './react-code/CodeEditor';
 import { PreviewBridge } from './react-code/bridge';
 import { CodePreview } from './react-code/CodePreview';
+import { HtmlPreview } from './react-code/HtmlPreview';
 import { PreviewTransport } from './react-code/PreviewTransport';
 import { VirtualFiles } from './react-code/runner';
 
 /*
-  React code: the code that shows a session as a terminal in your own React app, with its options, and a preview
-  that runs it, the reader's edits included (docs/design/react-code.md). The log stays in this page: the preview reads
-  it under the path the code names.
+  Get the code: the code that shows a session as a terminal in your own app, in plain HTML (the <conversation-player>
+  element), React, Vue, Angular or Svelte, with its options, and a preview (docs/design/react-code.md and
+  web-component.md). HTML and React run what the editor holds, the reader's edits included; Vue, Angular and Svelte
+  would need their compilers in the page, so their code is shown, not run, and the preview shows the same player in
+  plain HTML. The log stays in this page: the preview reads it under the path the code names.
 */
+
+type Framework = 'html' | 'react' | ElementFramework;
+const FRAMEWORKS: { id: Framework; label: string }[] = [
+    { id: 'html', label: 'HTML' },
+    { id: 'react', label: 'React' },
+    { id: 'vue', label: 'Vue' },
+    { id: 'angular', label: 'Angular' },
+    { id: 'svelte', label: 'Svelte' },
+];
+/** The frameworks whose code the page runs. */
+const RUNS = new Set<Framework>(['html', 'react']);
 
 declare const __SESSIONS_ENABLED__: boolean;
 const SESSIONS_ENABLED = typeof __SESSIONS_ENABLED__ !== 'undefined' && __SESSIONS_ENABLED__;
@@ -36,7 +51,9 @@ const HISTORY: { label: string; value: HistoryMode }[] = [
 
 const IDENTIFIER = /^[A-Z][A-Za-z0-9_]*$/;
 
-export const ReactCodePage = () => {
+export const CodePage = () => {
+    const [framework, setFramework] = useState<Framework>('html');
+    const [cdn, setCdn] = useState(true);
     const [source, setSource] = useState<Source>({ kind: 'sample' });
     const [log, setLog] = useState<{ text: string; id: string } | null>(null);
     const [form, setForm] = useState<CodeForm>('player');
@@ -59,12 +76,34 @@ export const ReactCodePage = () => {
         };
     }, [source]);
 
-    const logPath = `${load === 'url' ? '/' : './'}${folder.replace(/^\.?\/+|\/+$/g, '')}${folder ? '/' : ''}${log?.id ?? 'session'}.jsonl`;
+    const react = framework === 'react';
+    // A bundled log is React's (Vite's ?raw); the element reads a URL.
+    const bundled = react && load === 'import';
+    const logPath = `${bundled ? './' : '/'}${folder.replace(/^\.?\/+|\/+$/g, '')}${folder ? '/' : ''}${log?.id ?? 'session'}.jsonl`;
     const componentName = IDENTIFIER.test(name) ? name : form === 'live' ? 'LiveSession' : 'SessionReplay';
-    const generated = useMemo(
-        () => reactCode({ form, load, log: logPath, props, name: componentName, ...(session.trim() && { session: session.trim() }) }),
-        [form, load, logPath, props, componentName, session],
+    const sessionId = session.trim();
+    const generated = useMemo(() => {
+        if (framework === 'react') return reactCode({ form, load, log: logPath, props, name: componentName, ...(sessionId && { session: sessionId }) });
+        return elementCode({
+            framework,
+            log: logPath,
+            ...(form === 'live' && { live: sessionId ? { session: sessionId } : {} }),
+            props,
+            name: componentName,
+            cdn,
+        });
+    }, [framework, form, load, logPath, props, componentName, sessionId, cdn]);
+    // Code the page can't run is previewed as the same player in plain HTML.
+    const previewHtml = useMemo(
+        () =>
+            framework === 'html' || react
+                ? null
+                : elementCode({ framework: 'html', cdn: false, log: logPath, ...(form === 'live' && { live: sessionId ? { session: sessionId } : {} }), props })
+                      .code,
+        [framework, react, logPath, form, sessionId, props],
     );
+    const runs = RUNS.has(framework);
+    const setup = 'setup' in generated ? generated.setup : null;
 
     // The page's link to the preview's player; a new log starts the preview as its code says.
     const bridge = useMemo(() => new PreviewBridge(), []);
@@ -84,7 +123,7 @@ export const ReactCodePage = () => {
     const editor = useRef<CodeEditorHandle>(null);
     const [code, setCode] = useState(generated.code);
     useEffect(() => editor.current?.replace(generated.code), [generated.code]);
-    const edited = code !== generated.code;
+    const edited = runs && code !== generated.code;
 
     const [copied, setCopied] = useState(false);
     const copy = async () => {
@@ -112,6 +151,12 @@ export const ReactCodePage = () => {
         if (file) setSource({ kind: 'file', file });
     };
 
+    const pickFramework = (next: Framework) => {
+        setFramework(next);
+        // The hook form is React's; elsewhere it's a log file.
+        if (next !== 'react' && form === 'hook') setForm('player');
+    };
+
     const pickForm = (next: CodeForm) => {
         setForm(next);
         // The default name follows the form; a name of the reader's own stays.
@@ -128,6 +173,26 @@ export const ReactCodePage = () => {
                 onDragLeave={() => setDragging(false)}
                 onDrop={onDrop}
             >
+                <div className="code-frameworks" role="tablist" aria-label="The code's framework">
+                    {FRAMEWORKS.map(({ id, label }) => (
+                        <button
+                            key={id}
+                            type="button"
+                            role="tab"
+                            aria-selected={framework === id}
+                            className={framework === id ? 'active' : undefined}
+                            onClick={() => pickFramework(id)}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                {!runs && (
+                    <p className="hint" role="note">
+                        The {FRAMEWORKS.find((f) => f.id === framework)!.label} code is shown, not run: the preview is the same player in plain HTML, with the
+                        same options.
+                    </p>
+                )}
                 {live && !SESSIONS_ENABLED ? (
                     <div className="code-note" role="note">
                         <strong>The live form reads sessions from @conversationjs/server,</strong> and this dev server isn't serving them. Start it with{' '}
@@ -136,7 +201,11 @@ export const ReactCodePage = () => {
                         <code>CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions</code>.
                     </div>
                 ) : log ? (
-                    <CodePreview code={code} files={files} filesRevision={filesRevision} bridge={bridge} />
+                    react ? (
+                        <CodePreview code={code} files={files} filesRevision={filesRevision} bridge={bridge} />
+                    ) : (
+                        <HtmlPreview html={previewHtml ?? code} files={files} filesRevision={filesRevision} bridge={bridge} />
+                    )
                 ) : (
                     <p className="hint">Reading the log…</p>
                 )}
@@ -160,14 +229,31 @@ export const ReactCodePage = () => {
                         </a>
                     </span>
                 </div>
-                <CodeEditor ref={editor} initial={generated.code} onChange={setCode} label={`The code of ${generated.fileName}`} />
+                <CodeEditor
+                    ref={editor}
+                    initial={generated.code}
+                    onChange={setCode}
+                    label={`The code of ${generated.fileName}`}
+                    language={framework === 'react' || framework === 'angular' ? 'tsx' : 'html'}
+                    readOnly={!runs}
+                />
                 <div className="code-steps">
-                    <code>{generated.install}</code>
+                    {generated.install ? (
+                        <code>{generated.install}</code>
+                    ) : (
+                        <span className="hint">No install: the script tag loads the element from jsDelivr (release line {CDN_VERSION}).</span>
+                    )}
+                    {setup && (
+                        <div className="code-setup">
+                            <span className="hint">Once, in {setup.file}:</span>
+                            <pre>{setup.code}</pre>
+                        </div>
+                    )}
                     {generated.logFile && (
                         <span className="hint">
                             Put the log at{' '}
                             <code>{generated.logFile.relativeTo === 'public' ? `public/${generated.logFile.path}` : generated.logFile.path}</code>
-                            {generated.logFile.relativeTo === 'component'
+                            {'relativeTo' in generated.logFile && generated.logFile.relativeTo === 'component'
                                 ? `, next to ${generated.fileName} (Vite reads it with ?raw)`
                                 : ' (the site serves it)'}
                             , and mask its secrets first: <code>npx conversationjs-redact</code>.
@@ -206,8 +292,14 @@ export const ReactCodePage = () => {
                     <label>
                         Form
                         <select value={form} onChange={(e) => pickForm(e.target.value as CodeForm)}>
-                            <option value="player">TranscriptPlayer</option>
-                            <option value="hook">hook + Terminal</option>
+                            {react ? (
+                                <>
+                                    <option value="player">TranscriptPlayer</option>
+                                    <option value="hook">hook + Terminal</option>
+                                </>
+                            ) : (
+                                <option value="player">a log file</option>
+                            )}
                             <option value="live">live session</option>
                         </select>
                     </label>
@@ -216,7 +308,7 @@ export const ReactCodePage = () => {
                             Session id
                             <input value={session} placeholder="the newest" onChange={(e) => setSession(e.target.value)} />
                         </label>
-                    ) : (
+                    ) : react ? (
                         <label>
                             The log
                             <select value={load} onChange={(e) => setLoad(e.target.value as LogLoading)}>
@@ -224,17 +316,23 @@ export const ReactCodePage = () => {
                                 <option value="import">bundled (?raw)</option>
                             </select>
                         </label>
-                    )}
+                    ) : framework === 'html' ? (
+                        <label className="check">
+                            <input type="checkbox" checked={cdn} onChange={(e) => setCdn(e.target.checked)} /> From the CDN
+                        </label>
+                    ) : null}
                     {!live && (
                         <label>
                             Folder
                             <input value={folder} onChange={(e) => setFolder(e.target.value)} />
                         </label>
                     )}
-                    <label>
-                        Component
-                        <input value={name} aria-invalid={!IDENTIFIER.test(name)} onChange={(e) => setName(e.target.value)} />
-                    </label>
+                    {framework !== 'html' && (
+                        <label>
+                            Component
+                            <input value={name} aria-invalid={!IDENTIFIER.test(name)} onChange={(e) => setName(e.target.value)} />
+                        </label>
+                    )}
                 </div>
 
                 <h2>What to show</h2>

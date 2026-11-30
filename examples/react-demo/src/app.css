@@ -575,3 +575,24 @@ a.button {
     font-size: 12px;
     color: var(--muted);
 }
+.code-frameworks {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.code-frameworks button.active {
+    border-color: var(--accent);
+    color: var(--text);
+}
+.code-setup pre {
+    margin: 4px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    overflow-x: auto;
+}
+.html-preview conversation-player {
+    display: block;
+}

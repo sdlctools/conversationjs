@@ -7,6 +7,8 @@
             "@conversationjs/core/code-layout": ["../../packages/core/src/code-layout.ts"],
             "@conversationjs/react": ["../../packages/react/src/index.ts"],
             "@conversationjs/react/code": ["../../packages/react/src/code/index.ts"],
+      "@conversationjs/element/class": ["../../packages/element/src/class.ts"],
+      "@conversationjs/element/code": ["../../packages/element/src/code/index.ts"],
             "@conversationjs/export": ["../../packages/export/src/index.ts"],
             "@conversationjs/redact": ["../../packages/redact/src/index.ts"]
         }

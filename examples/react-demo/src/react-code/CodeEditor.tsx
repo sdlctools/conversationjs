@@ -1,7 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { basicSetup } from 'codemirror';
 import { javascript } from '@codemirror/lang-javascript';
-import { Annotation } from '@codemirror/state';
+import { html } from '@codemirror/lang-html';
+import { Annotation, Compartment, EditorState } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { EditorView } from '@codemirror/view';
 
@@ -21,13 +22,26 @@ export interface CodeEditorProps {
     onChange(code: string, by: 'reader' | 'page'): void;
     /** The accessible name of the editor. */
     label: string;
+    /** TSX (default) or HTML (HTML, Vue and Svelte files). */
+    language?: 'tsx' | 'html';
+    /** Shown, not edited (code the page can't run). */
+    readOnly?: boolean;
 }
+
+const languageOf = (language: 'tsx' | 'html') => (language === 'html' ? html() : javascript({ jsx: true, typescript: true }));
+const readOnlyOf = (readOnly: boolean) => [EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)];
 
 const ByPage = Annotation.define<boolean>();
 
-export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor({ initial, onChange, label }, ref) {
+export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor(
+    { initial, onChange, label, language = 'tsx', readOnly = false },
+    ref,
+) {
     const host = useRef<HTMLDivElement>(null);
     const view = useRef<EditorView | null>(null);
+    // The parts that change after the editor is made: its language and whether it can be edited.
+    const languagePart = useRef(new Compartment());
+    const readOnlyPart = useRef(new Compartment());
     const changed = useRef(onChange);
     changed.current = onChange;
 
@@ -37,7 +51,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
             parent: host.current!,
             extensions: [
                 basicSetup,
-                javascript({ jsx: true, typescript: true }),
+                languagePart.current.of(languageOf(language)),
+                readOnlyPart.current.of(readOnlyOf(readOnly)),
                 oneDark,
                 EditorView.contentAttributes.of({ 'aria-label': label }),
                 EditorView.updateListener.of((update) => {
@@ -51,6 +66,10 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         return () => editor.destroy();
         // The editor is made once; later code arrives through `replace`.
     }, []);
+
+    useEffect(() => {
+        view.current?.dispatch({ effects: [languagePart.current.reconfigure(languageOf(language)), readOnlyPart.current.reconfigure(readOnlyOf(readOnly))] });
+    }, [language, readOnly]);
 
     useImperativeHandle(
         ref,
