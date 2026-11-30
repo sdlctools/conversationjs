@@ -14,3 +14,17 @@ export { createCanvasRenderer, createPlatformGlyph, type CanvasLike, type Canvas
 export { createArabicShaper, type WordShaper } from './render/shaper';
 export { buildPalette, LEVELS, type Palette, type Rgb } from './render/palette';
 export { rasterize } from './render/raster';
+export {
+    openPlayback,
+    frameKeys,
+    planSegments,
+    encodeSegment,
+    assembleGif,
+    samplePalette,
+    encodeGif,
+    type Playback,
+    type PlaybackOptions,
+    type FrameRenderer,
+    type SegmentResult,
+} from './frames';
+export { gifHeader, gifFrame, GIF_TRAILER, concat, quantizePalette, createIndexer, type Rect } from './gif';
