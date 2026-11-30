@@ -190,7 +190,9 @@ What to check, and how:
   in the export alike. Lines then start at the right edge and grow leftwards from it; gutters, indents and the prompt
   box are mirrored; English lines are right-aligned. The bidi step takes the base direction from the option
   (`getEmbeddingLevels(text, dir)`), and everything after it (word forming, shaping, the reorder of each row) is
-  unchanged.
+  unchanged. For sessions that mix English and Arabic, **`dir: 'auto'`** decides line by line from each line's first
+  strong character (UAX #9, P2–P3), as HTML's `dir="auto"`: Arabic lines start at the right, English lines at the
+  left, in the same frame.
 - **The cursor** of an Arabic prompt is drawn at the right end of the text; it belongs at the left (the logical end).
   With `dir: 'rtl'` the prompt box starts at the right and the cursor follows the text's logical end.
 - **Bold and italic Arabic** are drawn in the regular weight (Noto Sans Arabic Regular is the only Arabic fallback

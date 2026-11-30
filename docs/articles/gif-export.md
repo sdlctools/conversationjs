@@ -460,8 +460,9 @@ Decided:
    the layout, with bidirectional text and wide characters.
 
 7. **Arabic is drawn properly:** words shaped by HarfBuzz in the atlas, by the platform in the canvas renderer.
-8. **The direction is an option:** `dir: 'ltr' | 'rtl'`, on the page's `Terminal` and the export alike; with `'rtl'`
-   the whole terminal is mirrored, as an RTL page, so mostly Arabic sessions read and stream from the right.
+8. **The direction is an option:** `dir: 'ltr' | 'rtl' | 'auto'`, on the page's `Terminal` and the export alike.
+   `'rtl'` mirrors the whole terminal, as an RTL page; `'auto'` decides line by line, so Arabic lines start at the
+   right and English lines at the left in the same session.
 
 The work is split into six parts: the themes as data (CVJ-39), the renderer (CVJ-40), the encoder (CVJ-41), the
 command line (CVJ-42), the browser part (CVJ-43), and the example app's "Export GIF" page (CVJ-44). The first three
