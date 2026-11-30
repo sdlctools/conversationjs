@@ -34,6 +34,11 @@ export interface UseTranscriptPlayerOptions extends PlayerOptions {
      * far, settled (default `'respect'`).
      */
     reducedMotion?: 'respect' | 'ignore';
+    /**
+     * Start from this point of the replay, in ms of playback (`position`'s unit), once the log has that much
+     * (default 0). Restarting, and looping, go back to the beginning.
+     */
+    startAt?: number;
 }
 
 export type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'waiting' | 'ended' | 'error';
@@ -103,6 +108,7 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
         autoPlay = TRANSCRIPT_PLAYER_HOOK_DEFAULTS.autoPlay,
         reducedMotion: motionPolicy = TRANSCRIPT_PLAYER_HOOK_DEFAULTS.reducedMotion,
         speed: initialSpeed = PLAYER_DEFAULTS.speed,
+        startAt = TRANSCRIPT_PLAYER_HOOK_DEFAULTS.startAt,
         ...playerOptions
     } = options;
     const prefersReduced = usePrefersReducedMotion();
@@ -138,9 +144,15 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
             return undefined;
         }
         const next = new Player({ history, showThinking, loop, maxLag, timing, limits, tools, verbs, doneVerbs, stats, speed: speedRef.current });
+        // Where to start, until the log has reached it (or ended short of it).
+        let start = startAt > 0 ? startAt : undefined;
         const unsubscribe = next.subscribe(() => {
             if (followHead.current) {
                 next.seek(Math.max(0, next.duration - 1));
+                show(next);
+            } else if (start !== undefined && (next.duration > start || next.isEnded)) {
+                next.seek(Math.min(start, Math.max(0, next.duration - 1)));
+                start = undefined;
                 show(next);
             }
             setRevision((value) => value + 1);
@@ -153,7 +165,7 @@ export const useTranscriptPlayer = (source: SourceInput, options: UseTranscriptP
             unsubscribe();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- timing and limits are compared by value
-    }, [resolved, history, showThinking, loop, maxLag, timingKey, limitsKey, statsKey, tools, verbs, doneVerbs, show]);
+    }, [resolved, history, showThinking, loop, maxLag, timingKey, limitsKey, statsKey, tools, verbs, doneVerbs, startAt, show]);
 
     // A changed `speed` option wins over `setSpeed`.
     useEffect(() => setSpeedState(initialSpeed), [initialSpeed]);

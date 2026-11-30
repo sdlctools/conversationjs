@@ -33,13 +33,14 @@ const { frame, status, playing, toggle, seek, position, duration, meta, skipToEn
     showThinking: false,
     autoPlay: true,
     reducedMotion: 'respect', // under prefers-reduced-motion: start paused, showing everything settled
+    startAt: 28_000, // start 0:28 into the replay (ms of playback, `position`'s unit); restart and loop go back to 0
 });
 return <Terminal frame={frame} title={meta.title} scrollback />;
 ```
 
 `source` is a `TranscriptSource` or a log's text. **Keep it in `useMemo`**: a new source, by identity, starts a new
-player, and so do changes to `history`, `showThinking`, `loop`, `maxLag`, `timing`, `limits` or `tools`. `speed`
-applies in place.
+player, and so do changes to `history`, `showThinking`, `loop`, `maxLag`, `timing`, `limits`, `tools` or `startAt`.
+`speed` applies in place.
 
 `status` is one of: `idle`, `loading`, `playing`, `paused`, `waiting` (caught up with a live log), `ended`, `error`.
 
@@ -85,8 +86,13 @@ The same behaviour is available for any growing container: `useFollowOutput(ref,
 
 ## `<TranscriptPlayer source={…} />`
 
-The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button). It takes
-every hook option and every `Terminal` prop, and `labels` for translation. A `ref` gets the controls.
+The hook plus the terminal, with a play/pause button in the title bar (and `showRestart` for a restart button,
+`showSeekBar` for a small seek bar and the time before them). It takes every hook option and every `Terminal` prop, and
+`labels` for translation. A `ref` gets the controls.
+
+```tsx
+<TranscriptPlayer source={source} startAt={28_000} showSeekBar /> // starts at 0:28; the reader can move through it
+```
 
 ## Live sessions
 
