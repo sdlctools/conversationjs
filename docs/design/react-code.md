@@ -1,7 +1,6 @@
 # React code: a session's component code, with a live, editable preview (CVJ-46)
 
-Status: **draft** (2026-11-30). The user's first answers are under "Decisions"; the questions still open are at the end.
-Nothing is built yet.
+Status: **agreed** (2026-11-30); the user's answers are under "Decisions". Building: sub-tasks of CVJ-46.
 
 ## What it is
 
@@ -28,6 +27,13 @@ changed. It could be really cool if we can change the component code and it will
 3. **The generator is published,** so any site (a docs site, a landing page) can offer "get the code".
 4. **Three forms:** `TranscriptPlayer` (one component), `useTranscriptPlayer` + `Terminal` (your own controls), and a
    live session (`useLiveSession`, read from `@conversationjs/server`).
+5. **The sub-tasks merge into `feature/CVJ-46-react-code` without asking,** each when it's done and checked, as for
+   CVJ-37; the user reviews the whole at the end.
+6. **The editor is CodeMirror 6,** in the example app only.
+7. **An option changed after hand edits regenerates the code** as one undoable edit (Ctrl+Z brings the edits back),
+   with a note that the code was edited.
+8. **The live form's preview, without the dev server's sessions,** says so and how to start them; it doesn't fake a
+   live session.
 
 ## Proposed design
 
@@ -156,22 +162,19 @@ In the example app, not published (see the open questions):
 
 ## Proposed split into issues
 
-Sub-tasks of CVJ-46, each on `feature/CVJ-n-…` merged into `feature/CVJ-46-react-code`:
+Created in Jira 2026-11-30 as sub-tasks of CVJ-46, each on `feature/CVJ-n-…` merged into `feature/CVJ-46-react-code`:
 
-1. **The defaults as constants and the generator**, `@conversationjs/react/code`, with the typecheck test.
-2. **The preview's runner:** compile, the import table, virtual files, the error boundary; with the jsdom test.
-3. **The page:** options, editor, preview, copy and download, `#react`; checked in Chrome.
+1. **CVJ-47: the defaults as constants and the generator**, `@conversationjs/react/code`, with the typecheck test.
+2. **CVJ-48: the preview's runner:** compile, the import table, virtual files, the error boundary; with the jsdom test.
+3. **CVJ-49: the page:** options, editor, preview, copy and download, `#react`; checked in Chrome.
 
 Then the docs: the react README's "Get the code" section, `ARCHITECTURE.md`.
 
 ## Open questions (for the user)
 
-1. **The sub-tasks' branches:** as for CVJ-37 (each merged into `feature/CVJ-46-react-code` when it's done and checked,
-   and you review the whole at the end), or each one waiting for your approval?
-2. **The editor:** CodeMirror 6 (highlighting, undo, about 150 KB in the example app only), or a plain `<textarea>`?
-3. **Options after hand edits:** regenerate as one undoable edit (proposed above), or lock the options until "Reset to
-   the options"?
-4. **The live form's preview without the dev server's sessions:** a note saying how to start them (proposed above), or
-   play the loaded log as if it were live?
-5. **The runner, published later?** Proposed: it stays in the example app for now; it can move to a package if a docs
-   site wants the whole playground and not only the code.
+1. ~~The sub-tasks' branches~~ Answered: as for CVJ-37 (decision 5).
+2. ~~The editor~~ Answered: CodeMirror 6 (decision 6).
+3. ~~Options after hand edits~~ Answered: regenerate as one undoable edit (decision 7).
+4. ~~The live form's preview~~ Answered: a note saying how to start the sessions (decision 8).
+5. **The runner, published later?** For now it stays in the example app; it can move to a package if a docs site wants
+   the whole playground and not only the code. Not blocking.
