@@ -541,10 +541,37 @@ a.button {
 .settings input[aria-invalid='true'] {
     border-color: #d9534f;
 }
-.settings label.wide {
-    grid-column: 1 / -1;
+.preview-transport {
+    display: grid;
+    gap: 8px;
 }
-.settings input[type='range'] {
-    accent-color: var(--accent);
+.preview-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.preview-buttons button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
     padding: 0;
+}
+.preview-buttons .time {
+    margin-left: auto;
+}
+.preview-transport input[type='range'] {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: var(--accent);
+}
+.preview-start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
 }

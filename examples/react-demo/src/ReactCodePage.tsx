@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { reactCode, type CodeForm, type CodeProps, type LogLoading } from '@conversationjs/react/code';
-import { formatClock, Player, type HistoryMode } from '@conversationjs/react';
+import type { HistoryMode } from '@conversationjs/react';
 import { CodeEditor, type CodeEditorHandle } from './react-code/CodeEditor';
+import { PreviewBridge } from './react-code/bridge';
 import { CodePreview } from './react-code/CodePreview';
+import { PreviewTransport } from './react-code/PreviewTransport';
 import { VirtualFiles } from './react-code/runner';
 
 /*
@@ -34,15 +36,6 @@ const HISTORY: { label: string; value: HistoryMode }[] = [
 
 const IDENTIFIER = /^[A-Z][A-Za-z0-9_]*$/;
 
-/** How long the log plays with these options, in ms: the range of "Start at". */
-const durationOf = (text: string, history: HistoryMode, showThinking: boolean): number => {
-    const player = new Player({ history, showThinking, loop: false });
-    player.write(text, { history: true });
-    player.historyEnd();
-    player.end();
-    return player.duration;
-};
-
 export const ReactCodePage = () => {
     const [source, setSource] = useState<Source>({ kind: 'sample' });
     const [log, setLog] = useState<{ text: string; id: string } | null>(null);
@@ -73,6 +66,10 @@ export const ReactCodePage = () => {
         [form, load, logPath, props, componentName, session],
     );
 
+    // The page's link to the preview's player; a new log starts the preview as its code says.
+    const bridge = useMemo(() => new PreviewBridge(), []);
+    useEffect(() => bridge.forget(), [bridge, log]);
+
     // The page's files: the log, under the path the code names.
     const files = useMemo(() => new VirtualFiles(), []);
     const [filesRevision, setFilesRevision] = useState(0);
@@ -100,7 +97,7 @@ export const ReactCodePage = () => {
 
     const set = <K extends keyof CodeProps>(key: K, value: CodeProps[K]) => setProps((current) => ({ ...current, [key]: value }));
     const check = (
-        key: 'loop' | 'chrome' | 'scrollback' | 'showTokens' | 'expandable' | 'autoPlay' | 'showThinking' | 'showRestart' | 'showSeekBar',
+        key: 'loop' | 'chrome' | 'scrollback' | 'showTokens' | 'expandable' | 'autoPlay' | 'showThinking' | 'showRestart',
         label: string,
         initial: boolean,
     ) => (
@@ -123,8 +120,6 @@ export const ReactCodePage = () => {
 
     const live = form === 'live';
     const history = props.history ?? (live ? 1 : 'animate');
-    const duration = useMemo(() => (log ? durationOf(log.text, history, props.showThinking ?? false) : 0), [log, history, props.showThinking]);
-    const startAt = Math.min(props.startAt ?? 0, duration);
     return (
         <main className="app-main">
             <section
@@ -141,7 +136,7 @@ export const ReactCodePage = () => {
                         <code>CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions</code>.
                     </div>
                 ) : log ? (
-                    <CodePreview code={code} files={files} filesRevision={filesRevision} />
+                    <CodePreview code={code} files={files} filesRevision={filesRevision} bridge={bridge} />
                 ) : (
                     <p className="hint">Reading the log…</p>
                 )}
@@ -197,6 +192,14 @@ export const ReactCodePage = () => {
                     </label>
                     <p className="hint">The log stays in this browser. The code names it by its session id{log ? `, ${log.id}` : ''}.</p>
                 </div>
+
+                <h2>Preview</h2>
+                <PreviewTransport
+                    bridge={bridge}
+                    startAt={props.startAt ?? 0}
+                    onStartAt={(ms) => set('startAt', ms || undefined)}
+                    {...(live && !SESSIONS_ENABLED && { idle: 'The live form has no preview without the dev server’s sessions (see the note).' })}
+                />
 
                 <h2>The code</h2>
                 <div className="settings">
@@ -260,21 +263,6 @@ export const ReactCodePage = () => {
                     {check('autoPlay', 'Play at once', true)}
                     {check('showThinking', 'Thinking', false)}
                     {check('showRestart', 'Restart button', false)}
-                    {check('showSeekBar', 'Seek bar', false)}
-                    {!live && (
-                        <label className="wide">
-                            Start at {formatClock(startAt)} of {formatClock(duration)}
-                            <input
-                                type="range"
-                                min={0}
-                                max={Math.max(1, duration)}
-                                step={100}
-                                value={startAt}
-                                disabled={duration === 0}
-                                onChange={(e) => set('startAt', Number(e.target.value))}
-                            />
-                        </label>
-                    )}
                 </div>
 
                 <h2>How it looks</h2>
