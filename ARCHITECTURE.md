@@ -58,8 +58,8 @@ All the packages are ESM only, typed, built with tsdown, and checked with publin
 
 ```
 packages/
-  core/src     parser.ts player.ts tools.ts text.ts stats.ts pricing.ts sources.ts script.ts protocol.ts client.ts types.ts
-  react/src    useTranscriptPlayer.ts Terminal.tsx TranscriptPlayer.tsx useFollowOutput.ts useConversationStats.ts useLive.ts styles.css
+  core/src     parser.ts player.ts tools.ts text.ts stats.ts pricing.ts sources.ts script.ts protocol.ts client.ts types.ts theme.ts terminal.css
+  react/src    useTranscriptPlayer.ts Terminal.tsx TranscriptPlayer.tsx useFollowOutput.ts useConversationStats.ts useLive.ts
                defaults.ts code/ (reactCode, the layout printer)
   server/src   claude-home.ts log-info.ts catalog.ts tail.ts turn-index.ts hub.ts flow.ts access.ts http.ts websocket.ts server.ts cli.ts
   redact/src   rules.ts redactor.ts cli.ts bin.ts
@@ -242,6 +242,8 @@ flowchart TB
 - **Expanding:** a click on a tool call (or its "… +N lines") swaps in its `expand()` lines. Ctrl+O toggles all of
   them; the browser's own Ctrl+O is taken over only while the terminal has focus.
 - **Theming** is a stylesheet (`@conversationjs/react/styles.css`) with `--cvj-*` custom properties, dark and light.
+  Its source is core's `terminal.css` (`@conversationjs/core/terminal.css`), shared with the Web Component; react's
+  build copies it.
   The bundle starts with `'use client'`.
 - **The code generator** (`@conversationjs/react/code`, `reactCode()`) writes the React code that shows a session:
   `TranscriptPlayer`, the hook with a `Terminal`, or a live session, the log by `fromUrl` or a bundled import. It reads

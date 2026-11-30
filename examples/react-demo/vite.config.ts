@@ -21,7 +21,7 @@ export default defineConfig(({ command, mode }) => {
             alias: process.env.USE_DIST
                 ? []
                 : [
-                      { find: /^@conversationjs\/react\/styles\.css$/, replacement: src('../../packages/react/src/styles.css') },
+                      { find: /^@conversationjs\/react\/styles\.css$/, replacement: src('../../packages/core/src/terminal.css') },
                       { find: /^@conversationjs\/react$/, replacement: src('../../packages/react/src/index.ts') },
                       { find: /^@conversationjs\/react\/code$/, replacement: src('../../packages/react/src/code/index.ts') },
                       { find: /^@conversationjs\/core$/, replacement: src('../../packages/core/src/index.ts') },

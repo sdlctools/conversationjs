@@ -1,5 +1,6 @@
 /*
-  @conversationjs/react — the terminal's look.
+  The terminal's look, shared by its renderers: @conversationjs/react ships it as `styles.css`, and
+  @conversationjs/element adopts it into its shadow root. Here as `@conversationjs/core/terminal.css`.
 
   Theme it with custom properties on `.cvj-terminal` (or any ancestor):
 
