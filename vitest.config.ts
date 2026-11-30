@@ -18,6 +18,10 @@ export default defineConfig({
             },
             {
                 resolve: { alias: { '@conversationjs/core': coreSource } },
+                test: { name: 'export', root: 'packages/export', environment: 'node', include: ['test/**/*.test.ts'], testTimeout: 30_000 },
+            },
+            {
+                resolve: { alias: { '@conversationjs/core': coreSource } },
                 test: { name: 'react', root: 'packages/react', environment: 'jsdom', include: ['test/**/*.test.tsx'], setupFiles: ['test/setup.ts'] },
             },
         ],

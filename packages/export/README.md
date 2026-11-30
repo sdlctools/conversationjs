@@ -1,0 +1,32 @@
+# @conversationjs/export
+
+A Claude Code session as an animated GIF: the same frames as the conversationjs `Terminal`, in the browser or on
+the command line. Unicode, right-to-left text (`dir: 'ltr' | 'rtl' | 'auto'`) and Arabic shaping included.
+
+> Under construction (CVJ-37). This release has the layout and the renderers; the encoder, the `exportGif()` API
+> for browsers and the `conversationjs-export` command follow. Design: `docs/design/export.md`.
+
+## How it draws
+
+1. **Layout** — `createLayout()` and `frameOps(frame, layout)` turn a player `Frame` into drawing operations on a
+   grid of cells: grapheme clusters 0–2 cells wide, the bidirectional algorithm per line, mirrored lines under
+   `dir: 'rtl'` (or line by line under `'auto'`), Arabic words merged for shaping, wrapping at spaces.
+2. **Rendering**, either:
+    - `createAtlasRenderer(layout, { theme, fonts, fallbacks, platformGlyph?, shaper? })` (the default): glyphs
+      rasterized once from font files by plain TypeScript, frames written as palette indices. The same bytes on every
+      platform. Glyphs come from box-drawing shapes, the chosen font, the fallback fonts, then the platform's canvas
+      (CJK, colour emoji), then a box.
+    - `createCanvasRenderer(layout, { theme, createCanvas, family })`: the platform's canvas draws the text
+      (`OffscreenCanvas` in a browser, `skia-canvas` in Node). Frames are RGBA.
+3. **Arabic** — `createArabicShaper(fonts)` loads HarfBuzz (WebAssembly) and shapes Arabic words as wholes. Load it
+   only when `hasArabic(text)`. See `docs/guides/arabic.md`.
+
+## Fonts
+
+DejaVu Sans Mono (the default, and the symbols fallback), JetBrains Mono, Noto Sans Hebrew and Noto Sans Arabic are
+bundled in `fonts/` (licences there). `BUNDLED_FONTS` and `FALLBACK_FONTS` give their URLs; `loadBundledFonts(name,
+read)` loads a family and the fallbacks with the platform's reader. A user's own font is any TTF or OTF, one file
+per style.
+
+In Vite, keep the package out of dependency pre-bundling, so its font and WebAssembly files are found next to it:
+`optimizeDeps: { exclude: ['@conversationjs/export', 'harfbuzzjs'] }`.
