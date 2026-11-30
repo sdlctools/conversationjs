@@ -1,0 +1,61 @@
+{
+    "name": "@conversationjs/export",
+    "version": "0.1.0",
+    "description": "Export a Claude Code session as an animated GIF, in the browser or on the command line: the same frames as the conversationjs Terminal, Unicode and right-to-left text included.",
+    "keywords": [
+        "claude",
+        "claude-code",
+        "transcript",
+        "gif",
+        "export",
+        "terminal"
+    ],
+    "license": "MIT",
+    "author": "Valentin Kantor <kantorvv@gmail.com>",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sdlctools/conversationjs.git",
+        "directory": "packages/export"
+    },
+    "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/export#readme",
+    "bugs": {
+        "url": "https://github.com/sdlctools/conversationjs/issues"
+    },
+    "type": "module",
+    "sideEffects": false,
+    "engines": {
+        "node": ">=24"
+    },
+    "files": [
+        "dist",
+        "fonts",
+        "README.md",
+        "LICENSE"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./fonts/*": "./fonts/*",
+        "./package.json": "./package.json"
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "scripts": {
+        "build": "tsdown",
+        "typecheck": "tsc -p .",
+        "prepublishOnly": "npm run build"
+    },
+    "dependencies": {
+        "@conversationjs/core": "0.1.0",
+        "bidi-js": "^1.1.0",
+        "get-east-asian-width": "^1.7.0",
+        "gifenc": "^1.0.3",
+        "harfbuzzjs": "^1.6.4",
+        "opentype.js": "^2.0.0"
+    },
+    "publishConfig": {
+        "access": "public"
+    }
+}

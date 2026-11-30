@@ -138,7 +138,11 @@ browser Worker.
 ## Implementation checklist (CVJ-40)
 
 - [ ] Split text into **grapheme clusters** (`Intl.Segmenter`); a letter and its marks are one cluster.
-- [ ] Keep **ZWJ and ZWNJ** until words are formed (they are zero-width, so drop them only after).
+- [ ] Keep **ZWJ and ZWNJ** until words are formed (they are zero-width, so drop them only after). Note that
+      `Intl.Segmenter` attaches them to the cluster _before_ them (they extend graphemes): `ی‌` is one cluster. A
+      strategy that looks at clusters (A) must check for a joiner inside the cluster, not only for a joiner cluster;
+      HarfBuzz sees the word's text and needs nothing special. (Found while building CVJ-40: the trial's check had
+      split text by code point and missed it.)
 - [ ] Resolve **bidi levels on each logical line** with a left-to-right base (as the DOM `Terminal`), using a full
       UAX #9 implementation (bidi-js, MIT); reorder each wrapped row; mirror brackets in right-to-left runs.
 - [ ] Form **Arabic words**: maximal runs of Arabic-script letters, their marks, tatweel, ZWJ/ZWNJ, plus Arabic
