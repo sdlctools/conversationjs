@@ -32,6 +32,9 @@ describe('rasterizer', () => {
     it("covers a square's area exactly, and half of a pixel-straddling edge", () => {
         const cov = rasterize([rect(2, 2, 4, 3)], 10, 10);
         expect(cov.reduce((n, v) => n + v, 0)).toBeCloseTo(12, 5);
+        // A shape reaching the right edge keeps its last column (box-drawing lines join across cells).
+        expect([...rasterize([rect(0, 1, 4, 1)], 4, 3)]).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]);
+        expect([...rasterize([rect(-2, 0, 9, 2)], 4, 2)].every((v) => v === 1)).toBe(true);
         const half = rasterize([rect(1.5, 0, 2, 1)], 5, 1);
         expect([...half].map((v) => +v.toFixed(2))).toEqual([0, 0.5, 1, 0.5, 0]);
     });
@@ -56,7 +59,7 @@ describe('atlas renderer', () => {
         expect(a).toHaveLength(layout.width * layout.height);
         expect(hash(a)).toBe(hash(draw()));
         // Locks the output: a change here is a change to every GIF.
-        expect(hash(a)).toMatchInlineSnapshot(`"d0506a7b"`);
+        expect(hash(a)).toMatchInlineSnapshot(`"d5cc0a81"`);
     });
 
     it('finds Hebrew and the symbols in the fallback fonts; without a platform canvas, CJK and emoji are boxes', () => {
@@ -91,7 +94,7 @@ describe('atlas renderer', () => {
         expect(a.stats.boxes).toBe(0);
         expect(a.stats.words).toBeGreaterThanOrEqual(12);
         expect(hash(a.px)).toBe(hash(draw().px));
-        expect(hash(a.px)).toMatchInlineSnapshot(`"c2e74493"`);
+        expect(hash(a.px)).toMatchInlineSnapshot(`"1d958825"`);
     });
 
     it('draws the light theme with its own palette', () => {

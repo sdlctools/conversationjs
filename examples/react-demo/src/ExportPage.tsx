@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from 'react';
 import { useGifExport, type GifExportState } from '@conversationjs/react';
 import { redactLog, type RuleCount } from '@conversationjs/redact';
+import { ExportPreview } from './ExportPreview';
 
 /*
   Export GIF: a session log → an animated GIF, in the browser (nothing is uploaded). The options are the export's
@@ -106,14 +107,15 @@ export const ExportPage = () => {
                         </figcaption>
                     </figure>
                 ) : (
-                    <div className="export-empty">
-                        <p>
-                            <strong>Export a session as an animated GIF</strong>, drawn as the terminal shows it. Everything happens in this browser: the log is
-                            never uploaded.
-                        </p>
-                        <p className="hint">Drop a session log (.jsonl) here, or pick one on the right.</p>
+                    <>
+                        <ExportPreview
+                            options={{ renderer, dir, theme, font, fontSize, cols, rows, chrome: titleBar, title: `${name} — claude` }}
+                            source={source.kind === 'sample' ? 'sample-session.jsonl' : source.file.name}
+                            onFile={(file) => setSource({ kind: 'file', file })}
+                        />
+                        <p className="hint">Everything happens in this browser: the log is never uploaded. The terminal above is drawn as the GIF will be.</p>
                         <Status state={state} />
-                    </div>
+                    </>
                 )}
                 <div className="transport">
                     {running ? (

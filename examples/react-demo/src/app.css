@@ -399,11 +399,6 @@ button.link {
     outline: 2px dashed var(--accent, #d77757);
     outline-offset: 4px;
 }
-.export-empty {
-    padding: 32px 24px;
-    border: 1px dashed rgba(127, 127, 127, 0.4);
-    border-radius: 12px;
-}
 .export-result {
     margin: 0;
 }
@@ -432,4 +427,33 @@ a.button {
     display: inline-block;
     text-decoration: none;
     justify-self: start;
+}
+.export-preview-wrap {
+    /* Drawn at its real size, as the GIF will be: wider than the column, it scrolls. */
+    overflow-x: auto;
+    padding: 4px;
+    margin: -4px;
+}
+.export-preview {
+    display: inline-block;
+    cursor: pointer;
+    border-radius: 12px;
+    outline-offset: 4px;
+}
+.export-preview canvas {
+    display: block;
+    max-width: none;
+    border-radius: 12px;
+}
+.export-preview:hover canvas,
+.export-preview:focus-visible canvas,
+.export-stage.is-dragging .export-preview canvas {
+    box-shadow: 0 0 0 2px var(--accent, #d77757);
+}
+.export-preview-size {
+    display: block;
+    text-align: end;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--muted);
 }
