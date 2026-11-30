@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type DragEvent } from 'react';
 import { StatsPanel } from './StatsPanel';
+import { ExportPage } from './ExportPage';
 import {
     fromEventSource,
     useLiveSessions,
@@ -114,6 +115,13 @@ export const App = () => {
     const [scrollback, setScrollback] = useState(true);
     const [rows, setRows] = useState(22);
     const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+    const [dir, setDir] = useState<'ltr' | 'rtl' | 'auto'>('ltr');
+    const [view, setView] = useState(() => (typeof location !== 'undefined' && location.hash === '#export' ? 'export' : 'player'));
+    useEffect(() => {
+        const onHash = () => setView(location.hash === '#export' ? 'export' : 'player');
+        window.addEventListener('hashchange', onHash);
+        return () => window.removeEventListener('hashchange', onHash);
+    }, []);
     const [url, setUrl] = useState('');
     const [followUrl, setFollowUrl] = useState(false);
     const [dragging, setDragging] = useState(false);
@@ -158,231 +166,256 @@ export const App = () => {
                     conversation<span>js</span>
                 </h1>
                 <p>Claude Code session logs, replayed as a live terminal — a finished session, or one still being written.</p>
+                <nav className="views">
+                    <a href="#" className={view === 'player' ? 'active' : undefined}>
+                        Player
+                    </a>
+                    <a href="#export" className={view === 'export' ? 'active' : undefined}>
+                        Export GIF
+                    </a>
+                </nav>
             </header>
 
-            <main className="app-main">
-                <section
-                    className="stage"
-                    onDragOver={(event) => (event.preventDefault(), setDragging(true))}
-                    onDragLeave={() => setDragging(false)}
-                    onDrop={onDrop}
-                >
-                    <Terminal
-                        frame={frame}
-                        title={labelFor(choice)}
-                        rows={rows}
-                        scrollback={scrollback}
-                        theme={theme}
-                        className={dragging ? 'is-dragging' : undefined}
-                    />
-
-                    <div className="transport">
-                        <button type="button" onClick={controls.toggle} className="primary">
-                            {controls.playing ? 'Pause' : 'Play'}
-                        </button>
-                        <button type="button" onClick={controls.restart}>
-                            Restart
-                        </button>
-                        <button type="button" onClick={controls.skipToEnd}>
-                            Skip to now
-                        </button>
-                        <input
-                            type="range"
-                            aria-label="Position"
-                            min={0}
-                            max={Math.max(1, duration)}
-                            value={Math.min(position, duration)}
-                            disabled={!seekable}
-                            onChange={(event) => controls.seek(Number(event.target.value))}
-                        />
-                        <span className="time">
-                            {clock(position)} / {clock(duration)}
-                        </span>
-                        <span className={`chip chip-${status}`}>
-                            {live && status === 'waiting' ? 'live · waiting' : live && status === 'playing' ? 'live' : status}
-                        </span>
-                    </div>
-                    {controls.error !== undefined && <p className="error">{String(controls.error)}</p>}
-                    {controls.stats && <StatsPanel now={controls.stats.now} total={controls.stats.total} />}
-
-                    <dl className="meta">
-                        {meta.title && (
-                            <>
-                                <dt>Title</dt>
-                                <dd>{meta.title}</dd>
-                            </>
-                        )}
-                        {meta.cwd && (
-                            <>
-                                <dt>Directory</dt>
-                                <dd>{meta.cwd}</dd>
-                            </>
-                        )}
-                        {meta.gitBranch && (
-                            <>
-                                <dt>Branch</dt>
-                                <dd>{meta.gitBranch}</dd>
-                            </>
-                        )}
-                        {meta.model && (
-                            <>
-                                <dt>Model</dt>
-                                <dd>{meta.model}</dd>
-                            </>
-                        )}
-                        <dt>Events</dt>
-                        <dd>{controls.player?.events.length ?? 0}</dd>
-                    </dl>
-                </section>
-
-                <aside className="panel">
-                    <h2>Source</h2>
-                    <div className="sources">
-                        <button type="button" className={choice.kind === 'sample' ? 'active' : ''} onClick={() => pick({ kind: 'sample' }, 0)}>
-                            Bundled sample
-                        </button>
-                        <label className="file-button">
-                            Open a .jsonl file…
-                            <input
-                                type="file"
-                                accept=".jsonl,application/x-ndjson,application/json"
-                                onChange={(event) => event.target.files?.[0] && pick({ kind: 'file', file: event.target.files[0] }, 0)}
-                            />
-                        </label>
-                        <button
-                            type="button"
-                            onClick={openToFollow}
-                            disabled={!canFollowFiles}
-                            title={canFollowFiles ? '' : 'Needs the File System Access API (Chrome, Edge)'}
+            {view === 'export' ? (
+                <ExportPage />
+            ) : (
+                <>
+                    <main className="app-main">
+                        <section
+                            className="stage"
+                            onDragOver={(event) => (event.preventDefault(), setDragging(true))}
+                            onDragLeave={() => setDragging(false)}
+                            onDrop={onDrop}
                         >
-                            Follow a file as it grows…
-                        </button>
-                        <p className="hint">…or drop a .jsonl file on the terminal.</p>
-                        <form
-                            className="url-form"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                if (url.trim()) pick({ kind: 'url', url: url.trim(), follow: followUrl }, followUrl ? 1 : 0);
-                            }}
-                        >
-                            <input
-                                type="url"
-                                placeholder="https://…/session.jsonl"
-                                value={url}
-                                onChange={(event) => setUrl(event.target.value)}
-                                aria-label="Log URL"
+                            <Terminal
+                                frame={frame}
+                                title={labelFor(choice)}
+                                rows={rows}
+                                scrollback={scrollback}
+                                theme={theme}
+                                dir={dir}
+                                className={dragging ? 'is-dragging' : undefined}
                             />
-                            <label>
-                                <input type="checkbox" checked={followUrl} onChange={(event) => setFollowUrl(event.target.checked)} /> follow
-                            </label>
-                            <button type="submit">Load</button>
-                        </form>
-                    </div>
 
-                    <h2>
-                        Your Claude Code sessions{' '}
-                        {SESSIONS_ENABLED && (
-                            <span className={`connection connection-${connection}`} data-testid="connection">
-                                {connection === 'open' ? 'live' : connection}
-                            </span>
-                        )}
-                    </h2>
-                    {!SESSIONS_ENABLED && (
-                        <p className="hint" data-testid="sessions-off">
-                            Off. Reading your sessions from <code>~/.claude/projects</code> needs your consent: restart with <code>npm run dev:sessions</code>.
-                            They are then served to this machine only, never in a build.
-                        </p>
-                    )}
-                    {SESSIONS_ENABLED && connection === 'open' && sessions.length === 0 && <p className="hint">No sessions in ~/.claude/projects.</p>}
-                    <ul className="sessions" data-testid="sessions">
-                        {sessions.map((session) => {
-                            const active = choice.kind === 'session' && choice.id === session.id;
-                            return (
-                                <li key={session.id}>
-                                    <button
-                                        type="button"
-                                        className={active ? 'active' : ''}
-                                        data-state={session.state}
-                                        onClick={() => pick({ kind: 'session', id: session.id, title: session.title ?? session.id }, 1)}
-                                    >
-                                        <span className="session-title">
-                                            <span
-                                                className={`state state-${session.state}`}
-                                                title={STATE_LABEL[session.state]}
-                                                aria-label={STATE_LABEL[session.state]}
-                                            />
-                                            {session.title ?? session.id.slice(0, 8)}
-                                            {session.kind === 'headless' && <span className="tag">headless</span>}
-                                        </span>
-                                        <span className="session-sub">
-                                            {(session.cwd ?? session.project).replace(/^\/home\/[^/]+/, '~')} · {ago(session.mtime)} ·{' '}
-                                            {Math.round(session.size / 1024)} KB
-                                        </span>
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                            <div className="transport">
+                                <button type="button" onClick={controls.toggle} className="primary">
+                                    {controls.playing ? 'Pause' : 'Play'}
+                                </button>
+                                <button type="button" onClick={controls.restart}>
+                                    Restart
+                                </button>
+                                <button type="button" onClick={controls.skipToEnd}>
+                                    Skip to now
+                                </button>
+                                <input
+                                    type="range"
+                                    aria-label="Position"
+                                    min={0}
+                                    max={Math.max(1, duration)}
+                                    value={Math.min(position, duration)}
+                                    disabled={!seekable}
+                                    onChange={(event) => controls.seek(Number(event.target.value))}
+                                />
+                                <span className="time">
+                                    {clock(position)} / {clock(duration)}
+                                </span>
+                                <span className={`chip chip-${status}`}>
+                                    {live && status === 'waiting' ? 'live · waiting' : live && status === 'playing' ? 'live' : status}
+                                </span>
+                            </div>
+                            {controls.error !== undefined && <p className="error">{String(controls.error)}</p>}
+                            {controls.stats && <StatsPanel now={controls.stats.now} total={controls.stats.total} />}
 
-                    <h2>Playback</h2>
-                    <div className="settings">
-                        <label>
-                            Speed
-                            <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
-                                {[0.5, 1, 2, 4, 8, 16].map((value) => (
-                                    <option key={value} value={value}>
-                                        {value}×
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            History
-                            <select value={historyIndex} onChange={(event) => setHistoryIndex(Number(event.target.value))}>
-                                {HISTORY_OPTIONS.map((option, index) => (
-                                    <option key={option.label} value={index}>
-                                        {option.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
-                        <label>
-                            Rows
-                            <input type="number" min={6} max={60} value={rows} onChange={(event) => setRows(Number(event.target.value) || 18)} />
-                        </label>
-                        <label className="check">
-                            <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} /> Loop a finished log
-                        </label>
-                        <label className="check">
-                            <input type="checkbox" checked={showThinking} onChange={(event) => setShowThinking(event.target.checked)} /> Show thinking
-                        </label>
-                        <label className="check">
-                            <input type="checkbox" checked={scrollback} onChange={(event) => setScrollback(event.target.checked)} /> Scrollback
-                        </label>
-                        <label className="check">
-                            <input type="checkbox" checked={theme === 'light'} onChange={(event) => setTheme(event.target.checked ? 'light' : 'dark')} /> Light
-                            theme
-                        </label>
-                    </div>
-                </aside>
-            </main>
+                            <dl className="meta">
+                                {meta.title && (
+                                    <>
+                                        <dt>Title</dt>
+                                        <dd>{meta.title}</dd>
+                                    </>
+                                )}
+                                {meta.cwd && (
+                                    <>
+                                        <dt>Directory</dt>
+                                        <dd>{meta.cwd}</dd>
+                                    </>
+                                )}
+                                {meta.gitBranch && (
+                                    <>
+                                        <dt>Branch</dt>
+                                        <dd>{meta.gitBranch}</dd>
+                                    </>
+                                )}
+                                {meta.model && (
+                                    <>
+                                        <dt>Model</dt>
+                                        <dd>{meta.model}</dd>
+                                    </>
+                                )}
+                                <dt>Events</dt>
+                                <dd>{controls.player?.events.length ?? 0}</dd>
+                            </dl>
+                        </section>
 
-            <section className="dropin">
-                <div>
-                    <h2>The drop-in component</h2>
-                    <p>
-                        <code>{'<TranscriptPlayer>'}</code> is the hook and the terminal in one, with a pause button in the title bar. This one replays the
-                        bundled sample in a loop, as on a landing page.
-                    </p>
-                    <pre>{`import { TranscriptPlayer, fromUrl } from '@conversationjs/react';
+                        <aside className="panel">
+                            <h2>Source</h2>
+                            <div className="sources">
+                                <button type="button" className={choice.kind === 'sample' ? 'active' : ''} onClick={() => pick({ kind: 'sample' }, 0)}>
+                                    Bundled sample
+                                </button>
+                                <label className="file-button">
+                                    Open a .jsonl file…
+                                    <input
+                                        type="file"
+                                        accept=".jsonl,application/x-ndjson,application/json"
+                                        onChange={(event) => event.target.files?.[0] && pick({ kind: 'file', file: event.target.files[0] }, 0)}
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={openToFollow}
+                                    disabled={!canFollowFiles}
+                                    title={canFollowFiles ? '' : 'Needs the File System Access API (Chrome, Edge)'}
+                                >
+                                    Follow a file as it grows…
+                                </button>
+                                <p className="hint">…or drop a .jsonl file on the terminal.</p>
+                                <form
+                                    className="url-form"
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        if (url.trim()) pick({ kind: 'url', url: url.trim(), follow: followUrl }, followUrl ? 1 : 0);
+                                    }}
+                                >
+                                    <input
+                                        type="url"
+                                        placeholder="https://…/session.jsonl"
+                                        value={url}
+                                        onChange={(event) => setUrl(event.target.value)}
+                                        aria-label="Log URL"
+                                    />
+                                    <label>
+                                        <input type="checkbox" checked={followUrl} onChange={(event) => setFollowUrl(event.target.checked)} /> follow
+                                    </label>
+                                    <button type="submit">Load</button>
+                                </form>
+                            </div>
+
+                            <h2>
+                                Your Claude Code sessions{' '}
+                                {SESSIONS_ENABLED && (
+                                    <span className={`connection connection-${connection}`} data-testid="connection">
+                                        {connection === 'open' ? 'live' : connection}
+                                    </span>
+                                )}
+                            </h2>
+                            {!SESSIONS_ENABLED && (
+                                <p className="hint" data-testid="sessions-off">
+                                    Off. Reading your sessions from <code>~/.claude/projects</code> needs your consent: restart with{' '}
+                                    <code>npm run dev:sessions</code>. They are then served to this machine only, never in a build.
+                                </p>
+                            )}
+                            {SESSIONS_ENABLED && connection === 'open' && sessions.length === 0 && <p className="hint">No sessions in ~/.claude/projects.</p>}
+                            <ul className="sessions" data-testid="sessions">
+                                {sessions.map((session) => {
+                                    const active = choice.kind === 'session' && choice.id === session.id;
+                                    return (
+                                        <li key={session.id}>
+                                            <button
+                                                type="button"
+                                                className={active ? 'active' : ''}
+                                                data-state={session.state}
+                                                onClick={() => pick({ kind: 'session', id: session.id, title: session.title ?? session.id }, 1)}
+                                            >
+                                                <span className="session-title">
+                                                    <span
+                                                        className={`state state-${session.state}`}
+                                                        title={STATE_LABEL[session.state]}
+                                                        aria-label={STATE_LABEL[session.state]}
+                                                    />
+                                                    {session.title ?? session.id.slice(0, 8)}
+                                                    {session.kind === 'headless' && <span className="tag">headless</span>}
+                                                </span>
+                                                <span className="session-sub">
+                                                    {(session.cwd ?? session.project).replace(/^\/home\/[^/]+/, '~')} · {ago(session.mtime)} ·{' '}
+                                                    {Math.round(session.size / 1024)} KB
+                                                </span>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+
+                            <h2>Playback</h2>
+                            <div className="settings">
+                                <label>
+                                    Speed
+                                    <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+                                        {[0.5, 1, 2, 4, 8, 16].map((value) => (
+                                            <option key={value} value={value}>
+                                                {value}×
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label>
+                                    History
+                                    <select value={historyIndex} onChange={(event) => setHistoryIndex(Number(event.target.value))}>
+                                        {HISTORY_OPTIONS.map((option, index) => (
+                                            <option key={option.label} value={index}>
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label>
+                                    Rows
+                                    <input type="number" min={6} max={60} value={rows} onChange={(event) => setRows(Number(event.target.value) || 18)} />
+                                </label>
+                                <label className="check">
+                                    <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} /> Loop a finished log
+                                </label>
+                                <label className="check">
+                                    <input type="checkbox" checked={showThinking} onChange={(event) => setShowThinking(event.target.checked)} /> Show thinking
+                                </label>
+                                <label className="check">
+                                    <input type="checkbox" checked={scrollback} onChange={(event) => setScrollback(event.target.checked)} /> Scrollback
+                                </label>
+                                <label className="check">
+                                    <input
+                                        type="checkbox"
+                                        checked={theme === 'light'}
+                                        onChange={(event) => setTheme(event.target.checked ? 'light' : 'dark')}
+                                    />{' '}
+                                    Light theme
+                                </label>
+                                <label>
+                                    Direction
+                                    <select value={dir} onChange={(event) => setDir(event.target.value as 'ltr' | 'rtl' | 'auto')}>
+                                        <option value="ltr">left to right</option>
+                                        <option value="rtl">right to left</option>
+                                        <option value="auto">line by line</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </aside>
+                    </main>
+
+                    <section className="dropin">
+                        <div>
+                            <h2>The drop-in component</h2>
+                            <p>
+                                <code>{'<TranscriptPlayer>'}</code> is the hook and the terminal in one, with a pause button in the title bar. This one replays
+                                the bundled sample in a loop, as on a landing page.
+                            </p>
+                            <pre>{`import { TranscriptPlayer, fromUrl } from '@conversationjs/react';
 import '@conversationjs/react/styles.css';
 
 const sample = fromUrl('/sample-session.jsonl');
 
 <TranscriptPlayer source={sample} title="~/stepline — claude"
   rows={14} loop theme="light" />`}</pre>
-                    <h2>Following a live session</h2>
-                    <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
+                            <h2>Following a live session</h2>
+                            <pre>{`// vite.config.ts — off unless you opt in: CONVERSATIONJS_SESSIONS=1 npx vite
 import { conversationsVitePlugin } from '@conversationjs/server';
 plugins: [react(), conversationsVitePlugin()]
 
@@ -391,9 +424,11 @@ const live = useMemo(() =>
   fromEventSource(\`/__conversationjs/v1/sessions/\${id}/stream\`), [id]);
 const { frame } = useTranscriptPlayer(live, { history: 1 });
 return <Terminal frame={frame} />;`}</pre>
-                </div>
-                <TranscriptPlayer source={sample} title="~/stepline — claude" rows={14} loop theme="light" showRestart />
-            </section>
+                        </div>
+                        <TranscriptPlayer source={sample} title="~/stepline — claude" rows={14} loop theme="light" showRestart />
+                    </section>
+                </>
+            )}
         </div>
     );
 };

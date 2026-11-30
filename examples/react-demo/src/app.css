@@ -66,7 +66,8 @@ body {
 button,
 select,
 input,
-.file-button {
+.file-button,
+a.button {
     font: inherit;
     font-size: 13px;
     color: var(--text);
@@ -76,7 +77,8 @@ input,
     padding: 6px 10px;
 }
 button,
-.file-button {
+.file-button,
+a.button {
     cursor: pointer;
 }
 button:hover:not(:disabled),
@@ -87,7 +89,8 @@ button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
-button.primary {
+button.primary,
+a.button.primary {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
@@ -374,4 +377,59 @@ button.link {
     margin: -2px 0 8px;
     font-size: 12px;
     color: var(--muted);
+}
+
+/* The view switch, and the Export GIF page */
+.views {
+    display: flex;
+    gap: 4px;
+    margin-top: 10px;
+}
+.views a {
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--muted);
+    text-decoration: none;
+}
+.views a.active {
+    background: var(--surface, rgba(127, 127, 127, 0.15));
+    color: inherit;
+}
+.export-stage.is-dragging {
+    outline: 2px dashed var(--accent, #d77757);
+    outline-offset: 4px;
+}
+.export-empty {
+    padding: 32px 24px;
+    border: 1px dashed rgba(127, 127, 127, 0.4);
+    border-radius: 12px;
+}
+.export-result {
+    margin: 0;
+}
+.export-result img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+}
+.export-result figcaption {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 13px;
+}
+.export-progress {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 13px;
+}
+.export-progress progress {
+    width: 100%;
+}
+a.button {
+    display: inline-block;
+    text-decoration: none;
+    justify-self: start;
 }

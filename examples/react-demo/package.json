@@ -14,7 +14,9 @@
     "@conversationjs/core": "*",
     "@conversationjs/react": "*",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@conversationjs/export": "*",
+    "@conversationjs/redact": "*"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",

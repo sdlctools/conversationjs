@@ -34,8 +34,10 @@ export const FAMILY = 'conversationjs-export';
 
 /** In a Worker or a page: register the job's fonts as FontFaces, for the canvas and the platform fallback. */
 const registerFontFaces = async (fonts: FontSet) => {
-    const scope = globalThis as unknown as { FontFace?: typeof FontFace; fonts?: FontFaceSet };
-    if (!scope.FontFace || !scope.fonts) return false;
+    const scope = globalThis as unknown as { FontFace?: typeof FontFace; fonts?: FontFaceSet; document?: { fonts?: FontFaceSet } };
+    // A Worker's font set is `self.fonts`; a page's is `document.fonts`.
+    const set = scope.fonts ?? scope.document?.fonts;
+    if (!scope.FontFace || !set) return false;
     for (const [bytes, desc] of [
         [fonts.regular, {}],
         [fonts.bold, { weight: 'bold' }],
@@ -44,7 +46,7 @@ const registerFontFaces = async (fonts: FontSet) => {
         if (!bytes) continue;
         const face = new scope.FontFace(FAMILY, bytes as ArrayBuffer, desc);
         await face.load();
-        scope.fonts.add(face);
+        set.add(face);
     }
     return true;
 };
