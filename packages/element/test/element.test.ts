@@ -103,7 +103,7 @@ describe('<conversation-player>', () => {
     });
 
     it('fetches src', async () => {
-        const fetch = vi.fn(async () => new Response(SAMPLE));
+        const fetch = vi.fn(async (_url: string) => new Response(SAMPLE));
         vi.stubGlobal('fetch', fetch);
         const { element } = await make({ src: '/conversations/a.jsonl', autoplay: 'false' });
         await vi.waitFor(() => expect(element.duration).toBeGreaterThan(30_000));
