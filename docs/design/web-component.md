@@ -39,6 +39,25 @@ be distributed by just a plain lib, and how should we present it?"
    CVJ-37 and CVJ-46; the user reviews the whole at the end.
 8. **The page is "Get the code", at `#code`**; `#react` still opens it.
 
+## Built
+
+- **CVJ-53 (2026-11-30):** the stylesheet is `packages/core/src/terminal.css`, exported as
+  `@conversationjs/core/terminal.css`; react's build copies it to `dist/styles.css`. The theme test moved to core.
+- **CVJ-54 (2026-11-30):** `TerminalView` (`packages/element/src/render/`). The parity test plays the sample and a
+  scripted session (Arabic and mixed text, a long output to expand, an error, thinking) through both renderers under
+  six sets of options, compares the DOM after every frame, and clicks and presses Ctrl+O in both. The only
+  normalisation beyond attribute order and text-node splits: React leaves an emptied `style=""` behind.
+- **CVJ-55 (2026-11-30):** `Playback` (`packages/element/src/playback.ts`), tested on a clock the test moves.
+- **CVJ-56 (2026-11-30):** `<conversation-player>` (`packages/element/src/element.ts`), as above, with what building
+  found: the window's title is **`window-title`** (`title` is HTML's, a tooltip over the whole element), and the
+  element doesn't redefine HTML's `dir` property, it reads the attribute. A **`client`** property shares one
+  `TranscriptClient` between several players (and lets tests stand in for the server). A property a framework sets
+  before the element is defined is passed on when it connects. Its terminal is `part="terminal"`, so a page themes it
+  with `conversation-player::part(terminal) { --cvj-accent: … }` (custom properties set on the host lose to the
+  theme's, which are declared inside). The stylesheet is inlined at build time (a small `?raw` plugin in
+  `tsdown.config.ts`; Vite reads `?raw` itself). Checked in Chrome on a plain page with no build step (an import map
+  standing in for jsDelivr): playing, `pause()`/`seek()` from the page, events, `::part` theming.
+
 ## Proposed design
 
 ### A package of its own: `@conversationjs/element`
