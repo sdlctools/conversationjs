@@ -1,7 +1,7 @@
 # Where the work stands, and what comes next
 
-Handoff written 2026-11-29, last updated 2026-11-30, when CVJ-37 (GIF export) was built: every sub-task merged into
-`feature/CVJ-37-gif-export`, waiting for the user's review. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
+Handoff written 2026-11-29, last updated 2026-11-30, when CVJ-37 (GIF export) was built and opened for review as **PR #7** into
+`development`. Read [`ARCHITECTURE.md`](../ARCHITECTURE.md) first (how everything fits), then the designs in
 [`docs/design/`](design/) (`live-streaming.md`, `redaction.md`, `export.md`), then this file. Work is tracked in Jira, project **CVJ** (coolapp-dev.atlassian.net), from 2026-11-29 on; [`KANBAN.jsonl`](../KANBAN.jsonl) is the old board, kept as history. To resume: **"Read docs/next.md and continue."**
 
 ## Where we stopped
@@ -18,8 +18,8 @@ before it's shared.
       `conversationjs-redact` command.
     - Merged into `development` as PR #4 (`f4a9f8c`).
     - CVJ-36 (the optional layers) is not started: see "Not done yet".
-- **GIF export (CVJ-37)** is built on `feature/CVJ-37-gif-export` (from `development`, local, not pushed): all seven
-  sub-tasks merged (In Review in Jira; CVJ-37 itself In Progress until the user's review). Its
+- **GIF export (CVJ-37)** is built on `feature/CVJ-37-gif-export`, pushed, with **PR #7** into `development` (the
+  user asked for it, 2026-11-30): all seven sub-tasks merged; CVJ-37 and its sub-tasks In Review in Jira. Its
   design is agreed: [`docs/design/export.md`](design/export.md) (decisions 1–9, four trials), with
   [`docs/guides/arabic.md`](guides/arabic.md) and a draft article for publishing, `docs/articles/gif-export.md`.
     - Two versions from one package, `@conversationjs/export`: the browser (Web Workers) and the command
@@ -65,9 +65,9 @@ anything else. **It holds a credential:** the contents of a Claude Code `~/.clau
 
 ## Git state (checked 2026-11-30)
 
-- **On GitHub** (`sdlctools/conversationjs`, private): `development` at `47515d1` (PRs #1 to #6 merged).
-- **Local:** `feature/CVJ-37-gif-export` (16 commits ahead of `development`: design, trials' write-ups, article,
-  guide; not pushed), `development`, `main`. No stash, one worktree.
+- **On GitHub** (`sdlctools/conversationjs`, private): `development` at `47515d1` (PRs #1 to #6 merged);
+  `feature/CVJ-37-gif-export` pushed, with **PR #7** into `development` open.
+- **Local:** `feature/CVJ-37-gif-export` (in step with its remote), `development`, `main`. No stash, one worktree.
 - **Uncommitted:** nothing. The user's private files (their log, the CVJ-37 trial's GIFs and scripts) are in `examples/private/`, ignored by its own `.gitignore`.
 - **Checks** on `feature/CVJ-29-redaction` (2026-11-29, by exit code): `npm run typecheck`, `npm test` (147 tests),
   `npm run check:packages` (now four packages), `npm run build:example` and the four `npm pack --dry-run` all 0.
@@ -103,9 +103,8 @@ masks only secrets by default, with markers, not fakes.
 
 ## Not done yet, in order
 
-1. **CVJ-37, GIF export:** built. Next: the user's review of `feature/CVJ-37-gif-export` (what building found is in
-   `docs/design/export.md`, "Built"); then, when they ask, push it and open a PR into `development`; Jira to Done
-   when merged. Open: the user's verb list.
+1. **CVJ-37, GIF export: PR #7.** If the user asks for changes, make them on `feature/CVJ-37-gif-export`. The merge
+   is theirs; then Jira to Done (CVJ-37, CVJ-39 to CVJ-45). Open: the user's verb list.
 2. **CVJ-36, redaction's optional layers** (designed in `docs/design/redaction.md`, "Optional layers"), all off by
    default:
     - `--emails` and `--home`;
