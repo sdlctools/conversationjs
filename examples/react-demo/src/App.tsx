@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState, type DragEvent } from 're
 import { StatsPanel } from './StatsPanel';
 import { ExportPage } from './ExportPage';
 import {
+    formatClock,
     fromEventSource,
     useLiveSessions,
     useTranscriptClient,
@@ -81,10 +82,6 @@ const labelFor = (choice: Choice): string => {
     }
 };
 
-const clock = (ms: number) => {
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 const ago = (mtime: number) => {
     const s = Math.round((Date.now() - mtime) / 1000);
     if (s < 60) return `${s}s ago`;
@@ -230,7 +227,7 @@ export const App = () => {
                                     onChange={(event) => controls.seek(Number(event.target.value))}
                                 />
                                 <span className="time">
-                                    {clock(position)} / {clock(duration)}
+                                    {formatClock(position)} / {formatClock(duration)}
                                 </span>
                                 <span className={`chip chip-${status}`}>
                                     {live && status === 'waiting' ? 'live · waiting' : live && status === 'playing' ? 'live' : status}
