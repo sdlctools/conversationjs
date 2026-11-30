@@ -3,8 +3,21 @@
 A Claude Code session as an animated GIF: the same frames as the conversationjs `Terminal`, in the browser or on
 the command line. Unicode, right-to-left text (`dir: 'ltr' | 'rtl' | 'auto'`) and Arabic shaping included.
 
-> Under construction (CVJ-37). This release has the layout, the renderers and the encoder; the `exportGif()` API
-> for browsers and the `conversationjs-export` command follow. Design: `docs/design/export.md`.
+> Under construction (CVJ-37): the `exportGif()` API for browsers follows. Design: `docs/design/export.md`.
+
+## On the command line
+
+```bash
+npx conversationjs-export session.jsonl -o session.gif                 # the last 30 turns
+npx conversationjs-export session.jsonl -o all.gif --turns all --dir auto --theme light
+conversationjs-redact session.jsonl | npx conversationjs-export - -o shared.gif   # secrets masked first
+```
+
+`--help` lists every option: turns, renderer (`atlas` or `canvas`), direction, theme, font (`dejavu-sans-mono`,
+`jetbrains-mono`, or `--font-file` for your own), size, frame rate, speed, title, `--max-mb`, threads. Segments are
+encoded in worker threads (the same bytes as one thread). Install `skia-canvas` alongside for `--renderer canvas`,
+and for colour emoji and CJK in the default renderer (without it they are drawn as boxes, and the command says
+which).
 
 ## How it draws
 

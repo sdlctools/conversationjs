@@ -42,6 +42,9 @@
     },
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
+    "bin": {
+        "conversationjs-export": "./dist/bin.js"
+    },
     "scripts": {
         "build": "tsdown",
         "typecheck": "tsc -p .",
@@ -54,6 +57,14 @@
         "gifenc": "^1.0.3",
         "harfbuzzjs": "^1.6.4",
         "opentype.js": "^2.0.0"
+    },
+    "peerDependencies": {
+        "skia-canvas": ">=4"
+    },
+    "peerDependenciesMeta": {
+        "skia-canvas": {
+            "optional": true
+        }
     },
     "publishConfig": {
         "access": "public"
