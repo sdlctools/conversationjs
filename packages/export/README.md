@@ -3,7 +3,7 @@
 A Claude Code session as an animated GIF: the same frames as the conversationjs `Terminal`, in the browser or on
 the command line. Unicode, right-to-left text (`dir: 'ltr' | 'rtl' | 'auto'`) and Arabic shaping included.
 
-> Under construction (CVJ-37). This release has the layout and the renderers; the encoder, the `exportGif()` API
+> Under construction (CVJ-37). This release has the layout, the renderers and the encoder; the `exportGif()` API
 > for browsers and the `conversationjs-export` command follow. Design: `docs/design/export.md`.
 
 ## How it draws
@@ -20,6 +20,13 @@ the command line. Unicode, right-to-left text (`dir: 'ltr' | 'rtl' | 'auto'`) an
       (`OffscreenCanvas` in a browser, `skia-canvas` in Node). Frames are RGBA.
 3. **Arabic** — `createArabicShaper(fonts)` loads HarfBuzz (WebAssembly) and shapes Arabic words as wholes. Load it
    only when `hasArabic(text)`. See `docs/guides/arabic.md`.
+
+4. **Frames and the GIF** — `openPlayback(log, { turns, fps })` plays the log on the player's virtual clock (the last
+   30 turns by default, the ones before already printed); `encodeGif(log, options, layout, renderer, palette)`
+   encodes it, each frame only the rectangle that changed, identical frames merged. For parallel exports:
+   `frameKeys` → `planSegments` → `encodeSegment` per segment (each in its own worker) → `assembleGif`, the same
+   bytes as one pass. The atlas renderer's palette is `renderer.palette.colors`; a canvas renderer's comes from
+   `samplePalette`.
 
 ## Fonts
 
