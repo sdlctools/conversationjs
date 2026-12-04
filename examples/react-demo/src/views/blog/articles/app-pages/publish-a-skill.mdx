@@ -1,0 +1,79 @@
+---
+title: Publish a skill
+summary: A landing page for your Claude Code skill, with a real conversation where Claude uses it.
+description: Publish your Claude Code skill on a landing page of its own, with a recorded conversation where Claude uses it playing beside it. A GitHub template, plain HTML, on your own GitHub Pages in minutes.
+---
+
+import templatePage from './publish-a-skill/template-page.png';
+
+A skill is easier to trust when you can watch it work. This page shows how to give yours a landing page of its own: what it does, a real conversation where Claude uses it, the `SKILL.md` itself, and a one-line install, published from your own GitHub account.
+
+<ArticleImage
+    src={templatePage}
+    alt="The example skill page: the headline Release notes from your commits, an install command and three promises on the left, and on the right a terminal replaying a Claude Code session that uses the skill."
+    caption="The template's example, live at sdlctools.github.io/skill-page-template."
+    rounded
+    border
+/>
+
+## What you get
+
+The page is a [GitHub template](https://github.com/sdlctools/skill-page-template): plain HTML and CSS, nothing to install or build. You add three files and GitHub publishes it.
+
+| Section      | What it shows                                                                                                |
+| ------------ | ------------------------------------------------------------------------------------------------------------ |
+| The hero     | Your skill's name and what it does, the install command with a copy button, and **the conversation playing** |
+| What it does | Up to three features, in your words                                                                          |
+| The skill    | Your `SKILL.md`, as a file, with Copy and Download                                                           |
+| Install      | The steps, and a prompt to try once it is installed                                                          |
+
+The conversation is the heart of it. Here is the template's example, a made-up session that uses its example skill, `release-notes`:
+
+<Conversation src="/skill-example.jsonl" title="~/lumen — claude" rows={18} speed={1.25} />
+
+## With your agent
+
+Make your copy ([Use this template](https://github.com/new?template_name=skill-page-template&template_owner=sdlctools)), open it in Claude Code, and say:
+
+```text
+Set up this page for my skill <path to the skill>, with the conversation where I used it.
+```
+
+The repository's `AGENTS.md` tells the agent the steps below. It asks you which conversation to use before it reads any, writes a masked copy, shows you what might be personal, fills `page.json` from your skill, and checks the page.
+
+## By hand
+
+1. **Make your copy.** [Use this template](https://github.com/new?template_name=skill-page-template&template_owner=sdlctools). Its name becomes the address, `https://<you>.github.io/<repository>/`. Keep it public, then clone it.
+2. **Add your skill.** Replace `skill/` with your skill's folder: its `SKILL.md`, and any files beside it.
+3. **Add the conversation, masked** (the next section).
+4. **Say what it does** in `page.json`: the headline, three promises, three features, a prompt to try. Every field is optional; without them the page uses your skill's `name` and `description`.
+5. **Preview** with `npm run preview` (Node alone, nothing to install) and open http://localhost:8000/. Then `npm run check`.
+6. **Publish**: in the repository's **Settings → Pages**, set **Source** to **GitHub Actions**, once, then push to `main`.
+
+## Mask the conversation first
+
+Claude Code keeps each session as a `.jsonl` file under `~/.claude/projects/`, in a folder named after the project's path. Pick the one where you used the skill and write a **masked copy** into the page. Never commit the original:
+
+```sh
+npx --yes -p @conversationjs/redact@0.1 conversationjs-redact ~/.claude/projects/<project>/<session>.jsonl \
+    -o conversation/session.jsonl --mask "$HOME"
+```
+
+[`@conversationjs/redact`](https://www.npmjs.com/package/@conversationjs/redact) masks keys, tokens and passwords; `--mask` adds your own patterns (here, your home folder). Masking is best effort, so **read the result before you push**: the repository is public, and a file pushed once stays in its history even after you delete it.
+
+The template's workflow checks this too. Before every deploy it runs the redactor over the committed log again and **refuses to publish** if anything would still be masked.
+
+## Your own domain
+
+The page uses relative addresses only, so it works under `<you>.github.io/<repository>/`, on a domain of its own, or on a subdomain. In the repository's **Settings → Pages → Custom domain**, enter the name, then at your DNS provider:
+
+- for a subdomain (`skills.example.com`), a `CNAME` record pointing to `<you>.github.io`;
+- for an apex domain (`example.com`), GitHub's `A` and `AAAA` records.
+
+Turn on **Enforce HTTPS** once the certificate is issued. The install command follows the page's own address, so it needs no change.
+
+## Make it yours
+
+The colours are at the top of the template's `assets/style.css` (`--primary`); the layout is `index.html`. The template's [README](https://github.com/sdlctools/skill-page-template#readme) lists every field of `page.json`, and how to install a skill with more files than `SKILL.md`.
+
+The conversation is played by [`@conversationjs/element`](https://www.npmjs.com/package/@conversationjs/element), the `<conversation-player>` Web Component. [Get the code](/code) writes the same for any page of your own.

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { blogPlugins } from './examples/react-demo/plugins/blogPlugins.ts';
 
 // Tests run against the sources, never a stale build in dist/.
 const coreSource = fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url));
@@ -49,11 +50,14 @@ export default defineConfig({
             },
             {
                 resolve: { alias: sources },
+                // The blog's manifest and its MDX, as the site's Vite config compiles them.
+                plugins: blogPlugins(fileURLToPath(new URL('./examples/react-demo/src/views/blog/articles', import.meta.url))),
                 test: {
                     name: 'example',
                     root: 'examples/react-demo',
                     environment: 'jsdom',
-                    include: ['test/**/*.test.tsx'],
+                    // The pages' tests, and the ported design system's beside its components (src/design-system).
+                    include: ['test/**/*.test.ts?(x)', 'src/**/*.test.ts?(x)'],
                     setupFiles: ['test/setup.ts'],
                 },
             },

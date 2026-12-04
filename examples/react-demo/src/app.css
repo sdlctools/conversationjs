@@ -24,7 +24,10 @@ body {
     color: var(--text);
     padding: 28px clamp(16px, 4vw, 48px) 64px;
 }
-.app-light {
+/* The light scheme: the layout's class, or the attribute MUI's script sets before the first paint (so a page the
+   build rendered ahead of time, drawn dark in Node, is light at once for a reader who chose light). */
+.app-light,
+[data-mui-color-scheme='light'] .app {
     --bg: #f5f3ef;
     --surface: #ffffff;
     --text: #1f1e1c;

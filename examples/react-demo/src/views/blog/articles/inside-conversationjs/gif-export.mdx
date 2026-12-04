@@ -1,17 +1,40 @@
-# From a Claude Code session to a GIF: one exporter for the browser and the command line
+---
+title: 'From a Claude Code session to a GIF'
+summary: 'One exporter for the browser and the command line: how conversationjs turns a session log into an animated GIF, and the four trials that shaped it.'
+description: 'How conversationjs turns a Claude Code session log into an animated GIF, in the browser and on the command line, and the four trials (encoding, renderers, Unicode and fonts, Arabic) that shaped it.'
+date: 2026-12-04
+tags: [export, gif, rendering, unicode, arabic]
+image: ./gif-export/cover.png
+imageAlt: 'The title, From a Claude Code session to a GIF, beside a frame of the exported sample session.'
+---
 
-> **Status: draft, to be published after review.** This article describes conversationjs's GIF export (CVJ-37), now
-> built as `@conversationjs/export`, and the four trials that shaped it. The numbers are from the trials, run on
-> 2026-11-29 and 2026-11-30.
+import sampleSession from './gif-export/sample-session.gif';
+import changedRectangles from './gif-export/changed-rectangles.png';
+import chartEncoding from './gif-export/chart-encoding.svg';
+import rasterizerGlyph from './gif-export/rasterizer-glyph.png';
+import glyphAtlas from './gif-export/glyph-atlas.png';
+import exactPalette from './gif-export/exact-palette.png';
+import chartRendererTime from './gif-export/chart-renderer-time.svg';
+import chartRendererSize from './gif-export/chart-renderer-size.svg';
+import canvasVsAtlas from './gif-export/canvas-vs-atlas.png';
+import canvasVsAtlasZoom from './gif-export/canvas-vs-atlas-zoom.png';
+import unicodeTest from './gif-export/unicode-test.png';
+import unicodeChromeDomVsRenderers from './gif-export/unicode-chrome-dom-vs-renderers.jpg';
+import fontSheet from './gif-export/font-sheet.png';
+import arabicDomVsRenderers from './gif-export/arabic-dom-vs-renderers.png';
+import arabicSessionStills from './gif-export/arabic-session-stills.png';
 
-![The sample session exported as a GIF by the glyph-atlas renderer](../images/gif-export/sample-session.gif)
+conversationjs turns a Claude Code session into an animated GIF, in your browser or on the command line, with one exporter for both. This is how it was built, and what four trials measured along the way.
 
-_The repository's sample session (two prompts, 39 seconds), exported by the trial's glyph-atlas renderer: 274 frames,
-0.6 MB._
+<ArticleImage
+    src={sampleSession}
+    alt="The sample session exported as a GIF by the glyph-atlas renderer"
+    caption="The repository's sample session (two prompts, 39 seconds), exported by the trial's glyph-atlas renderer: 274 frames, 0.6 MB."
+/>
 
 ## Why a GIF
 
-[conversationjs](../../README.md) replays Claude Code session logs as a terminal in the browser, and streams live
+[conversationjs](https://github.com/sdlctools/conversationjs) replays Claude Code session logs as a terminal in the browser, and streams live
 sessions as they happen. A live player is the best way to watch a session, but it can't go everywhere: a README, a
 pull request, an issue, a chat message, a slide. Those places take an image, and the image that moves everywhere is
 still the animated GIF.
@@ -109,14 +132,14 @@ the previous frames left. In a terminal, most frames change very little: a few c
 spinner's glyph, a counter. So for every frame the encoder compares the pixels with the previous frame's, finds the
 bounding box of what changed, and encodes only that.
 
-![Two frames with the changed rectangle highlighted](../images/gif-export/changed-rectangles.png)
+<ArticleImage src={changedRectangles} alt="Two frames with the changed rectangle highlighted" />
 
 _Left: while text streams in, only the status line and the new characters change, under 1% of the frame. Right: when
 a new line arrives, the whole transcript scrolls up one row and nearly everything changes._
 
 On the sample session it made the GIF 5 to 10 times smaller, and made the frame rate nearly free:
 
-![Chart: GIF size by frame rate, whole frames against changed rectangles](../images/gif-export/chart-encoding.svg)
+<ArticleImage src={chartEncoding} alt="Chart: GIF size by frame rate, whole frames against changed rectangles" />
 
 | Frame rate | Distinct frames | Whole frames | Changed rectangle only |
 | ---------- | --------------- | ------------ | ---------------------- |
@@ -228,7 +251,7 @@ coverage rasterizer of about a hundred lines (the signed-area accumulation techn
 [font-rs](https://github.com/raphlinus/font-rs)) computes, for every pixel, how much of it lies inside the outline.
 That fraction is the anti-aliasing.
 
-![The glyph g: its outline over the pixels it covers, magnified](../images/gif-export/rasterizer-glyph.png)
+<ArticleImage src={rasterizerGlyph} alt="The glyph g: its outline over the pixels it covers, magnified" />
 
 _The letter g at 14 px in a 9 × 22 px cell: the outline (orange) and the coverage of each pixel (darker is more
 covered). The dashed line is the baseline._
@@ -242,7 +265,7 @@ from a CJK font on the test machine.
 **The atlas.** The masks are cached per character and style (regular, bold, italic). The sample session needed 107;
 real sessions needed 80 to 110, built in 6 to 8 ms.
 
-![The glyph atlas the sample session used](../images/gif-export/glyph-atlas.png)
+<ArticleImage src={glyphAtlas} alt="The glyph atlas the sample session used" />
 
 _Every glyph the sample session needed, at 3× (bold in warm tones). The `L`-like glyph and the bar are `⎿` and `▌`,
 drawn as shapes._
@@ -252,7 +275,7 @@ glyph's anti-aliased edges, a foreground blended over a background. With the cov
 possible colour is known in advance: 208 of them, which fits a GIF's 256. Each pixel's palette index is a table lookup,
 written straight into the frame, with no colour search and no cache: the same frame always encodes to the same bytes.
 
-![The exact palette: each foreground over each background, in ten steps](../images/gif-export/exact-palette.png)
+<ArticleImage src={exactPalette} alt="The exact palette: each foreground over each background, in ten steps" />
 
 _The 25 foreground-on-background pairs the terminal uses, each in ten coverage steps from the background to the
 foreground._
@@ -279,9 +302,9 @@ redacted first; the redactor masked secrets in two of them. Settings: DejaVu San
 _Times from a clean rerun with nothing else running; the first run's were inflated by other work sharing the CPU.
 Sizes and frame counts were identical in both runs, and every atlas GIF was byte-identical._
 
-![Chart: export time per session, canvas against atlas](../images/gif-export/chart-renderer-time.svg)
+<ArticleImage src={chartRendererTime} alt="Chart: export time per session, canvas against atlas" />
 
-![Chart: GIF size per session, canvas against atlas](../images/gif-export/chart-renderer-size.svg)
+<ArticleImage src={chartRendererSize} alt="Chart: GIF size per session, canvas against atlas" />
 
 ### Results
 
@@ -296,16 +319,16 @@ Sizes and frame counts were identical in both runs, and every atlas GIF was byte
   atlas's text is a little lighter and softer: the platform's text engine applies hinting (snapping stems to whole
   pixels) and the trial's rasterizer does not.
 
-![The same frame drawn by the canvas (left) and the atlas (right)](../images/gif-export/canvas-vs-atlas.png)
+<ArticleImage src={canvasVsAtlas} alt="The same frame drawn by the canvas (left) and the atlas (right)" />
 
-![A detail at 3×: canvas above, atlas below](../images/gif-export/canvas-vs-atlas-zoom.png)
+<ArticleImage src={canvasVsAtlasZoom} alt="A detail at 3×: canvas above, atlas below" />
 
 ### What neither renderer handles yet
 
 The real sessions held more than English. One translated an app into Hebrew; others printed emoji (`✅ ⏳ 💀 ℹ️`),
 and vitest's separator lines (`⎯⎯⎯`). A synthetic line of each shows what happens:
 
-![Hebrew, emoji, CJK and Cyrillic, drawn by the canvas (top) and the atlas (bottom)](../images/gif-export/unicode-test.png)
+<ArticleImage src={unicodeTest} alt="Hebrew, emoji, CJK and Cyrillic, drawn by the canvas (top) and the atlas (bottom)" />
 
 - **Hebrew:** the canvas draws it **backwards**. Drawing one character per cell loses right-to-left order, which a
   browser's DOM handles by itself with the Unicode bidirectional algorithm. The atlas has no Hebrew glyphs in this font
@@ -362,7 +385,7 @@ display order, with brackets mirrored inside right-to-left runs.
 The test lines from trial 2, as Chrome's DOM draws them (the reference, top) and as the two renderers draw them in a
 Web Worker:
 
-![The Unicode test lines: the DOM reference, the atlas and the canvas, in Chrome](../images/gif-export/unicode-chrome-dom-vs-renderers.jpg)
+<ArticleImage src={unicodeChromeDomVsRenderers} alt="The Unicode test lines: the DOM reference, the atlas and the canvas, in Chrome" />
 
 Hebrew now reads in the right order in both renderers, brackets mirrored as in the DOM; Chinese, Japanese and Korean
 take two cells; emoji come in colour; Claude Code's symbols, Greek, Cyrillic and accents are right. The atlas finds
@@ -378,7 +401,7 @@ per cell loses that; the DOM joins them. Shaping each Arabic run as a whole is t
 The atlas parses font files itself, so a font is just bytes: one of ours, or the user's. Five monospace fonts drew
 the same moment of the sample session:
 
-![The same frame in DejaVu Sans Mono, JetBrains Mono, Liberation Mono, Noto Sans Mono and Ubuntu Mono](../images/gif-export/font-sheet.png)
+<ArticleImage src={fontSheet} alt="The same frame in DejaVu Sans Mono, JetBrains Mono, Liberation Mono, Noto Sans Mono and Ubuntu Mono" />
 
 Every one lacks some of the characters Claude Code prints. JetBrains Mono lacks the spinner's glyphs (`✻ ✢ ✳ ∗ ✽`);
 others lack `❯` or `✓`. So a symbols font (DejaVu Sans Mono) always sits behind the chosen one, and fills in 2 to 5
@@ -431,15 +454,15 @@ cell loses all of that. The fourth trial compared three ways to get it back, aga
 - **whole words shaped by HarfBuzz**, the shaping engine of Chrome and Firefox, in its WebAssembly build;
 - **whole words shaped by the platform's canvas.**
 
-![Arabic test lines: the DOM, joined forms per cell, and HarfBuzz word shaping, in Chrome](../images/gif-export/arabic-dom-vs-renderers.png)
+<ArticleImage src={arabicDomVsRenderers} alt="Arabic test lines: the DOM, joined forms per cell, and HarfBuzz word shaping, in Chrome" />
 
 HarfBuzz, shaping each word with the monospace font first and Noto Sans Arabic for letters it lacks, came closest to
 the DOM, covered Persian, Urdu, Kurdish, Pashto and Sindhi, and gave the same pixels in Node and Chrome. It costs 434
 KB of WebAssembly, loaded only when a log contains Arabic, and nothing measurable in time. Everything learned (the
 rules, the pipeline, a checklist and a test corpus) is in a guide of its own:
-[Arabic in the GIF export](../guides/arabic.md).
+[Arabic in the GIF export](https://github.com/sdlctools/conversationjs/blob/main/docs/guides/arabic.md).
 
-![An Arabic session exported: a prompt typed, an answer streaming in, the end](../images/gif-export/arabic-session-stills.png)
+<ArticleImage src={arabicSessionStills} alt="An Arabic session exported: a prompt typed, an answer streaming in, the end" />
 
 ## Where the design stands
 

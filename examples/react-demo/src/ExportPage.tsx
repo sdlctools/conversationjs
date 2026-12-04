@@ -75,7 +75,7 @@ export const ExportPage = () => {
     };
 
     return (
-        <main className="app-main">
+        <div className="app-main">
             <section
                 className={`stage export-stage${dragging ? ' is-dragging' : ''}`}
                 onDragOver={(e) => (e.preventDefault(), setDragging(true))}
@@ -225,6 +225,6 @@ export const ExportPage = () => {
                 </div>
                 <p className="hint">A GIF grows with every line printed: a few turns make a few MB, a whole working session tens of MB.</p>
             </aside>
-        </main>
+        </div>
     );
 };
