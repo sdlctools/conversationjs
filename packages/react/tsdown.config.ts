@@ -8,7 +8,7 @@ export default defineConfig({
     dts: { tsconfig: 'tsconfig.build.json' },
     sourcemap: true,
     clean: true,
-    external: ['react', 'react/jsx-runtime', '@conversationjs/core', '@conversationjs/export'],
+    deps: { neverBundle: ['react', 'react/jsx-runtime', '@conversationjs/core', '@conversationjs/export'] },
     // The components are client code; the code generator is plain functions, callable from a server component too.
     outputOptions: { banner: (chunk) => (chunk.isEntry && chunk.name === 'index' ? "'use client';" : '') },
 });
