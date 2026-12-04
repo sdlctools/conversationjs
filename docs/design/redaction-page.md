@@ -1,6 +1,6 @@
 # The redaction page: a log masked in the browser, live (CVJ-79)
 
-Status: **draft, 2026-12-04**, waiting on the user's answers to "Open questions".
+Status: **agreed 2026-12-04** (the user's answers are decisions 4 to 6).
 
 ## What it is
 
@@ -23,10 +23,14 @@ by the page and redacted in a Web Worker. The page says so beside the file picke
 3. **A site page, with the logic in `@conversationjs/redact`.** What another page would need (findings with their
    context, values to keep, redaction in a worker) goes into the library; the page is the site's. An embeddable
    component can come later.
+4. **"Redact", at `/redact`,** in the menu after Export GIF.
+5. **The rest of CVJ-36 in this story** (emails, home folders, dropping images, tool results and tool inputs), so the
+   page has every option from the start (CVJ-84, CVJ-85; their design is in `redaction.md`).
+6. **Select to mask** is in this story.
 
 ## The page
 
-`/redact`, in the menu after Export GIF (see question 1).
+`/redact`, "Redact" in the menu after Export GIF.
 
 - **Open a log:** drop a `.jsonl` on the page, or pick one; the sample session until then. Beside it: "Your log stays
   in this browser: nothing is uploaded."
@@ -34,9 +38,12 @@ by the page and redacted in a Web Worker. The page says so beside the file picke
     - **Only what the player shows** (`viewableOnly`): on by default. "Took out 2,210 attachment records, 1
       session-owner record, …".
     - **Claude's thinking** (`drop: ['thinking']`): on by default.
+    - **Images, tool results, tool inputs** (`drop`): off by default.
 - **What to mask:**
     - **Secrets:** one checkbox per rule (Anthropic keys, GitHub tokens, passwords in assignments, …), each with its
       count in this log; a rule with no match is listed, unticked or not, greyed.
+    - **Email addresses** and **home folders as `~`** (`emails`, `home`): on by default here, since the page is for
+      publishing (the command keeps them off, as decided for CVJ-29).
     - **Your own:** one pattern per line (a JavaScript regular expression, as `--mask`). When the log's `cwd` shows
       a home folder, a one-click suggestion adds it.
 - **The result, live:** every change runs the redactor again (debounced, the previous run cancelled), and the player
@@ -93,9 +100,4 @@ Moving to a finding needs the player's position of a record: a `seekTo(eventId)`
 - **CVJ-83:** docs: the redact README, For agents (the page for people who would rather click), Publish a skill (a
   link to the page), `ARCHITECTURE.md`.
 
-## Open questions
-
-1. **Name and place:** "Mask a log" at `/redact`, in the menu after Export GIF?
-2. **The other optional layers** of CVJ-36 (emails, home folders as `~`, dropping images, tool results or tool
-   inputs): in this story, so they are checkboxes on the page from the start, or later?
-3. **Select to mask** in the terminal: in this story, or later?
+- **CVJ-84, CVJ-85** (under CVJ-36): `--emails` and `--home`; `--drop images,tool-results,tool-inputs`.

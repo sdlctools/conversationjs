@@ -151,9 +151,31 @@ How it works:
   ended by its last message took the time of whatever record came next, and a session log whose first record carried
   `session_id` was read as stream-json. Both fixed in core.
 
+### Emails, home folders and the other drops, as built (CVJ-84, CVJ-85)
+
+Built with the redaction page (CVJ-79), which shows every option as a checkbox.
+
+- **`--emails`:** a rule, `email`, outside the default set: `[redacted: email 1]`. `git@host` (an SSH remote) isn't an
+  address and is left alone.
+- **`--home`:** `/home/<name>`, `/Users/<name>` and `C:\Users\<name>` become `~`, in every string, `cwd` included, so
+  paths stay relative to the project and the player shows them as before. The dash-encoded form in Claude Code's own
+  folder names (`-home-<name>-`) becomes `-~-`. It is a rule (`home`) whose replacement is `~` instead of a marker, so
+  it is counted, kept and listed like the others.
+- **`--drop images`:** an image block keeps its type and loses its data, as `--viewable-only` does; so does an image a
+  Read returned (`toolUseResult.file.base64`). The player still shows `[Image #1]`.
+- **`--drop tool-results`:** a tool result's content becomes `[redacted: tool result]`. Of its structured result
+  only the figures stay (numbers, flags, and the short fields the presenters branch on: `type`, `status`, `mode`), so
+  the player still says "Read 48 lines" or "Found 3 files", but shows no output, file or diff.
+- **`--drop tool-inputs`:** every string in a tool call's input becomes `[redacted: tool input]`: commands, paths,
+  edits, questions. The calls and their order stay.
+- The design's first idea, a size in the marker (`[redacted: image, 240 KB]`), was left out: one marker per kind reads
+  better in the terminal, and the summary has the counts.
+- **`keep`** (exact values never masked) and **findings** (each masked value once, with its context): for the page,
+  in `redaction-page.md`.
+
 ## Cards
 
 - **CVJ-35:** the package, the secret rules, custom patterns, the command, and its summary.
-- **CVJ-36:** the optional layers above. Its sub-tasks so far: CVJ-76 (`--viewable-only`), CVJ-77
-  (`--drop thinking`), CVJ-78 (the conversationjs skill publishes with both).
+- **CVJ-36:** the optional layers above. Its sub-tasks: CVJ-76 (`--viewable-only`), CVJ-77 (`--drop thinking`),
+  CVJ-78 (the conversationjs skill publishes with both), CVJ-84 (`--emails`, `--home`), CVJ-85 (the other drops).
 - **Later:** maybe a redacted copy of the user's log as an example (decision 5).
