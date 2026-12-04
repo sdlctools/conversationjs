@@ -18,6 +18,7 @@ export const SITE_MENU: readonly { label: string; to: string; end?: boolean }[] 
     { label: 'Export GIF', to: '/export' },
     { label: 'Get the code', to: '/code' },
     { label: 'Publish a skill', to: '/publish-a-skill' },
+    { label: 'For agents', to: '/for-agents' },
 ];
 
 /** The blog's link: not one of the menu's actions, so in the top right corner, beside the colour-scheme switch. */
@@ -91,13 +92,7 @@ export const SiteLayout = () => {
                         <Stack component="ul" direction="row" sx={{ listStyle: 'none', m: 0, p: 0, flexWrap: 'wrap', gap: 0.5 }}>
                             {SITE_MENU.map((item) => (
                                 <li key={item.to}>
-                                    <Button
-                                        component={NavLink}
-                                        to={item.to}
-                                        end={item.end}
-                                        size="small"
-                                        sx={headerLinkSx}
-                                    >
+                                    <Button component={NavLink} to={item.to} end={item.end} size="small" sx={headerLinkSx}>
                                         {item.label}
                                     </Button>
                                 </li>

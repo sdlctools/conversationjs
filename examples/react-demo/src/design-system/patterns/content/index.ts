@@ -2,5 +2,5 @@
 // site's blog (CVJ-67, docs/design/blog.md): only the components the blog uses. A component added later is copied with
 // its test and exported here.
 export * from './DocumentSections';
-export { markdownComponents, type MarkdownComponentsOptions } from './MarkdownText/markdownComponents';
+export { isFilePath, markdownComponents, type MarkdownComponentsOptions } from './MarkdownText/markdownComponents';
 export * from './MermaidDiagram';

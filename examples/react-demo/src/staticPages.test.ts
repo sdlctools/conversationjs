@@ -10,14 +10,8 @@ import { blogRedirects, blogStaticPaths } from './views/blog/blogStaticPages';
 describe('staticPagePaths', () => {
     it("lists the site's pages and every published blog page, each once", () => {
         const paths = staticPagePaths();
-        expect(paths.slice(0, 4)).toEqual(['/', '/export', '/code', '/publish-a-skill']);
-        expect(paths).toEqual(
-            expect.arrayContaining([
-                '/blog',
-                '/blog/inside-conversationjs',
-                '/blog/inside-conversationjs/gif-export',
-            ]),
-        );
+        expect(paths.slice(0, 5)).toEqual(['/', '/export', '/code', '/publish-a-skill', '/for-agents']);
+        expect(paths).toEqual(expect.arrayContaining(['/blog', '/blog/inside-conversationjs', '/blog/inside-conversationjs/gif-export']));
         expect(new Set(paths).size).toBe(paths.length);
         expect(STATIC_PAGE_SOURCES.length).toBeGreaterThanOrEqual(2);
     });

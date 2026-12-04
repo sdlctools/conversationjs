@@ -63,7 +63,7 @@ describe("the Blog's manifest plugin", () => {
         expect(code).not.toContain('Coming soon');
     });
 
-    it("leaves a draft folder out of a build, everything under it with it, its share image too", () => {
+    it('leaves a draft folder out of a build, everything under it with it, its share image too', () => {
         write({
             ...ARTICLES,
             'articles/notes/index.mdx': '---\ntitle: Notes\ndraft: true\nimage: ./notes.png\nimageAlt: Notes\n---\n',

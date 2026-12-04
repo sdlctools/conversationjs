@@ -97,12 +97,12 @@ export function blogArticles({
 
             const listed = entries.filter((entry) => (includeDrafts || !entry.draft) && (appPages || !isAppPagePath(entry.path)));
             const lines = listed.map(({ file, path, language, kind, meta, hasBody, draft }) => {
-                    const source = `/${relative(root, join(articlesDir, `${file}.mdx`))
-                        .split(sep)
-                        .join('/')}`;
-                    const load = hasBody ? `() => import(${JSON.stringify(source)})` : 'undefined';
-                    return `  { file: ${JSON.stringify(file)}, path: ${JSON.stringify(path)}, language: ${JSON.stringify(language)}, kind: ${JSON.stringify(kind)}, meta: ${JSON.stringify(meta)}, hasBody: ${hasBody}, draft: ${draft}, load: ${load} },`;
-                });
+                const source = `/${relative(root, join(articlesDir, `${file}.mdx`))
+                    .split(sep)
+                    .join('/')}`;
+                const load = hasBody ? `() => import(${JSON.stringify(source)})` : 'undefined';
+                return `  { file: ${JSON.stringify(file)}, path: ${JSON.stringify(path)}, language: ${JSON.stringify(language)}, kind: ${JSON.stringify(kind)}, meta: ${JSON.stringify(meta)}, hasBody: ${hasBody}, draft: ${draft}, load: ${load} },`;
+            });
             // The listed pages' share images alone: a glob of the folder would publish a draft's too. A URL, never inlined.
             const images = [
                 ...new Set(listed.flatMap(({ file, meta }) => (meta.image === undefined ? [] : [posix.join(posix.dirname(file), meta.image)]))),

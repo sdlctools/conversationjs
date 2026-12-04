@@ -57,6 +57,7 @@ describe("the blog's pages, whole", () => {
         ['/blog/inside-conversationjs', 'Inside conversationjs', undefined],
         ['/blog/inside-conversationjs/gif-export', 'From a Claude Code session to a GIF', 'Why a GIF'],
         ['/publish-a-skill', 'Publish a skill', 'What you get'],
+        ['/for-agents', 'For agents', 'The rules, for every recipe'],
     ] as const)(
         "%s has one h1, “%s”, an outline with no skipped level, and passes axe's page rules",
         async (path, h1, firstSection) => {
