@@ -19,11 +19,11 @@ import { VirtualFiles } from './react-code/runner';
 */
 
 type Framework = ElementFramework;
-/** React's two ways in: `@conversationjs/react`'s component, or the element (React 19 and later). */
+/** React's two ways in: the element (React 19 and later, the default), or `@conversationjs/react`'s component. */
 type ReactWith = 'component' | 'element';
 const REACT_WITH: { id: ReactWith; label: string }[] = [
-    { id: 'component', label: 'React component · React 18+' },
     { id: 'element', label: 'Web Component · React 19+' },
+    { id: 'component', label: 'React component · React 18+' },
 ];
 const FRAMEWORKS: { id: Framework; label: string }[] = [
     { id: 'html', label: 'HTML' },
@@ -71,14 +71,6 @@ const ReactVersions = ({ picked }: { picked: ReactWith }) => (
             </tr>
         </thead>
         <tbody>
-            <tr className={picked === 'component' ? 'is-picked' : undefined}>
-                <th scope="row">
-                    <code>@conversationjs/react</code> (<code>{'<TranscriptPlayer>'}</code>)
-                </th>
-                <td>no</td>
-                <td>yes</td>
-                <td>yes</td>
-            </tr>
             <tr className={picked === 'element' ? 'is-picked' : undefined}>
                 <th scope="row">
                     <code>@conversationjs/element</code> (<code>{'<conversation-player>'}</code>)
@@ -87,13 +79,21 @@ const ReactVersions = ({ picked }: { picked: ReactWith }) => (
                 <td>through a ref</td>
                 <td>yes, as is</td>
             </tr>
+            <tr className={picked === 'component' ? 'is-picked' : undefined}>
+                <th scope="row">
+                    <code>@conversationjs/react</code> (<code>{'<TranscriptPlayer>'}</code>)
+                </th>
+                <td>no</td>
+                <td>yes</td>
+                <td>yes</td>
+            </tr>
         </tbody>
     </table>
 );
 
 export const CodePage = () => {
     const [framework, setFramework] = useState<Framework>('html');
-    const [reactWith, setReactWith] = useState<ReactWith>('component');
+    const [reactWith, setReactWith] = useState<ReactWith>('element');
     const [cdn, setCdn] = useState(true);
     const [source, setSource] = useState<Source>({ kind: 'sample' });
     const [log, setLog] = useState<{ text: string; id: string } | null>(null);

@@ -23,7 +23,8 @@ This changes decision 3 of [web-component.md](web-component.md) ("the code page'
 
 ## Decisions (the user, 2026-12-05)
 
-1. **A switch on the React tab, one at a time:** "React component · React 18+" and "Web Component · React 19+". One
+1. **A switch on the React tab, one at a time:** "Web Component · React 19+" and "React component · React 18+". The
+   Web Component is the default and the left button, its row first in the table (the user, later the same day). One
    editor and one preview, as now; the preview runs whichever is picked, the reader's edits included.
 2. **The version table goes where React developers pick:** on the React tab of Get the code, in both packages'
    READMEs, and in [`docs/how-to/play-on-a-web-page.md`](../how-to/play-on-a-web-page.md).
