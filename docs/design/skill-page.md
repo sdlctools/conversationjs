@@ -32,19 +32,21 @@ the words on one side and an agent's session replayed in a terminal on the other
 | `page.json`                    | The words around them: headline, promises, features, install steps, links, player options. Every field is optional |
 
 The page works with `SKILL.md` and the log alone: the headline is the skill's name, the text its description, and the
-install command downloads `SKILL.md` from the published page itself
-(`mkdir -p ~/.claude/skills/<name> && curl -fsSL <page>/skill/SKILL.md -o …`), so the page is also where the skill is
-distributed. A skill with more files than `SKILL.md` sets its own `install` steps.
+install is the [`skills`](https://www.npmjs.com/package/skills) CLI from the page's own repository (see "Install",
+below). A skill installed another way sets its own `install` steps.
 
 ## The page
 
-1. **Bar:** the skill's name, links to the sections, a "View source" button when `links` has a repository.
-2. **Hero:** an eyebrow ("A Claude Code skill"), the headline with an accent-coloured end, the description, the first
-   install command in a copy field, up to three promises with ticks; on the other side the conversation in
+1. **Bar:** the skill's name, links to the sections, a "View source" button when `links` has a repository, with the
+   GitHub mark when it is on GitHub (on a phone, the mark alone).
+2. **Hero:** an eyebrow ("A Claude Code skill"), the headline with an accent-coloured end, the description, the
+   install command (`npx skills add <owner>/<repo>`) whole, wrapped, in a copy field, up to three promises with ticks; on the other side the conversation in
    `<conversation-player>` (looping, `theme` following the page's).
 3. **What it does:** up to three feature cards from `page.json`; the section is left out without them.
 4. **The skill:** `SKILL.md` as a file in a window (the front matter tinted), with Copy and Download.
-5. **Install:** numbered steps with copy buttons, then "Then ask Claude:" with the `try` prompt.
+5. **Install:** numbered steps with copy buttons (`npx skills add <owner>/<repo> -g -a claude-code`, then `claude`),
+   the bare command for another agent or one project, how to install it by hand, then "Then ask Claude:" with the
+   `try` prompt.
 6. **Footer:** the author (`links.authorName`, `links.author`), and "Page made with conversationjs · make yours",
    linking the template. (No closing band: the install section is the page's end.)
 
@@ -101,6 +103,24 @@ and turned Pages on), and its example is live at https://sdlctools.github.io/ski
 the workflow passed the check and deployed. Checked in headless Chrome: light, dark, 390 px wide, and with no files
 (the setup notice names both); on the live site, the page plays the conversation and the default install command
 downloads the same `SKILL.md`.
+
+## Install (2026-12-04, after the first recording)
+
+The first install command was `mkdir -p ~/.claude/skills/<name> && curl -fsSL <page>/skill/SKILL.md -o …`: cut off in
+the hero, and hard to read. The user asked for an `npx` command, and chose to show both forms:
+
+- `npx skills add <owner>/<repo>`: the [`skills`](https://www.npmjs.com/package/skills) CLI (Vercel Labs, Node 22.20
+  or later) asks which agents and where (this project or all). The hero shows it.
+- `npx skills add <owner>/<repo> -g -a claude-code`: Claude Code alone, for every project. Install's first step.
+  It still shows a summary and asks before installing (and how: symlink or copy); `-y` would skip that.
+
+From a repository rather than the page's `SKILL.md` address, because the CLI then installs the whole skill folder
+(the template's `skill/` is a folder at the repository's root, where the CLI looks), records the commit so
+`npx skills update` works, and lists public skills on skills.sh. The page can't know its repository on a custom
+domain, so the build writes it: `scripts/build.mjs` adds `repository` (from `GITHUB_REPOSITORY`) to the published
+`page.json`; `page.json`'s own `repository` wins; a local preview falls back to the page's `SKILL.md` address. By hand:
+copy the `skill/` folder (or save `SKILL.md`) to `~/.claude/skills/<name>/`. The CLI sends anonymous usage data to
+skills.sh (`DISABLE_TELEMETRY=1` turns it off); the site's Publish a skill page says so.
 
 ## Later
 

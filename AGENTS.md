@@ -64,5 +64,5 @@ print "passed" and still exit 1.
 
 Blog articles and the site's MDX pages are files under `examples/react-demo/src/views/blog/articles/`; how to write
 one is in `writing-an-article/agent-guide.mdx` there. The For agents page (`app-pages/for-agents.mdx`) is also the
-source of `/for-agents.md`, the conversationjs skill and `/llms.txt` (`plugins/agentFiles.ts`): keep its commands to
-the packages' real ones (a test checks them).
+source of `/for-agents.md`, the conversationjs skill, its index (`/.well-known/agent-skills/index.json`) and
+`/llms.txt` (`plugins/agentFiles.ts`): keep its commands to the packages' real ones (a test checks them).

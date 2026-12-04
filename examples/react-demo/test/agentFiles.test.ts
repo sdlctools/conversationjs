@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { agentFiles, SKILL_DESCRIPTION, SKILL_NAME, siteRootFrom } from '../plugins/agentFiles';
+import { agentFiles, SKILL_DESCRIPTION, SKILL_NAME, SKILLS_INDEX, SKILLS_INDEX_SCHEMA, siteRootFrom } from '../plugins/agentFiles';
 
 /* The site's files for agents (plugins/agentFiles.ts, docs/design/for-agents.md): one source, the For agents page. */
 
@@ -9,8 +10,26 @@ const PAGE = readFileSync(resolve(__dirname, '../src/views/blog/articles/app-pag
 const files = (root?: string) => agentFiles({ page: PAGE, pages: [{ path: '/blog/x/y', title: 'An article', summary: 'About it' }], root });
 
 describe('the files for agents', () => {
-    it('are three, by name under the site', () => {
-        expect(Object.keys(files())).toEqual(['for-agents.md', `skills/${SKILL_NAME}/SKILL.md`, 'llms.txt']);
+    it('are four, by name under the site', () => {
+        expect(Object.keys(files())).toEqual(['for-agents.md', `skills/${SKILL_NAME}/SKILL.md`, 'llms.txt', SKILLS_INDEX]);
+    });
+
+    it('list the skill in the Agent Skills discovery index, for `npx skills add conversationjs.dev`', () => {
+        const all = files('https://conversationjs.dev/');
+        const skill = all[`skills/${SKILL_NAME}/SKILL.md`]!;
+        const index = JSON.parse(all[SKILLS_INDEX]!) as { $schema: string; skills: Record<string, string>[] };
+        expect(SKILLS_INDEX).toBe('.well-known/agent-skills/index.json');
+        expect(index.$schema).toBe(SKILLS_INDEX_SCHEMA);
+        expect(index.skills).toHaveLength(1);
+        const [entry] = index.skills;
+        expect(entry).toMatchObject({ name: SKILL_NAME, type: 'skill-md', description: SKILL_DESCRIPTION });
+        // The CLI's rules: a lowercase name, a description of at most 1024 characters.
+        expect(entry!.name).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+        expect(entry!.description!.length).toBeLessThanOrEqual(1024);
+        // The address resolves to the skill from the index's own, under any base; the digest is of the bytes served.
+        expect(new URL(entry!.url!, `https://conversationjs.dev/${SKILLS_INDEX}`).href).toBe(`https://conversationjs.dev/skills/${SKILL_NAME}/SKILL.md`);
+        expect(new URL(entry!.url!, `https://example.org/app/${SKILLS_INDEX}`).href).toBe(`https://example.org/app/skills/${SKILL_NAME}/SKILL.md`);
+        expect(entry!.digest).toBe(`sha256:${createHash('sha256').update(Buffer.from(skill, 'utf8')).digest('hex')}`);
     });
 
     it("give the page as Markdown: its title and summary, then its text, the site's links absolute", () => {
@@ -61,5 +80,12 @@ describe("the recipes' commands", () => {
             expect(Object.keys(pkg.bin ?? {}), `${name}'s commands`).toContain(bin);
             expect(pkg.version, name).toMatch(/^0\.1\./);
         }
+    });
+
+    it("install the skill from the site's index first, without a question, then by hand", () => {
+        const section = PAGE.slice(PAGE.indexOf('## 9. Install this as a skill'));
+        const npx = section.indexOf('npx --yes skills add conversationjs.dev -g -a claude-code -y');
+        expect(npx).toBeGreaterThan(0);
+        expect(section.indexOf('curl -fsSL https://conversationjs.dev/skills/conversationjs/SKILL.md')).toBeGreaterThan(npx);
     });
 });
