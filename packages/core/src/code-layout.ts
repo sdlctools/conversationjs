@@ -187,3 +187,55 @@ export function print(doc: Doc, width = 80, tab = '  '): string {
     }
     return out;
 }
+
+// --- JavaScript and JSX, as Prettier writes them (both generators' React code) ----------------------------------
+
+const ESCAPES: Record<string, string> = { '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\u2028': '\\u2028', '\u2029': '\\u2029' };
+
+/** A JavaScript string literal, quoted as Prettier quotes it: double quotes unless the text has more of them than single ones. */
+export const jsString = (text: string): string => {
+    const doubles = (text.match(/"/g) ?? []).length;
+    const singles = (text.match(/'/g) ?? []).length;
+    const quote = doubles > singles ? "'" : '"';
+    const body = text.replace(/[\\\n\r\t\u2028\u2029"']|[\u0000-\u001f]/g, (char) => {
+        if (char === quote) return `\\${char}`;
+        if (char === '"' || char === "'") return char;
+        return ESCAPES[char] ?? `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    });
+    return `${quote}${body}${quote}`;
+};
+
+/** A JSX attribute: `name`, `name="text"` or `name={value}`. */
+export const jsxAttribute = (name: string, value: string | number | boolean): string => {
+    if (value === true) return name;
+    if (typeof value !== 'string') return `${name}={${value}}`;
+    // A JSX string can't escape anything and reads `&…;` as an entity: anything a string can't hold goes in braces.
+    if (/[&\\\n\r\t\u2028\u2029]|[\u0000-\u001f]/.test(value) || (value.includes('"') && value.includes("'"))) return `${name}={${jsString(value)}}`;
+    return value.includes('"') ? `${name}='${value}'` : `${name}="${value}"`;
+};
+
+export interface JsxElement {
+    name: string;
+    attributes: readonly string[];
+    children?: readonly (JsxElement | string)[];
+}
+
+/** A JSX element. With children, it breaks when it holds elements or has more than one attribute (as Prettier does). */
+export const jsx = (element: JsxElement): Doc => {
+    const attributes = element.attributes.map((attribute) => [line, attribute]);
+    if (!element.children?.length) return group(['<', element.name, indent(attributes), line, '/>']);
+    const open = group(['<', element.name, indent(attributes), softline, '>']);
+    const children = element.children.map((child) => (typeof child === 'string' ? child : jsx(child)));
+    const forced = element.attributes.length > 1 || element.children.some((child) => typeof child !== 'string');
+    return group([open, indent([forced ? hardline : softline, join(hardline, children)]), forced ? hardline : softline, '</', element.name, '>']);
+};
+
+/** `return <… />;`, the element in parentheses when it takes more than a line. */
+export const returnJsx = (element: Doc): Doc => ['return ', group([ifBreak('('), indent([softline, element]), softline, ifBreak(')')]), ';'];
+
+export const functionComponent = (name: string, body: readonly Doc[]): Doc => [
+    `export default function ${name}() {`,
+    indent([hardline, join(hardline, body)]),
+    hardline,
+    '}',
+];
