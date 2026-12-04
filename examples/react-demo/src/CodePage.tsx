@@ -14,10 +14,17 @@ import { VirtualFiles } from './react-code/runner';
   element), React, Vue, Angular or Svelte, with its options, and a preview (docs/design/react-code.md and
   web-component.md). HTML and React run what the editor holds, the reader's edits included; Vue, Angular and Svelte
   would need their compilers in the page, so their code is shown, not run, and the preview shows the same player in
-  plain HTML. The log stays in this page: the preview reads it under the path the code names.
+  plain HTML. The log stays in this page: the preview reads it under the path the code names. React offers both of
+  its ways in: the React component, or <conversation-player> from React 19 (docs/design/react-element.md).
 */
 
-type Framework = 'html' | 'react' | ElementFramework;
+type Framework = ElementFramework;
+/** React's two ways in: the element (React 19 and later, the default), or `@conversationjs/react`'s component. */
+type ReactWith = 'component' | 'element';
+const REACT_WITH: { id: ReactWith; label: string }[] = [
+    { id: 'element', label: 'Web Component · React 19+' },
+    { id: 'component', label: 'React component · React 18+' },
+];
 const FRAMEWORKS: { id: Framework; label: string }[] = [
     { id: 'html', label: 'HTML' },
     { id: 'react', label: 'React' },
@@ -51,8 +58,39 @@ const HISTORY: { label: string; value: HistoryMode }[] = [
 
 const IDENTIFIER = /^[A-Z][A-Za-z0-9_]*$/;
 
+/** Which React each way in supports (docs/design/react-element.md), the one picked marked. */
+const ReactVersions = ({ picked }: { picked: ReactWith }) => (
+    <table className="findings react-versions">
+        <caption className="visually-hidden">Which React versions each way in supports</caption>
+        <thead>
+            <tr>
+                <th scope="col">Package</th>
+                <th scope="col">React 18</th>
+                <th scope="col">React 19 and later</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr className={picked === 'element' ? 'is-picked' : undefined}>
+                <th scope="row">
+                    <code>@conversationjs/element</code> (<code>{'<conversation-player>'}</code>)
+                </th>
+                <td>through a ref</td>
+                <td>yes, as is</td>
+            </tr>
+            <tr className={picked === 'component' ? 'is-picked' : undefined}>
+                <th scope="row">
+                    <code>@conversationjs/react</code> (<code>{'<TranscriptPlayer>'}</code>)
+                </th>
+                <td>yes</td>
+                <td>yes</td>
+            </tr>
+        </tbody>
+    </table>
+);
+
 export const CodePage = () => {
     const [framework, setFramework] = useState<Framework>('html');
+    const [reactWith, setReactWith] = useState<ReactWith>('element');
     const [cdn, setCdn] = useState(true);
     const [source, setSource] = useState<Source>({ kind: 'sample' });
     const [log, setLog] = useState<{ text: string; id: string } | null>(null);
@@ -77,13 +115,15 @@ export const CodePage = () => {
     }, [source]);
 
     const react = framework === 'react';
-    // A bundled log is React's (Vite's ?raw); the element reads a URL.
-    const bundled = react && load === 'import';
+    /** React's own components (as opposed to the element, in any framework, React 19 included). */
+    const component = react && reactWith === 'component';
+    // A bundled log is React's components' (Vite's ?raw); the element reads a URL.
+    const bundled = component && load === 'import';
     const logPath = `${bundled ? './' : '/'}${folder.replace(/^\.?\/+|\/+$/g, '')}${folder ? '/' : ''}${log?.id ?? 'session'}.jsonl`;
     const componentName = IDENTIFIER.test(name) ? name : form === 'live' ? 'LiveSession' : 'SessionReplay';
     const sessionId = session.trim();
     const generated = useMemo(() => {
-        if (framework === 'react') return reactCode({ form, load, log: logPath, props, name: componentName, ...(sessionId && { session: sessionId }) });
+        if (component) return reactCode({ form, load, log: logPath, props, name: componentName, ...(sessionId && { session: sessionId }) });
         return elementCode({
             framework,
             log: logPath,
@@ -92,7 +132,7 @@ export const CodePage = () => {
             name: componentName,
             cdn,
         });
-    }, [framework, form, load, logPath, props, componentName, sessionId, cdn]);
+    }, [component, framework, form, load, logPath, props, componentName, sessionId, cdn]);
     // Code the page can't run is previewed as the same player in plain HTML.
     const previewHtml = useMemo(
         () =>
@@ -158,8 +198,13 @@ export const CodePage = () => {
 
     const pickFramework = (next: Framework) => {
         setFramework(next);
-        // The hook form is React's; elsewhere it's a log file.
-        if (next !== 'react' && form === 'hook') setForm('player');
+        // The hook form is React's components'; elsewhere it's a log file.
+        if ((next !== 'react' || reactWith === 'element') && form === 'hook') setForm('player');
+    };
+
+    const pickReactWith = (next: ReactWith) => {
+        setReactWith(next);
+        if (next === 'element' && form === 'hook') setForm('player');
     };
 
     const pickForm = (next: CodeForm) => {
@@ -215,6 +260,24 @@ export const CodePage = () => {
                     <p className="hint">Reading the log…</p>
                 )}
 
+                {react && (
+                    <>
+                        <div className="code-frameworks code-react-with" role="group" aria-label="React's way in">
+                            {REACT_WITH.map(({ id, label }) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={reactWith === id}
+                                    className={reactWith === id ? 'active' : undefined}
+                                    onClick={() => pickReactWith(id)}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        <ReactVersions picked={reactWith} />
+                    </>
+                )}
                 <div className="code-toolbar">
                     <span className="code-file">{generated.fileName}</span>
                     {edited && (
@@ -297,7 +360,7 @@ export const CodePage = () => {
                     <label>
                         Form
                         <select value={form} onChange={(e) => pickForm(e.target.value as CodeForm)}>
-                            {react ? (
+                            {component ? (
                                 <>
                                     <option value="player">TranscriptPlayer</option>
                                     <option value="hook">hook + Terminal</option>
@@ -313,7 +376,7 @@ export const CodePage = () => {
                             Session id
                             <input value={session} placeholder="the newest" onChange={(e) => setSession(e.target.value)} />
                         </label>
-                    ) : react ? (
+                    ) : component ? (
                         <label>
                             The log
                             <select value={load} onChange={(e) => setLoad(e.target.value as LogLoading)}>

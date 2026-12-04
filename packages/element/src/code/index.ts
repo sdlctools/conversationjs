@@ -1,10 +1,24 @@
 import { PLAYER_DEFAULTS, type HistoryMode } from '@conversationjs/core';
-import { group, hardline, indent, join, line, print, softline, type Doc } from '@conversationjs/core/code-layout';
+import {
+    functionComponent,
+    group,
+    hardline,
+    indent,
+    join,
+    jsString,
+    jsx,
+    jsxAttribute,
+    line,
+    print,
+    returnJsx,
+    softline,
+    type Doc,
+} from '@conversationjs/core/code-layout';
 import { TERMINAL_VIEW_DEFAULTS } from '../render/terminal-view';
 
 /*
-  @conversationjs/element/code — the code that shows a session with <conversation-player>, in plain HTML, Vue,
-  Angular or Svelte, for a "get the code" page (React has its own: @conversationjs/react/code).
+  @conversationjs/element/code — the code that shows a session with <conversation-player>, in plain HTML, React 19,
+  Vue, Angular or Svelte, for a "get the code" page (React's own components: @conversationjs/react/code).
 
     import { elementCode } from '@conversationjs/element/code';
     const { code } = elementCode({ framework: 'vue', log: '/conversations/<uuid>.jsonl', props: { theme: 'light' } });
@@ -13,7 +27,8 @@ import { TERMINAL_VIEW_DEFAULTS } from '../render/terminal-view';
   a test keeps them equal), and the code is laid out as Prettier lays it out with its defaults.
 */
 
-export type ElementFramework = 'html' | 'vue' | 'angular' | 'svelte';
+/** `react`: React 19 and later, which passes properties and events to a custom element (docs/design/react-element.md). */
+export type ElementFramework = 'html' | 'react' | 'vue' | 'angular' | 'svelte';
 
 /** The options a page offers: the same names as @conversationjs/react/code's CodeProps. */
 export interface ElementCodeProps {
@@ -83,19 +98,16 @@ const REDACT_NOTE = 'mask secrets before publishing it: npx conversationjs-redac
 
 // --- values as code ----------------------------------------------------------------------------------------------
 
-/** A JavaScript string literal, quoted as Prettier quotes it. */
-const jsString = (text: string): string => {
-    const quote = (text.match(/"/g) ?? []).length > (text.match(/'/g) ?? []).length ? "'" : '"';
-    return `${quote}${text.replace(/[\\\n\r]/g, (c) => ({ '\\': '\\\\', '\n': '\\n', '\r': '\\r' })[c]!).replaceAll(quote, `\\${quote}`)}${quote}`;
-};
-
 /**
  * An attribute as markup. `&` and `<` are written as entities everywhere. Where a template reads braces as code:
  * Svelte's `{…}` become entities; Angular interpolates `{{…}}` even after decoding entities, so a value holding `{{`
  * is bound as a string literal instead (`[attr.name]="'…'"`). Quoted as Prettier quotes it.
  */
-const attribute = (name: string, value: string | true, framework: ElementFramework): string => {
+const attribute = (name: string, value: string | number | boolean, framework: ElementFramework): string => {
+    // React: JSX, where a number or a boolean is a value in braces (React 19 sets it as the property).
+    if (framework === 'react') return jsxAttribute(name, value);
     if (value === true) return name;
+    value = String(value);
     if (framework === 'angular' && value.includes('{{')) {
         const literal = `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n')}'`;
         return `[attr.${name}]="${literal.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')}"`;
@@ -115,11 +127,14 @@ const attribute = (name: string, value: string | true, framework: ElementFramewo
 /** Text inside a JavaScript template literal (Angular's `template: `…``): as written, once evaluated. */
 const inTemplateLiteral = (text: string): string => text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 
-/** The element's attributes for these options, in a fixed order, only what differs from the defaults. */
+/**
+ * The element's attributes for these options, in a fixed order, only what differs from the defaults. Numbers stay
+ * numbers, and `autoplay`, a property, a boolean, for React; the markup writes them as text.
+ */
 function attributes(options: ElementCodeOptions, framework: ElementFramework): string[] {
     const props = options.props ?? {};
     const live = options.live;
-    const out: [string, string | true][] = [];
+    const out: [string, string | number | boolean][] = [];
     if (live) {
         out.push(['server', live.server ?? DEFAULT_LIVE_SERVER]);
         if (live.session) out.push(['session', live.session]);
@@ -128,7 +143,7 @@ function attributes(options: ElementCodeOptions, framework: ElementFramework): s
     const differs = <K extends keyof typeof ELEMENT_DEFAULTS & keyof ElementCodeProps>(key: K) =>
         props[key] !== undefined && props[key] !== ELEMENT_DEFAULTS[key];
     if (differs('theme')) out.push(['theme', props.theme!]);
-    if (differs('rows')) out.push(['rows', String(props.rows)]);
+    if (differs('rows')) out.push(['rows', props.rows!]);
     if (differs('dir')) out.push(['dir', props.dir!]);
     for (const [key, name] of [
         ['chrome', 'chrome'],
@@ -140,11 +155,11 @@ function attributes(options: ElementCodeOptions, framework: ElementFramework): s
     if (props.label && differs('label')) out.push(['label', props.label]);
     // A live session starts at its last turn unless asked otherwise (the whole history would replay first).
     const history = props.history ?? (live ? 1 : undefined);
-    if (history !== undefined && history !== ELEMENT_DEFAULTS.history) out.push(['history', String(history)]);
-    if (differs('startAt')) out.push(['start-at', String(props.startAt)]);
-    if (differs('speed')) out.push(['speed', String(props.speed)]);
+    if (history !== undefined && history !== ELEMENT_DEFAULTS.history) out.push(['history', history]);
+    if (differs('startAt')) out.push(['start-at', props.startAt!]);
+    if (differs('speed')) out.push(['speed', props.speed!]);
     if (differs('loop')) out.push(['loop', true]);
-    if (differs('autoPlay')) out.push(['autoplay', 'false']);
+    if (differs('autoPlay')) out.push(['autoplay', framework === 'react' ? false : 'false']);
     if (differs('showThinking')) out.push(['show-thinking', true]);
     if (differs('reducedMotion')) out.push(['reduced-motion', 'ignore']);
     if (differs('showRestart')) out.push(['show-restart', true]);
@@ -165,7 +180,7 @@ const kebab = (name: string) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLo
 
 // --- the frameworks ----------------------------------------------------------------------------------------------
 
-/** The code that shows a session with `<conversation-player>`: plain HTML, Vue, Angular or Svelte. */
+/** The code that shows a session with `<conversation-player>`: plain HTML, React 19, Vue, Angular or Svelte. */
 export function elementCode(options: ElementCodeOptions = {}): ElementCode {
     const framework = options.framework ?? 'html';
     const live = Boolean(options.live);
@@ -186,6 +201,15 @@ export function elementCode(options: ElementCodeOptions = {}): ElementCode {
             : ['<script type="module">', indent([hardline, importLine]), hardline, '</script>'];
         const code = print([join(hardline, [`<!-- ${note} -->`, script, '', player]), hardline]);
         return { code, fileName: `${kebab(name)}.html`, install: cdn ? null : install, logFile, setup: null };
+    }
+    if (framework === 'react') {
+        // The JSX declaration comes with the import (@conversationjs/element/react): nothing else to set up.
+        const tag = jsx({ name: TAG, attributes: attributes(options, framework) });
+        const code = print([
+            join([hardline, hardline], ['import "@conversationjs/element/react";', `// ${note}`, functionComponent(name, [returnJsx(tag)])]),
+            hardline,
+        ]);
+        return { code, fileName: `${name}.tsx`, install, logFile, setup: null };
     }
     if (framework === 'vue') {
         const code = print([

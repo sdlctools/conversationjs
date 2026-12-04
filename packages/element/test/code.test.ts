@@ -14,7 +14,7 @@ import '../src/index';
 
 const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
 const SAMPLE = readFileSync(resolve(__dirname, '../../../fixtures/sample-session.jsonl'), 'utf8');
-const FRAMEWORKS: ElementFramework[] = ['html', 'vue', 'angular', 'svelte'];
+const FRAMEWORKS: ElementFramework[] = ['html', 'react', 'vue', 'angular', 'svelte'];
 const AWKWARD = `say "hi" & it's <b> {{ x }} {y} \\ — جلسة 🚀`;
 
 const PROPS: ElementCodeProps[] = [
@@ -64,7 +64,9 @@ const prettierOptions = (framework: ElementFramework) =>
           ? { parser: 'vue' }
           : framework === 'svelte'
             ? { parser: 'svelte', plugins: [sveltePlugin] }
-            : { parser: 'typescript' };
+            : framework === 'react'
+              ? { parser: 'typescript', filepath: 'SessionReplay.tsx' }
+              : { parser: 'typescript' };
 
 const name = (options: ElementCodeOptions) => JSON.stringify(options).slice(0, 140);
 
@@ -114,6 +116,29 @@ describe('the element code generator', () => {
   loop
 ></conversation-player>
 `);
+    });
+
+    it('writes React 19 with numbers and booleans as values, and "false" for an attribute on by default', () => {
+        expect(elementCode({ framework: 'react', log: `/conversations/${UUID}.jsonl`, props: { rows: 12, chrome: false, autoPlay: false, loop: true } }).code)
+            .toBe(`import "@conversationjs/element/react";
+
+// public/conversations/${UUID}.jsonl on your site; mask secrets before publishing it: npx conversationjs-redact
+
+export default function SessionReplay() {
+  return (
+    <conversation-player
+      src="/conversations/${UUID}.jsonl"
+      rows={12}
+      chrome="false"
+      loop
+      autoplay={false}
+    />
+  );
+}
+`);
+        expect(elementCode({ framework: 'react', live: {} })).toMatchObject({ fileName: 'LiveSession.tsx', logFile: null, setup: null });
+        expect(elementCode({ framework: 'react', live: {} }).code).toContain('history={1}');
+        expect(elementCode({ framework: 'react' }).install).toBe('npm install @conversationjs/element');
     });
 
     it('names the files and says what each framework needs', () => {
@@ -198,6 +223,42 @@ describe('the element code generator', () => {
                 .getPreEmitDiagnostics(program)
                 .filter((d) => d.file && files.includes(d.file.fileName))
                 .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
+            expect(errors).toEqual([]);
+        }, 60_000);
+    });
+
+    describe("typechecks the React components against React 19 and the element's JSX declaration", () => {
+        const dir = mkdtempSync(join(tmpdir(), 'cvj-element-react-'));
+        afterAll(() => rmSync(dir, { recursive: true, force: true }));
+        it('every case', () => {
+            const files = CASES.filter((c) => c.framework === 'react').map((options, i) => {
+                const path = join(dir, `Case${i}.tsx`);
+                writeFileSync(path, elementCode(options).code);
+                return path;
+            });
+            const root = resolve(__dirname, '../../..');
+            const program = ts.createProgram(files, {
+                target: ts.ScriptTarget.ES2022,
+                module: ts.ModuleKind.ESNext,
+                moduleResolution: ts.ModuleResolutionKind.Bundler,
+                jsx: ts.JsxEmit.ReactJSX,
+                strict: true,
+                noEmit: true,
+                skipLibCheck: true,
+                types: [],
+                lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
+                paths: {
+                    '@conversationjs/element/react': [resolve(root, 'packages/element/src/react.ts')],
+                    react: [resolve(root, 'node_modules/@types/react/index.d.ts')],
+                    'react/jsx-runtime': [resolve(root, 'node_modules/@types/react/jsx-runtime.d.ts')],
+                    '@conversationjs/core': [resolve(root, 'packages/core/src/index.ts')],
+                },
+                baseUrl: root,
+            });
+            const errors = ts
+                .getPreEmitDiagnostics(program)
+                .filter((d) => d.file && files.includes(d.file.fileName))
+                .map((d) => `${d.file!.fileName}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`);
             expect(errors).toEqual([]);
         }, 60_000);
     });

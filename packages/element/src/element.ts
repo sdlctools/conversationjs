@@ -222,7 +222,7 @@ export class ConversationPlayerElement extends Base {
         return this.playback?.position ?? 0;
     }
     set position(ms: number) {
-        this.seek(ms);
+        if (typeof ms === 'number') this.seek(ms);
     }
     get duration(): number {
         return this.playback?.duration ?? 0;
@@ -265,67 +265,67 @@ export class ConversationPlayerElement extends Base {
     get src(): string {
         return this.getAttribute('src') ?? '';
     }
-    set src(value: string) {
-        this.setAttribute('src', value);
+    set src(value: string | null | undefined) {
+        this.reflect('src', value);
     }
     get server(): string {
         return this.getAttribute('server') ?? '';
     }
-    set server(value: string) {
-        this.setAttribute('server', value);
+    set server(value: string | null | undefined) {
+        this.reflect('server', value);
     }
     get session(): string {
         return this.getAttribute('session') ?? '';
     }
-    set session(value: string) {
-        this.setAttribute('session', value);
+    set session(value: string | null | undefined) {
+        this.reflect('session', value);
     }
     get theme(): 'dark' | 'light' {
         return this.getAttribute('theme') === 'light' ? 'light' : 'dark';
     }
-    set theme(value: 'dark' | 'light') {
-        this.setAttribute('theme', value);
+    set theme(value: 'dark' | 'light' | null | undefined) {
+        this.reflect('theme', value);
     }
     get rows(): number {
         return this.number('rows') ?? 18;
     }
-    set rows(value: number) {
-        this.setAttribute('rows', String(value));
+    set rows(value: number | null | undefined) {
+        this.reflect('rows', value);
     }
     get windowTitle(): string {
         return this.getAttribute('window-title') ?? '';
     }
-    set windowTitle(value: string) {
-        this.setAttribute('window-title', value);
+    set windowTitle(value: string | null | undefined) {
+        this.reflect('window-title', value);
     }
     get speed(): number {
         return this.number('speed') ?? 1;
     }
-    set speed(value: number) {
-        this.setAttribute('speed', String(value));
+    set speed(value: number | null | undefined) {
+        this.reflect('speed', value);
     }
     get startAt(): number {
         return this.number('start-at') ?? 0;
     }
-    set startAt(value: number) {
-        this.setAttribute('start-at', String(value));
+    set startAt(value: number | null | undefined) {
+        this.reflect('start-at', value);
     }
     get history(): HistoryMode {
         return this.historyMode();
     }
-    set history(value: HistoryMode) {
-        this.setAttribute('history', String(value));
+    set history(value: HistoryMode | null | undefined) {
+        this.reflect('history', value);
     }
     get loop(): boolean {
         return this.flag('loop');
     }
-    set loop(value: boolean | string) {
+    set loop(value: boolean | string | null | undefined) {
         this.setFlag('loop', value);
     }
     get autoplay(): boolean {
         return this.flag('autoplay');
     }
-    set autoplay(value: boolean | string) {
+    set autoplay(value: boolean | string | null | undefined) {
         this.setFlag('autoplay', value);
     }
 
@@ -536,7 +536,12 @@ export class ConversationPlayerElement extends Base {
      * A boolean property. Given a string, it's the attribute's text (Vue and Svelte set a defined element's static
      * attributes as properties: `loop=""` arrives as `el.loop = ""`, `autoplay="false"` as `el.autoplay = "false"`).
      */
-    private setFlag(name: (typeof ON_BY_DEFAULT)[number] | (typeof OFF_BY_DEFAULT)[number], value: boolean | string): void {
+    private setFlag(name: (typeof ON_BY_DEFAULT)[number] | (typeof OFF_BY_DEFAULT)[number], value: boolean | string | null | undefined): void {
+        if (value === null || value === undefined) {
+            // Back to the default: React 19 sets a property it no longer passes to undefined.
+            this.removeAttribute(name);
+            return;
+        }
         if (typeof value === 'string') {
             this.setAttribute(name, value);
             return;
@@ -546,6 +551,15 @@ export class ConversationPlayerElement extends Base {
             else this.setAttribute(name, 'false');
         } else if (value) this.setAttribute(name, '');
         else this.removeAttribute(name);
+    }
+
+    /**
+     * An attribute's property, written back to the attribute. Null or undefined removes it, back to its default: React
+     * 19 sets a property it no longer passes to undefined.
+     */
+    private reflect(name: string, value: string | number | null | undefined): void {
+        if (value === null || value === undefined) this.removeAttribute(name);
+        else this.setAttribute(name, String(value));
     }
 
     private number(name: string): number | undefined {
