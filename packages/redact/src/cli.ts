@@ -7,7 +7,8 @@ import { EMAIL_RULE, HOME_RULE } from './rules';
 import { SECRET_RULES } from './rules';
 
 const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--mask <regex>]… [--mask-file <file>]
-                             [--emails] [--home] [--viewable-only] [--drop <what>,…] [--quiet]
+                             [--emails] [--home] [--viewable-only] [--drop <what>,…] [--keep <value>]…
+                             [--skip <rule>,…] [--quiet]
        conversationjs-redact --rules
 
   Writes a copy of a Claude Code session log with its secrets masked, as [redacted: <rule> N]:
@@ -21,6 +22,8 @@ const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--
                      backups or attachments. Use it for a log you publish
   --drop <what>,…    take out thinking, images, tool-results or tool-inputs (each leaves a marker or an
                      empty block where it was)
+  --keep <value>     never mask this exact value (a false alarm); repeatable
+  --skip <rule>,…    don't use these built-in rules (see --rules)
   --quiet            no summary
   --rules            list the built-in rules
 
@@ -60,6 +63,8 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
     let viewableOnly = false;
     let emails = false;
     let home = false;
+    const keep: string[] = [];
+    const skip: string[] = [];
     const drop: Drop[] = [];
     const masks: string[] = [];
     for (let i = 0; i < args.length; i += 1) {
@@ -95,7 +100,15 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
             else if (arg === '--viewable-only') viewableOnly = true;
             else if (arg === '--emails') emails = true;
             else if (arg === '--home') home = true;
-            else if (arg === '--drop') {
+            else if (arg === '--keep') keep.push(value());
+            else if (arg === '--skip') {
+                for (const id of value()
+                    .split(',')
+                    .map((part) => part.trim())) {
+                    if (!SECRET_RULES.some((rule) => rule.id === id)) return fail(`--skip takes built-in rules (see --rules); got ${id || 'nothing'}`);
+                    skip.push(id);
+                }
+            } else if (arg === '--drop') {
                 for (const what of value()
                     .split(',')
                     .map((part) => part.trim())) {
@@ -131,7 +144,8 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
 
     let redactor;
     try {
-        redactor = createRedactor({ masks, emails, home, viewableOnly, drop });
+        const rules = skip.length ? SECRET_RULES.filter((rule) => !skip.includes(rule.id)) : undefined;
+        redactor = createRedactor({ masks, emails, home, viewableOnly, drop, keep, ...(rules ? { rules } : {}) });
     } catch (error) {
         return fail(`Bad --mask: ${error instanceof Error ? error.message : String(error)}`);
     }

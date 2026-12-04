@@ -39,6 +39,8 @@ requests, backups of the files Claude edited, attachments. Masking secrets leave
 - **`--emails`** masks email addresses (`[redacted: email 1]`); `git@github.com:…` is a remote, not an address.
 - **`--home`** shows home folders as `~`: `/home/ann/app` becomes `~/app`, in paths and in the session's folder, so
   the player still shows paths relative to the project.
+- **`--keep <value>`** (repeatable) never masks that exact value, for a false alarm; **`--skip <rule>,…`** leaves
+  built-in rules out.
 - **`--drop images,tool-results,tool-inputs`** (any of them, with `thinking`):
     - `images`: the image data goes, the player still shows `[Image #1]`;
     - `tool-results`: what tools returned becomes `[redacted: tool result]`, and only their figures stay ("Read 48

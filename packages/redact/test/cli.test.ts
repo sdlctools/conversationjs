@@ -89,6 +89,15 @@ describe('conversationjs-redact', () => {
         expect((await call(['-', '--drop', 'audio'], log)).stderr).toMatch(/--drop takes thinking, images, tool-results, tool-inputs \(got audio\)/);
     });
 
+    it('keeps values and skips rules, as the redaction page does', async () => {
+        const log = JSON.stringify({ type: 'user', text: `${KEY} ann@example.com` });
+        const kept = await call(['-', '--quiet', '--emails', '--keep', KEY], log);
+        expect(kept.stdout).toContain(KEY);
+        expect(kept.stdout).toContain('[redacted: email 1]');
+        expect((await call(['-', '--quiet', '--skip', 'github-token'], log)).stdout).toContain(KEY);
+        expect((await call(['-', '--skip', 'nope'], log)).stderr).toMatch(/--skip takes built-in rules/);
+    });
+
     it('lists its rules', async () => {
         const result = await call(['--rules']);
         expect(result.code).toBe(0);
