@@ -104,8 +104,48 @@ publishing it.** The docs and the summary say so.
 - **Drops:** `--drop images,thinking,tool-results,tool-inputs`. Each is replaced by a marker that the terminal shows
   where the content was (`[redacted: image, 240 KB]`).
 
+### `--viewable-only` and `--drop thinking`, as built (CVJ-76, CVJ-77)
+
+Built first, before the other layers, because publishing a skill's page needs them (2026-12-04): a log published as
+it is carries the owner's account ids. A survey of 1,214 logs (structure and counts only) puts the weight in what the
+player never reads: `attachment` records (456 MB), `api-request*` (445 MB), file history, permission modes,
+`session-owner`, and on the records it does read, fields such as `requestId`, `promptId` and `entrypoint`.
+
+Decisions (the user, 2026-12-04):
+
+1. **`--viewable-only` keeps thinking; `--drop thinking` removes it.** The player can show thinking
+   (`show-thinking`), so it is viewable. One concern per option; publishing uses both.
+2. **Checked on real logs:** the parity check also runs, locally and never committed, over the 1,214 logs the user gave
+   as test material. Only counts and kinds of mismatch are printed.
+
+How it works:
+
+- **One table, in `viewable.ts`:** for each record type the parser or the stats read, the fields kept. Everything else
+  goes: records of other types, and other fields of the kept ones.
+    - Records: `user`, `assistant`, `system`; the titles (`custom-title`, `ai-title`, `summary`); the totals the stats
+      read (`cost-state`, and `result` and `rate_limit_event` from `claude -p`).
+    - `message`: `id`, `role`, `model`, `content`, `stop_reason`, `usage`.
+    - **Content blocks keep their place.** The parser names an event after its block's index, so a block is trimmed,
+      never removed: `text` keeps its text, `thinking` its text (not its signature), `tool_use` its id, name and input,
+      `tool_result` its id, content and error flag. An image keeps only its type, since the player shows a count, not
+      pixels. A block of an unknown type keeps only its type.
+    - `toolUseResult`: only the fields the built-in presenters read (a diff's hunks, a command's output, counts,
+      sizes, durations). Not the file a Read returned, nor the backup of an edited file (`originalFile`).
+- **The table lives in `@conversationjs/redact`,** which still depends on no other package. A test parses fixtures
+  and the original and filtered logs with `@conversationjs/core` and compares what a reader gets: the final frame
+  (every block expanded, thinking shown), the playing time, the session's meta and its stats. A field the player
+  starts to read and the table drops fails that test.
+- **Custom tool presenters** (`tools` in the player's options) see only these fields. The README says so.
+- **`--drop thinking`** empties a thinking block's text and drops its signature (and a `redacted_thinking` block's
+  data). The block stays, empty, as Claude Code itself writes redacted thinking, so the token figures stay right.
+- **The library:** `createRedactor({ viewableOnly: true, drop: ['thinking'] })`. `line()` still returns a string;
+  a record the options drop comes back as `''`, which the command and `redactLog` leave out. `removed()` counts what
+  was dropped, per record type, and the thinking blocks emptied, and the command's summary prints it.
+- **Filtering runs before masking,** so the rules scan less.
+
 ## Cards
 
 - **CVJ-35:** the package, the secret rules, custom patterns, the command, and its summary.
-- **CVJ-36:** the optional layers above.
+- **CVJ-36:** the optional layers above. Its sub-tasks so far: CVJ-76 (`--viewable-only`), CVJ-77
+  (`--drop thinking`), CVJ-78 (the conversationjs skill publishes with both).
 - **Later:** maybe a redacted copy of the user's log as an example (decision 5).
