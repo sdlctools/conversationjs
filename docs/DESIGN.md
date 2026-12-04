@@ -126,17 +126,28 @@ example build on Node 24 and 26 (the supported LTS lines), and runs the built pa
 and development (`.nvmrc`) both need Node ≥ 24 (decided 2026-11-29: Node 20 is past end of life, and nothing was
 published yet).
 
-Publishing is by hand for now:
+Publishing is by hand for now. All six packages share one version and are released together; their dependencies on
+each other name that exact version.
 
 ```sh
 npm login                       # an account in the conversationjs org
+npm run typecheck && npm test
 npm run check:packages          # build + publint + are-the-types-wrong
-npm publish -w @conversationjs/core      # core first: react depends on it
+npm publish -w @conversationjs/core      # core first: every other package depends on it
+npm publish -w @conversationjs/export    # before react, its optional peer
+npm publish -w @conversationjs/element
 npm publish -w @conversationjs/react
+npm publish -w @conversationjs/server
+npm publish -w @conversationjs/redact
 ```
 
-Both packages carry `publishConfig.access: public`, which a scoped package needs. To release again, bump `version` in
-both `package.json` files and react's dependency on core together.
+Every package carries `publishConfig.access: public`, which a scoped package needs. Before publishing, try the
+tarballs in a new app outside the repository (`npm pack -w <package>`, then `npm install` the `.tgz` files): the
+example app aliases the sources and sets its own Vite options, so it can hide what a user would hit. That is how
+0.1.0 found that Vite needs `worker: { format: 'es' }` once the export package is installed.
+
+To release again, bump `version` in all six `package.json` files, and every `@conversationjs/*` dependency and peer on
+them, together.
 
 Still open:
 

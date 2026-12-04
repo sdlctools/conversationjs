@@ -1,7 +1,6 @@
 # A Web Component: `<conversation-player>`, for every framework and plain HTML (CVJ-52)
 
-Status: **built** (2026-11-30): CVJ-53 to CVJ-59 are merged into `feature/CVJ-52-web-component`, waiting for the
-user's review. What building changed or found is under "Built".
+Status: **done** (2026-11-30): CVJ-53 to CVJ-59, merged into `development` as PR #9. What building changed or found is under "Built".
 
 ## What it is
 
