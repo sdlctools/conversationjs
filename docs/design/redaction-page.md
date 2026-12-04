@@ -69,10 +69,11 @@ by the page and redacted in a Web Worker. The page says so beside the file picke
   `{ rule, marker, value, count, first: { line, uuid?, context } }`, where `line` is the output line, `uuid` the
   record's, and `context` up to 40 characters each side, as masked. `redactor.findings()` returns them in order of
   first occurrence. Off by default: the command doesn't need them, and holding every value costs memory.
-- **In a worker:** `@conversationjs/redact/browser` exports `redactInWorker(text, options, { signal })`, which runs
-  `redactLog` with findings in a module Worker and resolves to `{ log, summary, removed, findings }`; aborting
-  terminates the worker. The same pattern as `@conversationjs/export`'s browser entry. The library's main entry stays
-  platform-neutral.
+- **In a worker:** `redactInWorker(log, options, { signal })`, from the package's main entry, runs `redactLog` in a
+  module Worker built beside it (`dist/worker.js`) and resolves to `{ log, summary, removed, findings }`; aborting
+  ends the worker. Options cross by structured clone, so rules go by id. The same pattern as
+  `@conversationjs/export`'s `exportGif` (first planned as a `/browser` subpath; one entry, as export has, is
+  simpler).
 
 ## The player's part (`@conversationjs/core`)
 
@@ -95,7 +96,7 @@ Moving to a finding needs the player's position of a record: a `seekTo(eventId)`
 ## Cards (sub-tasks of CVJ-79)
 
 - **CVJ-80:** the library: `keep`, findings.
-- **CVJ-81:** the worker entry, `@conversationjs/redact/browser`.
+- **CVJ-81:** `redactInWorker`, and the worker beside the package's entry.
 - **CVJ-82:** the page.
 - **CVJ-83:** docs: the redact README, For agents (the page for people who would rather click), Publish a skill (a
   link to the page), `ARCHITECTURE.md`.

@@ -22,3 +22,5 @@ export {
 export { DROPS, TOOL_INPUT_MARKER, TOOL_RESULT_MARKER, type Drop } from './drops';
 export { EMAIL_RULE, HOME_RULE, SECRET_RULES, entropy, looksSecret, looksSecretName, type SecretRule } from './rules';
 export { VIEWABLE_RECORDS } from './viewable';
+export { redactInWorker, type RedactInWorkerOptions, type RedactWorkerLike } from './browser/redactInWorker';
+export { handleRedact, type RedactResult, type WorkerRedactOptions } from './browser/handler';
