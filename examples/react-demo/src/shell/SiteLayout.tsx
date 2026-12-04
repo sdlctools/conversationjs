@@ -7,6 +7,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useColorScheme } from '@mui/material/styles';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
+import GitHubIcon from '@mui/icons-material/GitHub';
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import { Link as RouterLink, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { PageTitleContext } from '../views/main/pageTitle';
@@ -25,6 +26,9 @@ export const SITE_MENU: readonly { label: string; to: string; end?: boolean }[] 
 /** The blog's link: not one of the menu's actions, so in the top right corner, beside the colour-scheme switch. */
 export const BLOG_LINK = { label: 'Blog', to: '/blog' } as const;
 
+/** The repository: an icon link beside the blog's. */
+export const GITHUB_LINK = { label: 'conversationjs on GitHub', href: 'https://github.com/sdlctools/conversationjs' } as const;
+
 /** A link of the header, menu item or the blog's: quiet, the current page's marked. */
 const headerLinkSx = {
     color: 'text.secondary',
@@ -39,7 +43,7 @@ const HASH_PATHS: Readonly<Record<string, string>> = { '#export': '/export', '#c
 
 /**
  * **The site's frame** (CVJ-66, CVJ-70): the page's head (`<title>`, description, previews), the name and what it is,
- * the top menu, the blog's link and the colour-scheme switch (top right), then the page (`<Outlet />`, in the one `main`, named by the page's title and
+ * the top menu, the blog's link, the repository's and the colour-scheme switch (top right), then the page (`<Outlet />`, in the one `main`, named by the page's title and
  * headed by its `h1`: the page's own, else a hidden one; the boilerplate's `useShellPage`). Its `app` class carries `app.css`'s colours to the pages written before the MUI theme (Player,
  * Export GIF, Get the code), in the same scheme as the theme's.
  */
@@ -79,6 +83,11 @@ export const SiteLayout = () => {
                             <Button component={NavLink} to={BLOG_LINK.to} size="small" sx={headerLinkSx}>
                                 {BLOG_LINK.label}
                             </Button>
+                            <Tooltip title="GitHub">
+                                <IconButton component="a" href={GITHUB_LINK.href} aria-label={GITHUB_LINK.label}>
+                                    <GitHubIcon />
+                                </IconButton>
+                            </Tooltip>
                             <Tooltip title={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
                                 <IconButton
                                     onClick={() => setMode(scheme === 'dark' ? 'light' : 'dark')}

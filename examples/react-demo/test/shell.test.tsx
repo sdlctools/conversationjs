@@ -59,6 +59,12 @@ describe('the site shell', () => {
         // Beside the colour-scheme switch, before it.
         expect(blog.parentElement).toContainElement(screen.getByRole('button', { name: 'Switch to light' }));
         expect(menu).not.toContainElement(blog);
+        // The repository, between the blog and the switch.
+        const github = within(screen.getByRole('banner')).getByRole('link', { name: 'conversationjs on GitHub' });
+        expect(github).toHaveAttribute('href', 'https://github.com/sdlctools/conversationjs');
+        const corner = [...blog.parentElement!.children];
+        expect(corner.indexOf(github)).toBe(corner.indexOf(blog) + 1);
+        expect(menu).not.toContainElement(github);
     });
 
     it.each([
