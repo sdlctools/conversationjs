@@ -39,8 +39,10 @@ print "passed" and still exit 1.
 
 ## Conventions
 
-- **Branches:** `feature/CVJ-<n>-<slug>` from `development`, a pull request into `development`. A release is a pull
-  request from `development` into `main`. The maintainers merge; don't merge or push to `main` or `development`.
+- **Branches:** `feature/CVJ-<n>-<slug>` from `development`, a pull request into `development`. A release is cut by
+  Actions → **Cut release**: a `release/v<version>` branch from `development` with the version bump, and a draft pull
+  request into `main`; after the release, a pull request brings `main` back into `development`
+  ([`docs/design/cut-release.md`](docs/design/cut-release.md)). The maintainers merge; don't merge or push to `main` or `development`.
 - **Commits:** one logical change each, its subject starting with its issue (`CVJ-<n>: …`), its body saying why.
 - **A merge into `main` releases:** the site redeploys (`pages.yml`); npm publishes (`release.yml`) only when the six
   packages' version changed, all six together (`docs/DESIGN.md`, "Publishing").

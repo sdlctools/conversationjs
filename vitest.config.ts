@@ -30,6 +30,8 @@ export default defineConfig({
     test: {
         projects: [
             { resolve: { alias: sources }, test: { name: 'core', root: 'packages/core', environment: 'node', include: ['test/**/*.test.ts'] } },
+            // The release scripts (scripts/bump-version.mjs, scripts/release.mjs).
+            { test: { name: 'scripts', root: 'scripts', environment: 'node', include: ['test/**/*.test.ts'] } },
             {
                 resolve: { alias: sources },
                 test: { name: 'server', root: 'packages/server', environment: 'node', include: ['test/**/*.test.ts'] },

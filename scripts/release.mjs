@@ -12,10 +12,13 @@
   A push that doesn't change the version publishes nothing and tags nothing. Each package's `prepublishOnly` builds
   it, in this order, so a package is built after the ones it imports.
 
+  In the workflow, a release it creates is written to the step's outputs (`released=<version>`): release.yml's next
+  job then opens the PR that brings main back into development (docs/design/cut-release.md).
+
   --dry-run: `npm publish --dry-run`, and no tag or release.
 */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 /** Dependency order: core first (everything depends on it), export before react (its optional peer). */
 export const PACKAGES = ['core', 'export', 'element', 'react', 'server', 'redact'];
@@ -87,6 +90,7 @@ const main = async () => {
     }
     const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     run('gh', ['release', 'create', tag, '--target', sha, '--title', tag, '--generate-notes']);
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `released=${version}\n`);
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {

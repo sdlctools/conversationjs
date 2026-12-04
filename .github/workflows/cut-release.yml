@@ -1,0 +1,123 @@
+name: Cut release
+
+# Started by hand (Actions → Cut release → Run workflow): branches release/v<next> from development, bumps the six
+# packages' version with scripts/bump-version.mjs (their manifests, the lockfile's lines and, on a new release line,
+# every @X.Y pin), and opens a DRAFT pull request into main. Check the release on that branch (fixes go into it by PR), mark the PR
+# ready, which runs CI, and merge it: release.yml publishes, tags and releases, then opens the PR that brings main
+# back into development. Design: docs/design/cut-release.md.
+#
+# Needs the repository setting "Allow GitHub Actions to create and approve pull requests" (on).
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'The version bump: patch (0.1.3 → 0.1.4), minor (→ 0.2.0, moves the @0.1 pins) or major'
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cut-release
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    name: Cut release/v<next> from development
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release branch
+      pull-requests: write # the draft PR
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: development
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: The next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          current="$(node -p "require('./packages/core/package.json').version")"
+          next="$(node scripts/bump-version.mjs "$BUMP" --next)"
+          branch="release/v${next}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            echo "::error::$branch exists already: delete it, or pick another bump."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v${next}" >/dev/null; then
+            echo "::error::v${next} is tagged already: development's version is behind main's. Merge the back-merge PR first."
+            exit 1
+          fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+
+      - name: The branch and the bump (the six package.json files and the lockfile's lines)
+        env:
+          BUMP: ${{ inputs.bump }}
+          NEXT: ${{ steps.version.outputs.next }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git switch -c "$BRANCH"
+          node scripts/bump-version.mjs "$BUMP"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m "Release ${NEXT}: the version" -m "Cut by the Cut release workflow (${BUMP}): scripts/bump-version.mjs."
+          git push -u origin "$BRANCH"
+
+      - name: The draft PR into main
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ steps.version.outputs.next }}
+          CURRENT: ${{ steps.version.outputs.current }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          body="$(cat <<EOF
+          Release ${NEXT} (from ${CURRENT}), cut from \`development\`.
+
+          1. Check the release on this branch. A fix goes into \`${BRANCH}\` by PR; no new features.
+          2. Mark this PR ready for review: that runs CI (a PR opened by a workflow starts none by itself).
+          3. Merge it into \`main\`. \`release.yml\` publishes the six packages at ${NEXT}, tags \`v${NEXT}\`, creates the
+             GitHub release and opens the PR that brings \`main\` back into \`development\`; \`pages.yml\` redeploys the site.
+
+          The version is in the branch's name and its commit. For another version, cut again.
+          EOF
+          )"
+          url="$(gh pr create --draft --base main --head "$BRANCH" --title "Release ${NEXT}" --body "$body")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        env:
+          BUMP: ${{ inputs.bump }}
+          CURRENT: ${{ steps.version.outputs.current }}
+          NEXT: ${{ steps.version.outputs.next }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+          URL: ${{ steps.pr.outputs.url }}
+        run: |
+          {
+            echo "## Release ${NEXT} cut"
+            echo
+            echo "- ${BUMP}: ${CURRENT} → ${NEXT}"
+            echo "- branch: \`${BRANCH}\`, from \`development\`"
+            echo "- draft PR into \`main\`: ${URL}"
+            echo
+            echo "Next: check it, mark the PR ready (CI runs), merge it. \`release.yml\` does the rest."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -2,8 +2,9 @@ name: Release
 
 # On every push to main: publishes each package whose version isn't on npm yet (npm trusted publishing: OIDC, no
 # token, provenance attached), then tags v<version> and creates the GitHub release. A push that doesn't change the
-# version does neither. To release, bump the six packages' version together (docs/DESIGN.md, "Publishing").
-# The logic is in scripts/release.mjs.
+# version does neither. To release, run Cut release (cut-release.yml), which bumps the six packages' version together
+# on a release branch (docs/DESIGN.md, "Publishing"). The logic is in scripts/release.mjs. After a release, the
+# back-merge job opens the PR that brings main back into development (docs/design/cut-release.md).
 
 on:
   push:
@@ -32,6 +33,8 @@ jobs:
     permissions:
       contents: write # the tag and the GitHub release
       id-token: write # npm trusted publishing (OIDC)
+    outputs:
+      released: ${{ steps.publish.outputs.released }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -49,6 +52,55 @@ jobs:
       - name: Build and check the packages (publint, are-the-types-wrong)
         run: npm run check:packages
       - name: Publish, tag and release
+        id: publish
         run: node scripts/release.mjs ${{ inputs.dry-run && '--dry-run' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+
+  back-merge:
+    # After a release: the version bump (and any fix made on the release branch) back into development, by PR.
+    needs: release
+    if: needs.release.outputs.released != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # deleting the merged release branch
+      pull-requests: write # the PR into development
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The PR main → development
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.released }}
+        run: |
+          set -euo pipefail
+          git fetch origin development
+          if git merge-base --is-ancestor origin/main origin/development; then
+            echo "development has main already: no back-merge."
+          elif [ -n "$(gh pr list --base development --head main --state open --json number --jq '.[].number')" ]; then
+            echo "A PR main → development is open already."
+          else
+            body="$(cat <<EOF
+          v${VERSION} is released. This brings \`main\` back into \`development\`: the version bump, and any fix made on the
+          release branch. Without it, the next release would conflict in the six package.json files.
+
+          **Merge it with a merge commit, not a squash**: a squash leaves main's commits out of development's history.
+          EOF
+          )"
+            gh pr create --base development --head main --title "Back-merge v${VERSION} into development" --body "$body"
+          fi
+      - name: Delete the merged release branch
+        env:
+          VERSION: ${{ needs.release.outputs.released }}
+        run: |
+          set -euo pipefail
+          branch="release/v${VERSION}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch"
+            if git merge-base --is-ancestor "origin/$branch" HEAD; then
+              git push origin --delete "$branch"
+            else
+              echo "::warning::$branch has commits that main hasn't: left in place."
+            fi
+          fi

@@ -129,13 +129,17 @@ published yet).
 All six packages share one version and are released together; their dependencies (and peers) on each other name that
 exact version. **A release is a version bump merged into `main`:**
 
-1. On a branch from `development`, bump `version` in the six `package.json` files and every `@conversationjs/*`
-   dependency and peer on them, together; `npm install` updates the lockfile. Merge it into `development`, then
-   `development` into `main` (a release PR).
+1. **Actions → Cut release** (patch by default, minor or major) branches `release/v<version>` from `development`,
+   bumps the six packages with `scripts/bump-version.mjs` (their versions, their dependencies and peers on each other,
+   the lockfile's lines, and on a new release line every `@X.Y` pin), and opens a draft PR into `main`. Check the
+   release there (fixes go into the branch by PR), mark the PR ready, which runs CI, and merge it
+   ([`docs/design/cut-release.md`](design/cut-release.md)). By hand: `node scripts/bump-version.mjs patch` on a branch.
 2. The push to `main` runs `.github/workflows/release.yml`: the checks, then `scripts/release.mjs`, which publishes, in
    dependency order (core, export, element, react, server, redact), each package whose version isn't on npm yet, then
    tags `v<version>` and creates the GitHub release with generated notes. A merge that doesn't bump the version
    publishes nothing.
+3. After a release, `release.yml` opens the PR `main` → `development` (merge it with a merge commit) and deletes the
+   release branch.
 
 Publishing uses npm's **trusted publishing**: npm trusts that workflow file, in the GitHub environment `npm`, for each
 package (`npm trust github <package> --repo sdlctools/conversationjs --file release.yml --env npm --allow-publish`), so
