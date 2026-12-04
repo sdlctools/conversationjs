@@ -11,7 +11,7 @@ import { blogStaticPaths } from './views/blog/blogStaticPages';
  */
 export const STATIC_PAGE_SOURCES: readonly (() => readonly string[])[] = [
     // The site's own pages.
-    () => ['/', '/export', '/code'],
+    () => ['/', '/export', '/redact', '/code'],
     // The pages written in MDX: Publish a skill, For agents.
     () => APP_PAGES.map((page) => `/${page}`),
     // The blog: its index, folders and published articles.

@@ -40,13 +40,14 @@ const renderAt = (entry: string) => {
 };
 
 describe('the site shell', () => {
-    it('has the four menu items, each a path, the current one marked, and the blog top right', async () => {
+    it('has the six menu items, each a path, the current one marked, and the blog top right', async () => {
         renderAt('/');
         const menu = await screen.findByRole('navigation', { name: 'Site' });
         const links = within(menu).getAllByRole('link');
         expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
             ['Player', '/'],
             ['Export GIF', '/export'],
+            ['Redact', '/redact'],
             ['Get the code', '/code'],
             ['Publish a skill', '/publish-a-skill'],
             ['For agents', '/for-agents'],
