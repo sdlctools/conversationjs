@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TIMING, finalFrame, frameAt, Player, SPINNER_GLYPHS } from '../src/player';
 import { scriptToJsonl } from '../src/script';
 import { lineText } from '../src/text';
-import type { Frame, Line } from '../src/types';
+import type { Frame, Line, RawRecord } from '../src/types';
 
 const SAMPLE = readFileSync(new URL('../../../fixtures/sample-session.jsonl', import.meta.url), 'utf8');
 const T = DEFAULT_TIMING;
@@ -204,5 +204,39 @@ describe('following a live log', () => {
             player.advance(5_000);
         }
         expect(fast.position).toBeGreaterThan(slow.position * 3);
+    });
+});
+
+describe('where a record shows', () => {
+    it("gives a record's position in the playback, a tool result's at its call, and none for what shows nothing", () => {
+        const log = scriptToJsonl({
+            cwd: '/w',
+            turns: [
+                { prompt: 'First', steps: [{ say: 'One.' }] },
+                { prompt: 'Second', steps: [{ tool: 'Bash', input: { command: 'ls' }, result: 'a.ts' }] },
+            ],
+        });
+        const records = log
+            .trim()
+            .split('\n')
+            .map((line) => JSON.parse(line) as RawRecord);
+        const player = new Player({ loop: false });
+        player.write(log);
+        player.end();
+        const second = records.find((record) => record.type === 'user' && record.message?.content === 'Second')!;
+        const call = records.find((record) => Array.isArray(record.message?.content) && record.message.content.some((block) => block.type === 'tool_use'))!;
+        const result = records.find(
+            (record) => Array.isArray(record.message?.content) && record.message.content.some((block) => block.type === 'tool_result'),
+        )!;
+        // The first prompt shows after the opening pause.
+        const first = player.positionOf(records.find((record) => record.type === 'user')!)!;
+        expect(first).toBeGreaterThan(0);
+        const at = player.positionOf(second)!;
+        expect(at).toBeGreaterThan(first);
+        expect(player.positionOf(call)!).toBeGreaterThan(at);
+        expect(player.positionOf(result)).toBe(player.positionOf(call));
+        expect(player.positionOf({ type: 'session-owner' })).toBeUndefined();
+        player.seek(at);
+        expect(player.position).toBe(at);
     });
 });
