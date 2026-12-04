@@ -48,3 +48,11 @@ waits on the user.
 
 At the repository's root, for agents working on conversationjs itself: the layout, the checks, the conventions
 (branches, PRs into `development`, the user merges), what never to commit. `CLAUDE.md` imports it.
+
+## Built (2026-12-04)
+
+- **CVJ-73, CVJ-74:** the page (in the menu after Publish a skill), `plugins/agentFiles.ts` (the three files, at build
+  and in dev), `test/agentFiles.test.ts` (the files, and every `npx` command against its package's `bin` and version).
+  In articles, a site path that names a file is a plain link, not a route.
+- **CVJ-75:** `AGENTS.md` and `CLAUDE.md` (`@AGENTS.md`) at the repository's root.
+- Not done: the skill's own landing page (a repository from the template: the user's call).
