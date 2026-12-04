@@ -46,8 +46,11 @@ describe('Redact', () => {
         expect(rules).toEqual(['home', 'email', 'aws-access-key', 'secret-assignment', 'auth-header']);
         // The log opens whole, at its end, to be read.
         const position = screen.getByRole('slider', { name: 'Position' }) as HTMLInputElement;
-        await waitFor(() => expect(Number(position.value)).toBeGreaterThanOrEqual(Number(position.max) - 1));
-        expect(Number(position.max)).toBeGreaterThan(1);
+        // Loaded (a slider of more than its placeholder 0..1), and at the end.
+        await waitFor(() => {
+            expect(Number(position.max)).toBeGreaterThan(1);
+            expect(Number(position.value)).toBeGreaterThanOrEqual(Number(position.max) - 1);
+        });
         // The values stay hidden until asked for.
         expect(findings().textContent).not.toContain('AKIAIOSFODNN7EXAMPLE');
         fireEvent.click(screen.getByRole('tab', { name: /Taken out/ }));
