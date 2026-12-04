@@ -182,6 +182,10 @@ dev server's).
   (Publish a skill). How to write one: the blog's own guides, `/blog/writing-an-article/guide` and `agent-guide`, a draft folder, so
   on the dev server only.
   English only for now, the file format ready for translations. The design: `docs/design/blog.md`.
+- **For agents** (CVJ-73 to CVJ-75): `/for-agents`, recipes for coding agents whose user asks for something
+  conversationjs does, written once (`articles/app-pages/for-agents.mdx`) and also built as `/for-agents.md`, the
+  conversationjs skill (`/skills/conversationjs/SKILL.md`) and `/llms.txt` (`plugins/agentFiles.ts`). Agents working
+  on the repository read `AGENTS.md`. The design: `docs/design/for-agents.md`.
 - **Static pages** (CVJ-70): `npm run build:static` renders every page of `src/staticPages.ts` in Node into
   `dist/<path>/index.html` with its own title, description, canonical, Open Graph tags and share image
   (`VITE_SITE_URL=https://conversationjs.dev`), so link previews and search engines see each page; `404.html` is the
