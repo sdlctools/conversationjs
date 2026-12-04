@@ -28,7 +28,8 @@ be distributed by just a plain lib, and how should we present it?"
    and the element gets a plain-DOM renderer of its own. A test holds the two to the same DOM.
 3. **The React package keeps serving React 18.** A custom element works fully only from React 19 (18 passes string
    attributes only; properties and the element's events need a ref). So the code page's React tab keeps generating
-   `TranscriptPlayer`, not the element.
+   `TranscriptPlayer`, not the element. _Changed 2026-12-05 (CVJ-89): the React tab offers both, the element for
+   React 19; [react-element.md](react-element.md)._
 4. **No per-framework wrappers at first** (a typed Angular component, a Vue component): they'd be a thin layer over the
    element, added if people ask.
 5. **The code page gets a framework switcher**: HTML (the element), React (`TranscriptPlayer`, as now), Vue, Angular,

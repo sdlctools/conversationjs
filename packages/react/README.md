@@ -18,6 +18,15 @@ export const Hero = () => {
 };
 ```
 
+React 18 or later. On React 19, the Web Component
+[`@conversationjs/element`](https://www.npmjs.com/package/@conversationjs/element) works too
+(`import '@conversationjs/element/react'`, then `<conversation-player>`):
+
+|                                                     | React 17 and lower | React 18      | React 19 and later |
+| --------------------------------------------------- | ------------------ | ------------- | ------------------ |
+| `@conversationjs/react` (`<TranscriptPlayer>`)      | no                 | yes           | yes                |
+| `@conversationjs/element` (`<conversation-player>`) | no                 | through a ref | yes, as is         |
+
 Everything from `@conversationjs/core` is re-exported (`fromUrl`, `fromEventSource`, `fromFileHandle`,
 `scriptToJsonl`…), so one import is enough.
 

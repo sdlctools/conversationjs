@@ -1,6 +1,6 @@
 # React with the component or the Web Component (CVJ-89)
 
-Status: **agreed** (2026-12-05), building.
+Status: **built** (2026-12-05), on `feature/CVJ-89-react-element`. What building found is under "Built".
 
 ## What it is
 
@@ -56,3 +56,23 @@ This changes decision 3 of [web-component.md](web-component.md) ("the code page'
   component is the answer there.
 - **Bundling the log with the element** (`log={text}` from a `?raw` import): React 19 would set the property, but one
   way in (the URL) is enough until someone asks.
+
+## Built
+
+- **A probe before the types** (React 19.3 in jsdom): React sets `rows={12}`, `loop`, `autoplay={false}` and `log` as
+  properties, and dashed names as attributes; `show-thinking` (true) is written `""`; `chrome={false}` removes the
+  attribute, so the types take `"true" | "false"` there. The element's events reach `onended`, `ontimeupdate`,
+  `onpause` (lowercase, the event's own name); `onEnded` never fires, so the types name only the lowercase ones.
+- **A dropped prop is set to undefined** by React 19. The element's setters wrote `src="undefined"`, and `autoplay =
+undefined` kept `autoplay="false"`: null and undefined now remove the attribute (back to the default), for every
+  framework.
+- **The JSX helpers moved to core** (`jsString`, `jsxAttribute`, `jsx`, `returnJsx`, `functionComponent` in
+  `@conversationjs/core/code-layout`): the element's generator can't depend on the React package, and two copies would
+  drift. `jsx()` learned Prettier's rule that a tag whose only attribute is a one-line string stays on one line.
+- **The page's element reports itself** to the preview's bridge (`pagePlayer.ts`), on connect and disconnect, so the
+  HTML preview and React rendering the element share one path.
+- **Tests:** the element in React 19 (properties, attributes, events, dropped props, and the declaration type-checked,
+  `@ts-expect-error` on `chrome={false}`); the generator's React output held to Prettier and type-checked against React
+  19's types and the declaration, every case; the runner and the page run it on the page's log, with axe.
+- **Needs a release:** the generated code imports `@conversationjs/element/react`, which npm has only from the next
+  version. The site shouldn't offer it before the packages carry it.

@@ -64,13 +64,35 @@ import '@conversationjs/element';
 <conversation-player src="/conversations/session.jsonl" theme="light"></conversation-player>
 ```
 
-**React:** React 19 passes properties and the element's events to a custom element, so it works as is. React 18
-passes only string attributes; there, or for components React developers know, use
+**React 19 and later:** import `@conversationjs/element/react`. It defines the element, as the main entry does, and
+declares its tag for React's JSX, so TypeScript knows its attributes, properties and events:
+
+```tsx
+import '@conversationjs/element/react';
+
+export default function SessionReplay() {
+    return <conversation-player src="/conversations/session.jsonl" rows={12} loop />;
+}
+```
+
+React 19 sets a property where the element has one (`rows`, `loop`, `autoplay`, `log`, `source`), an attribute
+otherwise, and listens to the element's events under their own names: `onended`, `ontimeupdate`, `onplay`, `onpause`.
+The attributes on by default take the string `"false"` (`chrome="false"`): React removes an attribute given `false`.
+
+Which React each package supports:
+
+|                                                     | React 17 and lower | React 18      | React 19 and later |
+| --------------------------------------------------- | ------------------ | ------------- | ------------------ |
+| `@conversationjs/react` (`<TranscriptPlayer>`)      | no                 | yes           | yes                |
+| `@conversationjs/element` (`<conversation-player>`) | no                 | through a ref | yes, as is         |
+
+React 18 passes a custom element only string attributes; its properties and events need a ref. There, use
 [`@conversationjs/react`](https://www.npmjs.com/package/@conversationjs/react)'s `<TranscriptPlayer>`, which draws
 the same terminal.
 
 The example app's **Get the code** page writes all of these for your session and options, with a preview.
-`@conversationjs/element/code` is that generator (`elementCode({ framework, log, props })`).
+`@conversationjs/element/code` is that generator (`elementCode({ framework, log, props })`, `framework` one of `html`,
+`react`, `vue`, `angular`, `svelte`).
 
 ## Attributes
 
