@@ -1,0 +1,54 @@
+name: Release
+
+# On every push to main: publishes each package whose version isn't on npm yet (npm trusted publishing: OIDC, no
+# token, provenance attached), then tags v<version> and creates the GitHub release. A push that doesn't change the
+# version does neither. To release, bump the six packages' version together (docs/DESIGN.md, "Publishing").
+# The logic is in scripts/release.mjs.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'npm publish --dry-run, and no tag or release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only main publishes; a run started by hand elsewhere can only be a dry run.
+    if: github.ref == 'refs/heads/main' || inputs.dry-run
+    runs-on: ubuntu-latest
+    # npm trusts this file in this environment only: npm trust github <package> --file release.yml --env npm
+    environment: npm
+    permissions:
+      contents: write # the tag and the GitHub release
+      id-token: write # npm trusted publishing (OIDC)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - name: npm 11.5.1 or later (trusted publishing)
+        run: npm install -g npm@^11.5.1
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build and check the packages (publint, are-the-types-wrong)
+        run: npm run check:packages
+      - name: Publish, tag and release
+        run: node scripts/release.mjs ${{ inputs.dry-run && '--dry-run' || '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}

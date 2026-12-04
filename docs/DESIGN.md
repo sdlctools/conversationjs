@@ -121,38 +121,43 @@ never sends file paths. The architecture, and why, is in `docs/design/live-strea
 
 Settled: the npm scope is `@conversationjs` (the org exists), and the code lives at
 [github.com/sdlctools/conversationjs](https://github.com/sdlctools/conversationjs). `repository`, `homepage` and `bugs`
-are set in both packages. CI (`.github/workflows/ci.yml`) runs the typecheck, the tests, the package checks and the
+are set in every package. CI (`.github/workflows/ci.yml`) runs the typecheck, the tests, the package checks and the
 example build on Node 24 and 26 (the supported LTS lines), and runs the built packages on each. The packages' `engines`
 and development (`.nvmrc`) both need Node ≥ 24 (decided 2026-11-29: Node 20 is past end of life, and nothing was
 published yet).
 
-Publishing is by hand for now. All six packages share one version and are released together; their dependencies on
-each other name that exact version.
+All six packages share one version and are released together; their dependencies (and peers) on each other name that
+exact version. **A release is a version bump merged into `main`:**
 
-```sh
-npm login                       # an account in the conversationjs org
-npm run typecheck && npm test
-npm run check:packages          # build + publint + are-the-types-wrong
-npm publish -w @conversationjs/core      # core first: every other package depends on it
-npm publish -w @conversationjs/export    # before react, its optional peer
-npm publish -w @conversationjs/element
-npm publish -w @conversationjs/react
-npm publish -w @conversationjs/server
-npm publish -w @conversationjs/redact
-```
+1. On a branch from `development`, bump `version` in the six `package.json` files and every `@conversationjs/*`
+   dependency and peer on them, together; `npm install` updates the lockfile. Merge it into `development`, then
+   `development` into `main` (a release PR).
+2. The push to `main` runs `.github/workflows/release.yml`: the checks, then `scripts/release.mjs`, which publishes, in
+   dependency order (core, export, element, react, server, redact), each package whose version isn't on npm yet, then
+   tags `v<version>` and creates the GitHub release with generated notes. A merge that doesn't bump the version
+   publishes nothing.
 
-Every package carries `publishConfig.access: public`, which a scoped package needs. Before publishing, try the
-tarballs in a new app outside the repository (`npm pack -w <package>`, then `npm install` the `.tgz` files): the
-example app aliases the sources and sets its own Vite options, so it can hide what a user would hit. That is how
-0.1.0 found that Vite needs `worker: { format: 'es' }` once the export package is installed.
+Publishing uses npm's **trusted publishing**: npm trusts that workflow file, in the GitHub environment `npm`, for each
+package (`npm trust github <package> --repo sdlctools/conversationjs --file release.yml --env npm --allow-publish`), so
+the repository holds no npm token, and each version carries provenance (it links to the commit and the run that built
+it). A run started by hand (Actions → Release → Run workflow) is a dry run unless it's on `main`.
+`node scripts/release.mjs --dry-run` does the same locally.
 
-To release again, bump `version` in all six `package.json` files, and every `@conversationjs/*` dependency and peer on
-them, together.
+npm trusts only packages that already exist, so a new package's first version is published by hand
+(`npm publish -w <package>`, with your second factor), then trusted.
+
+Every package carries `publishConfig.access: public`, which a scoped package needs. Before a release that changes how
+the packages are built or loaded, try the tarballs in a new app outside the repository (`npm pack -w <package>`, then
+`npm install` the `.tgz` files): the example app aliases the sources and sets its own Vite options, so it can hide what
+a user would hit. That is how the first release found that Vite needs `worker: { format: 'es' }` once the export
+package is installed.
+
+The first release is **0.1.1**: npm refused 0.1.0 of core as "previously published" though the registry listed no such
+version, and a version number can never be reused.
 
 Still open:
 
-1. **Provenance.** `npm publish --provenance` works only from CI and needs a public repository. It's worth adding when
-   the repo goes public, along with Changesets if releases become frequent.
+1. **Changesets**, if releases become frequent: changelogs and the version bump from the PRs themselves.
 2. **Name and trademark.** The packages describe themselves as replaying _Claude Code_ logs, which is fine, but don't
    put "Claude" in a package name without checking Anthropic's brand guidelines.
 
