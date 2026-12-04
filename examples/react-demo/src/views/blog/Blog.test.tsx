@@ -218,8 +218,10 @@ describe("the blog's one route, in the site", () => {
 describe('a page of the site written in MDX', () => {
     it('is Publish a skill, at its own address: its title as h1, its summary, its document', async () => {
         renderApp('/publish-a-skill');
-        expect(await screen.findByRole('heading', { level: 1, name: 'Publish a skill' }, { timeout: 10_000 })).toBeInTheDocument();
-        expect(screen.getByTestId('app-page-publish-a-skill')).toHaveTextContent('A landing page for your Claude Code skill');
+        // The page itself: until its lazy chunk is in, the layout's hidden h1 holds the title.
+        const page = await screen.findByTestId('app-page-publish-a-skill', {}, { timeout: 10_000 });
+        expect(screen.getByRole('heading', { level: 1, name: 'Publish a skill' })).not.toHaveAttribute('data-shell-heading');
+        expect(page).toHaveTextContent('A landing page for your Claude Code skill');
         expect(await screen.findByTestId('article-body')).toBeInTheDocument();
         expect(within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', { name: 'Publish a skill' })).toHaveAttribute('aria-current', 'page');
     });

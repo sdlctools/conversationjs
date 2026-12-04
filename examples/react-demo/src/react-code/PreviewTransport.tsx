@@ -28,7 +28,12 @@ export interface PreviewTransportProps {
 }
 
 export const PreviewTransport = ({ bridge, startAt, onStartAt, idle }: PreviewTransportProps) => {
-    useSyncExternalStore(bridge.subscribe, () => bridge.version);
+    // The same version on the server (the static build renders this page ahead of time): no player there yet.
+    useSyncExternalStore(
+        bridge.subscribe,
+        () => bridge.version,
+        () => bridge.version,
+    );
     const player = bridge.current;
     if (!player) return <p className="hint">{idle ?? 'The code shows no player this page can drive: the preview runs as it is.'}</p>;
 

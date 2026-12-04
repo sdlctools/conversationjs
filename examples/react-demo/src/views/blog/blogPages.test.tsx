@@ -68,7 +68,8 @@ describe("the blog's pages, whole", () => {
                 { timeout: 10_000 },
             );
             // An article's document is a lazy chunk: wait for its first section.
-            if (firstSection !== undefined) expect(await screen.findByRole('heading', { level: 2, name: firstSection })).toBeInTheDocument();
+            if (firstSection !== undefined)
+                expect(await screen.findByRole('heading', { level: 2, name: firstSection }, { timeout: 10_000 })).toBeInTheDocument();
             expect(screen.getAllByRole('main')).toHaveLength(1);
             const levels = screen.getAllByRole('heading').map((heading) => Number(heading.tagName.slice(1)));
             expect(skips(levels), outline().join('\n')).toEqual([]);

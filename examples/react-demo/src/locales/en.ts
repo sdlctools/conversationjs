@@ -4,6 +4,27 @@
  * blog reads it, through `src/i18n.ts`.
  */
 export const en = {
+    app: {
+        brandText: 'conversationjs',
+        /** The site's description: every page's `<meta name="description">` with none of its own (`views/main/DocumentHead.tsx`). */
+        description:
+            'Replay Claude Code sessions in the browser as a live terminal: a finished session or one still being written, with its stats, as a GIF, or embedded in your own page.',
+        /** The words of the site's share image (`src/assets/share/default.png`), for a link preview. */
+        shareImageAlt: "conversationjs: a terminal window replaying a Claude Code session, beside the library's name.",
+    },
+    /** Each page's name: its title's first part, and its `h1` where the page has none of its own. */
+    pages: {
+        player: 'Claude Code sessions, replayed',
+        export: 'Export GIF',
+        code: 'Get the code',
+        blog: 'Blog',
+        notFound: 'Not found',
+    },
+    /** A page's own description, for its `<meta name="description">` and link previews. */
+    descriptions: {
+        export: 'Turn a Claude Code session into an animated GIF in your browser: pick a log, the size and the speed, and download it.',
+        code: 'The code to embed a Claude Code session in your page, for HTML, React, Vue, Angular or Svelte, with a live preview you can edit.',
+    },
     blog: {
         title: 'Blog',
         breadcrumbs: 'Where this is in the blog',
