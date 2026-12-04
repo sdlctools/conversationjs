@@ -14,6 +14,9 @@ Object.defineProperty(window, 'matchMedia', {
         media: query,
         addEventListener: () => {},
         removeEventListener: () => {},
+        // The older names, which a real MediaQueryList still has (MUI's colour-scheme code calls them).
+        addListener: () => {},
+        removeListener: () => {},
     }),
 });
 
