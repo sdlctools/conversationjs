@@ -130,21 +130,3 @@ export const viewableRecord = (record: Json): Json | undefined => {
  * with nothing but a time, which the parser and the stats read as time passing.
  */
 export const timeStub = (timestamp: string): Json => ({ type: 'system', timestamp, subtype: 'redacted' });
-
-/** Empties the record's thinking blocks (text, signature, redacted data); returns how many it emptied. */
-export const dropThinking = (record: Json): number => {
-    const content = isObject(record.message) ? record.message.content : undefined;
-    if (!Array.isArray(content)) return 0;
-    let emptied = 0;
-    content.forEach((item, index) => {
-        if (!isObject(item)) return;
-        if (item.type === 'thinking' && (item.thinking !== '' || item.signature !== undefined)) {
-            content[index] = { type: 'thinking', thinking: '' };
-            emptied += 1;
-        } else if (item.type === 'redacted_thinking' && item.data !== undefined) {
-            content[index] = { type: 'redacted_thinking' };
-            emptied += 1;
-        }
-    });
-    return emptied;
-};

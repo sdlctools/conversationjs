@@ -86,7 +86,7 @@ describe('conversationjs-redact', () => {
             JSON.stringify({ type: 'system', timestamp: '2026-11-20T09:05:00.000Z', subtype: 'redacted' }),
         ]);
         expect(result.stderr).toMatch(/^Took out:\n {2}1 session-owner records\n {2}1 last-prompt records\n {2}1 thinking blocks\nRedacted 4 lines/);
-        expect((await call(['-', '--drop', 'images'], log)).stderr).toMatch(/--drop takes thinking \(got images\)/);
+        expect((await call(['-', '--drop', 'audio'], log)).stderr).toMatch(/--drop takes thinking, images, tool-results, tool-inputs \(got audio\)/);
     });
 
     it('lists its rules', async () => {

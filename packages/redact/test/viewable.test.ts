@@ -209,7 +209,7 @@ describe('--drop thinking', () => {
     });
 
     it('refuses what it cannot drop', () => {
-        expect(() => createRedactor({ drop: ['images' as 'thinking'] })).toThrow(/only thinking/);
+        expect(() => createRedactor({ drop: ['audio' as 'thinking'] })).toThrow(/only thinking, images/);
     });
 });
 

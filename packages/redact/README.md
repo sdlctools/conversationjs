@@ -34,6 +34,17 @@ requests, backups of the files Claude edited, attachments. Masking secrets leave
 - **`--drop thinking`** empties the assistant's thinking blocks. They stay in place, without their text or
   signature. The player hides thinking unless `show-thinking` is on.
 
+## More to take out, or to mask
+
+- **`--emails`** masks email addresses (`[redacted: email 1]`); `git@github.com:…` is a remote, not an address.
+- **`--home`** shows home folders as `~`: `/home/ann/app` becomes `~/app`, in paths and in the session's folder, so
+  the player still shows paths relative to the project.
+- **`--drop images,tool-results,tool-inputs`** (any of them, with `thinking`):
+    - `images`: the image data goes, the player still shows `[Image #1]`;
+    - `tool-results`: what tools returned becomes `[redacted: tool result]`, and only their figures stay ("Read 48
+      lines", "Found 3 files");
+    - `tool-inputs`: every string a tool call was given becomes `[redacted: tool input]` (commands, paths, edits).
+
 The summary says what they took out:
 
 ```
@@ -83,7 +94,7 @@ import { createRedactor, redactLog } from '@conversationjs/redact';
 
 const { log, summary, removed } = redactLog(text, { masks: ['Project Falcon'], viewableOnly: true, drop: ['thinking'] });
 
-const redactor = createRedactor({ viewableOnly: true }); // line by line, for a stream
+const redactor = createRedactor({ viewableOnly: true, emails: true, home: true, drop: ['images'] }); // line by line, for a stream
 const safe = redactor.line(line); // '' when the record is dropped: leave it out
 const last = redactor.end(); // at the end: a last line to write, or ''
 redactor.summary(); // [{ rule: 'github-token', matches: 3, values: 2 }]
@@ -91,5 +102,13 @@ redactor.removed(); // [{ what: 'session-owner records', count: 1 }, { what: 'th
 ```
 
 `VIEWABLE_RECORDS` lists the record types `viewableOnly` keeps, and their fields.
+
+For a page where someone reviews what was masked:
+
+- **`keep`**: values never masked, exactly as matched: `createRedactor({ keep: ['not-a-secret-1234'] })`.
+- **`findings: true`**: `redactor.findings()` (and `redactLog(…).findings`) lists each masked value once: its rule,
+  its marker, the value, how many times it occurred, and its first occurrence's output line, record uuid and the text
+  around it, masked.
+- **`exactPattern(text)`**: a pattern for `masks` that matches exactly that text, for masking what the user selected.
 
 `SECRET_RULES` holds the built-in rules. Pass `rules` to use your own set.

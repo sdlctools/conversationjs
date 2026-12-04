@@ -3,10 +3,11 @@ import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
 import { createRedactor, DROPS, type Drop, type RemovedCount, type RuleCount } from './redactor';
+import { EMAIL_RULE, HOME_RULE } from './rules';
 import { SECRET_RULES } from './rules';
 
 const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--mask <regex>]… [--mask-file <file>]
-                             [--viewable-only] [--drop thinking] [--quiet]
+                             [--emails] [--home] [--viewable-only] [--drop <what>,…] [--quiet]
        conversationjs-redact --rules
 
   Writes a copy of a Claude Code session log with its secrets masked, as [redacted: <rule> N]:
@@ -14,9 +15,12 @@ const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--
 
   --mask <regex>     also mask what this pattern matches (JavaScript syntax), marked "custom"; repeatable
   --mask-file <file> one such pattern per line (blank lines and lines starting with # are skipped)
+  --emails           also mask email addresses
+  --home             show home folders (/home/<name>, /Users/<name>) as ~
   --viewable-only    keep only what the player and its stats read: no account ids, API requests, file
                      backups or attachments. Use it for a log you publish
-  --drop thinking    empty the assistant's thinking (the blocks stay, without their text)
+  --drop <what>,…    take out thinking, images, tool-results or tool-inputs (each leaves a marker or an
+                     empty block where it was)
   --quiet            no summary
   --rules            list the built-in rules
 
@@ -54,6 +58,8 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
     let output: string | undefined;
     let quiet = false;
     let viewableOnly = false;
+    let emails = false;
+    let home = false;
     const drop: Drop[] = [];
     const masks: string[] = [];
     for (let i = 0; i < args.length; i += 1) {
@@ -69,8 +75,13 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
                 io.stdout.write(`${USAGE}\n`);
                 return 0;
             } else if (arg === '--rules') {
-                const width = Math.max(...SECRET_RULES.map((rule) => rule.id.length));
-                io.stdout.write(`${SECRET_RULES.map((rule) => `${rule.id.padEnd(width)}  ${rule.description}`).join('\n')}\n`);
+                const all = [
+                    ...SECRET_RULES,
+                    { ...EMAIL_RULE, description: `${EMAIL_RULE.description} (--emails)` },
+                    { ...HOME_RULE, description: `${HOME_RULE.description} (--home)` },
+                ];
+                const width = Math.max(...all.map((rule) => rule.id.length));
+                io.stdout.write(`${all.map((rule) => `${rule.id.padEnd(width)}  ${rule.description}`).join('\n')}\n`);
                 return 0;
             } else if (arg === '-o' || arg === '--output') output = value();
             else if (arg === '--mask') masks.push(value());
@@ -82,6 +93,8 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
                         .filter((line) => line && !line.startsWith('#')),
                 );
             else if (arg === '--viewable-only') viewableOnly = true;
+            else if (arg === '--emails') emails = true;
+            else if (arg === '--home') home = true;
             else if (arg === '--drop') {
                 for (const what of value()
                     .split(',')
@@ -118,7 +131,7 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
 
     let redactor;
     try {
-        redactor = createRedactor({ masks, viewableOnly, drop });
+        redactor = createRedactor({ masks, emails, home, viewableOnly, drop });
     } catch (error) {
         return fail(`Bad --mask: ${error instanceof Error ? error.message : String(error)}`);
     }
