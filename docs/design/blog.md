@@ -80,10 +80,11 @@ found".
 2. **The design system:** the ported components the blog uses, with their tests.
 3. **The MDX pipeline:** the Vite plugin, the manifest, the frontmatter schema, validation, drafts; tests.
 4. **The blog's screens:** the registry, index (list and cards), article (header, body, outline), embeds including
-   `Conversation`, app pages; tests.
+   `Conversation`, app pages; and the author and agent guides with the draft fixture, which the screens' tests stand
+   on (moved here from 6); tests.
 5. **The head and static pages:** per-page title, description, share tags; `entry-server.tsx`, `prerender.mjs`,
    `404.html`, the dist checks; `pages.yml` builds static.
-6. **The content:** "Publish a skill", the blog's introduction, the guides, the GIF export article, the README link.
+6. **The content:** "Publish a skill", the GIF export article, the README link.
 7. **The docs:** `ARCHITECTURE.md`, `docs/DESIGN.md` ("The site"), the example app's README.
 
 ## Later
