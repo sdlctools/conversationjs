@@ -9,10 +9,10 @@ works in React too, fully from React 19, but Get the code never wrote it, and on
 user: "when we show in React both examples with component and with element", and a table of which React versions each
 supports, where a React developer picks.
 
-|                                                     | React 17 and lower | React 18      | React 19 and later |
-| --------------------------------------------------- | ------------------ | ------------- | ------------------ |
-| `@conversationjs/react` (`<TranscriptPlayer>`)      | no                 | yes           | yes                |
-| `@conversationjs/element` (`<conversation-player>`) | no                 | through a ref | yes, as is         |
+|                                                     | React 18      | React 19 and later |
+| --------------------------------------------------- | ------------- | ------------------ |
+| `@conversationjs/react` (`<TranscriptPlayer>`)      | yes           | yes                |
+| `@conversationjs/element` (`<conversation-player>`) | through a ref | yes, as is         |
 
 Why the lines fall there: the React package's hooks use `useSyncExternalStore` (React 18). React 18 passes a custom
 element only string attributes; properties (`log`, `source`, `client`) and the element's events need a ref. React 19
@@ -24,7 +24,8 @@ This changes decision 3 of [web-component.md](web-component.md) ("the code page'
 ## Decisions (the user, 2026-12-05)
 
 1. **A switch on the React tab, one at a time:** "Web Component · React 19+" and "React component · React 18+". The
-   Web Component is the default and the left button, its row first in the table (the user, later the same day). One
+   Web Component is the default and the left button, its row first in the table; the switch and the table sit under
+   the preview, and the table has no React 17 column (the user, later the same day). One
    editor and one preview, as now; the preview runs whichever is picked, the reader's edits included.
 2. **The version table goes where React developers pick:** on the React tab of Get the code, in both packages'
    READMEs, and in [`docs/how-to/play-on-a-web-page.md`](../how-to/play-on-a-web-page.md).

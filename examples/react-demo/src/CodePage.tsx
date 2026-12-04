@@ -65,7 +65,6 @@ const ReactVersions = ({ picked }: { picked: ReactWith }) => (
         <thead>
             <tr>
                 <th scope="col">Package</th>
-                <th scope="col">React 17 and lower</th>
                 <th scope="col">React 18</th>
                 <th scope="col">React 19 and later</th>
             </tr>
@@ -75,7 +74,6 @@ const ReactVersions = ({ picked }: { picked: ReactWith }) => (
                 <th scope="row">
                     <code>@conversationjs/element</code> (<code>{'<conversation-player>'}</code>)
                 </th>
-                <td>no</td>
                 <td>through a ref</td>
                 <td>yes, as is</td>
             </tr>
@@ -83,7 +81,6 @@ const ReactVersions = ({ picked }: { picked: ReactWith }) => (
                 <th scope="row">
                     <code>@conversationjs/react</code> (<code>{'<TranscriptPlayer>'}</code>)
                 </th>
-                <td>no</td>
                 <td>yes</td>
                 <td>yes</td>
             </tr>
@@ -240,24 +237,6 @@ export const CodePage = () => {
                         </button>
                     ))}
                 </div>
-                {react && (
-                    <>
-                        <div className="code-frameworks code-react-with" role="group" aria-label="React's way in">
-                            {REACT_WITH.map(({ id, label }) => (
-                                <button
-                                    key={id}
-                                    type="button"
-                                    aria-pressed={reactWith === id}
-                                    className={reactWith === id ? 'active' : undefined}
-                                    onClick={() => pickReactWith(id)}
-                                >
-                                    {label}
-                                </button>
-                            ))}
-                        </div>
-                        <ReactVersions picked={reactWith} />
-                    </>
-                )}
                 {!runs && (
                     <p className="hint" role="note">
                         The {FRAMEWORKS.find((f) => f.id === framework)!.label} code is shown, not run: the preview is the same player in plain HTML, with the
@@ -281,6 +260,24 @@ export const CodePage = () => {
                     <p className="hint">Reading the log…</p>
                 )}
 
+                {react && (
+                    <>
+                        <div className="code-frameworks code-react-with" role="group" aria-label="React's way in">
+                            {REACT_WITH.map(({ id, label }) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={reactWith === id}
+                                    className={reactWith === id ? 'active' : undefined}
+                                    onClick={() => pickReactWith(id)}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
+                        <ReactVersions picked={reactWith} />
+                    </>
+                )}
                 <div className="code-toolbar">
                     <span className="code-file">{generated.fileName}</span>
                     {edited && (

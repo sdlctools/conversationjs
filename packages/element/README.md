@@ -81,10 +81,10 @@ The attributes on by default take the string `"false"` (`chrome="false"`): React
 
 Which React each package supports:
 
-|                                                     | React 17 and lower | React 18      | React 19 and later |
-| --------------------------------------------------- | ------------------ | ------------- | ------------------ |
-| `@conversationjs/react` (`<TranscriptPlayer>`)      | no                 | yes           | yes                |
-| `@conversationjs/element` (`<conversation-player>`) | no                 | through a ref | yes, as is         |
+|                                                     | React 18      | React 19 and later |
+| --------------------------------------------------- | ------------- | ------------------ |
+| `@conversationjs/react` (`<TranscriptPlayer>`)      | yes           | yes                |
+| `@conversationjs/element` (`<conversation-player>`) | through a ref | yes, as is         |
 
 React 18 passes a custom element only string attributes; its properties and events need a ref. There, use
 [`@conversationjs/react`](https://www.npmjs.com/package/@conversationjs/react)'s `<TranscriptPlayer>`, which draws
