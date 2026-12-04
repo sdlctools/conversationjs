@@ -18,7 +18,7 @@ design of the part you touch in [`docs/design/`](docs/design/).
 | `packages/redact`       | `@conversationjs/redact`: secrets masked, library and CLI                                                                                                                |
 | `examples/react-demo`   | The site, conversationjs.dev: the player, Export GIF, Redact, Get the code, the blog (MDX), Publish a skill, For agents. Its own [README](examples/react-demo/README.md) |
 | `fixtures/`, `scripts/` | A made-up session in Claude Code's exact format (`npm run fixture`), a live-session simulator, the skill template's example                                              |
-| `docs/`                 | `DESIGN.md`, `design/` (one document per feature), `guides/arabic.md`                                                                                                    |
+| `docs/`                 | `DESIGN.md`, `design/` (one document per feature), `how-to/` (the README's tasks, step by step), `guides/arabic.md`                                                      |
 
 ## Commands
 

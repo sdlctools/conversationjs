@@ -82,7 +82,7 @@ scripts/              make-fixture.mjs (the sample), simulate-session.mjs (a liv
 fixtures/             sample-session.jsonl (made up, in Claude Code's exact format)
 docs/                 DESIGN.md, design/ (live-streaming, redaction, redaction-page, export, react-code, web-component, skill-page,
                       blog),
-                      guides/arabic.md, images/ (the GIF export article is the blog's: views/blog/articles/inside-conversationjs)
+                      how-to/ (each task in the README's table, on your machine and online), guides/arabic.md, images/ (the GIF export article is the blog's: views/blog/articles/inside-conversationjs)
 AGENTS.md, CLAUDE.md  instructions for coding agents working on this repository (CLAUDE.md imports AGENTS.md)
 KANBAN.jsonl          the project board, one card per line
 ```
