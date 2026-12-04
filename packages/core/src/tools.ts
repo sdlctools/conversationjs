@@ -1,5 +1,5 @@
-import { formatBytes, formatDuration, oneLine, relativePath, truncate } from './text';
-import type { Line, ToolEvent, ToolResult, ToolState } from './types';
+import { formatBytes, formatDuration, formatTokens, oneLine, relativePath, truncate } from './text';
+import type { Line, SubagentActivity, ToolEvent, ToolResult, ToolState } from './types';
 
 /*
   How each tool call looks, after Claude Code:
@@ -31,6 +31,10 @@ export const DEFAULT_LIMITS: Limits = { resultLines: 4, diffLines: 16, argChars:
 export interface ToolContext {
     cwd: string | undefined;
     limits: Limits;
+    /** All presenters, for drawing tool calls made inside others (a sub-agent's). */
+    presenters?: ToolPresenters;
+    /** Show everything: the whole command, every result line (a block expanded). */
+    expanded?: boolean;
     /** A path relative to the session's working directory. */
     path: (path: unknown) => string;
 }
@@ -41,7 +45,9 @@ export interface ToolPresenter {
     /** The argument in parentheses; empty for none. */
     arg?: (input: Record<string, unknown>, ctx: ToolContext) => string;
     /** The lines under the call once its result is in (`result` lines, diffs, "… +N lines"). */
-    result?: (result: ToolResult, input: Record<string, unknown>, ctx: ToolContext) => Line[];
+    result?: (result: ToolResult, input: Record<string, unknown>, ctx: ToolContext, event: ToolEvent) => Line[];
+    /** Lines under the call while it runs (a sub-agent's latest tool calls). */
+    progress?: (event: ToolEvent, ctx: ToolContext) => Line[];
     /** Leave this tool out of the transcript altogether. */
     hidden?: boolean;
 }
@@ -150,7 +156,7 @@ const compactArgs = (input: Record<string, unknown>, ctx: ToolContext): string =
     truncate(
         Object.entries(input)
             .filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value))
-            .map(([key, value]) => `${key}: ${typeof value === 'string' ? JSON.stringify(oneLine(value, 60)) : String(value)}`)
+            .map(([key, value]) => `${key}: ${typeof value === 'string' ? JSON.stringify(ctx.expanded ? value : oneLine(value, 60)) : String(value)}`)
             .join(', '),
         ctx.limits.argChars,
     );
@@ -176,7 +182,7 @@ const edit: ToolPresenter = {
 
 export const BUILTIN_TOOLS: ToolPresenters = {
     Bash: {
-        arg: (input, ctx) => oneLine(str(input.command), ctx.limits.argChars),
+        arg: (input, ctx) => (ctx.expanded ? str(input.command).trim() : oneLine(str(input.command), ctx.limits.argChars)),
         result: (result, _input, ctx) => {
             const detail = obj(result.detail);
             if (typeof detail.stdout === 'string' || typeof detail.stderr === 'string') {
@@ -198,6 +204,8 @@ export const BUILTIN_TOOLS: ToolPresenters = {
             const file = obj(detail.file);
             if (detail.type === 'image') return resultLines([`Read image (${formatBytes(num(file.originalSize) ?? 0)})`], ctx);
             const lines = num(file.numLines) ?? textLines(result.text).length;
+            // Expanded: what was read, as the model saw it.
+            if (ctx.expanded && result.text.trim()) return resultLines([`Read ${plural(lines, 'line')}`, ...textLines(result.text)], ctx);
             return resultLines([`Read ${plural(lines, 'line')}`], ctx);
         },
     },
@@ -276,12 +284,28 @@ export const BUILTIN_TOOLS: ToolPresenters = {
     Task: {
         title: (input) => str(input.subagent_type) || 'Task',
         arg: (input, ctx) => truncate(str(input.description), ctx.limits.argChars),
-        result: (result, _input, ctx) => {
+        // While it runs, as Claude Code shows it: the sub-agent's latest tool calls, and how many came before.
+        progress: (event, ctx) => (event.subagent ? subagentLines(event.subagent, ctx, ctx.expanded ? Infinity : 3) : []),
+        result: (result, _input, ctx, event) => {
             if (result.isError) return errorLines(result, ctx);
             const detail = obj(result.detail);
-            const uses = num(detail.totalToolUseCount);
-            if (detail.status === 'async_launched' || detail.isAsync === true) return resultLines(['Running in the background'], ctx);
-            return resultLines([uses !== undefined ? `Done (${plural(uses, 'tool use')})` : 'Done'], ctx);
+            const activity = event.subagent;
+            if (detail.status === 'async_launched' || detail.isAsync === true) {
+                return [...resultLines(['Running in the background'], ctx), ...(activity && ctx.expanded ? subagentLines(activity, ctx, Infinity, false) : [])];
+            }
+            // "Done (12 tool uses · 34.5k tokens · 1m 2s)": Claude Code's figures, else what the sub-agent's log shows.
+            const uses = num(detail.totalToolUseCount) ?? activity?.tools.length;
+            const tokens = num(detail.totalTokens) ?? activity?.tokens;
+            const ms =
+                num(detail.totalDurationMs) ??
+                (activity?.startTs !== undefined && activity.endTs !== undefined ? activity.endTs - activity.startTs : undefined);
+            const parts = [
+                uses !== undefined ? plural(uses, 'tool use') : '',
+                tokens ? `${formatTokens(tokens)} tokens` : '',
+                ms !== undefined ? formatDuration(ms / 1000) : '',
+            ].filter(Boolean);
+            const done = resultLines([parts.length ? `Done (${parts.join(' · ')})` : 'Done'], ctx);
+            return ctx.expanded && activity ? [...done, ...subagentLines(activity, ctx, Infinity, false)] : done;
         },
     },
     TodoWrite: {
@@ -319,6 +343,21 @@ export const BUILTIN_TOOLS: ToolPresenters = {
 };
 BUILTIN_TOOLS.Agent = BUILTIN_TOOLS.Task!;
 
+/** A sub-agent's tool calls as lines under its call: the last `max`, and "+N more tool uses" for the rest. */
+const subagentLines = (activity: SubagentActivity, ctx: ToolContext, max: number, first = true): Line[] => {
+    const presenters = ctx.presenters ?? BUILTIN_TOOLS;
+    const calls = activity.tools.slice(Math.max(0, activity.tools.length - max));
+    const lines = calls.map((call, index): Line => {
+        const presenter = presenters[call.name] ?? {};
+        const title = presenter.title?.(call.input, ctx) ?? mcpTitle(call.name) ?? call.name;
+        const arg = (presenter.arg ?? GENERIC.arg)(call.input, { ...ctx, expanded: false });
+        return { kind: 'result', first: first && index === 0, spans: [{ text: title, style: 'bold' }, ...(arg ? [{ text: `(${arg})` }] : [])] };
+    });
+    const hidden = activity.tools.length - calls.length;
+    if (hidden > 0) lines.push({ kind: 'more', spans: [{ text: `+${plural(hidden, 'more tool use')}` }] });
+    return lines;
+};
+
 const mcpTitle = (name: string): string | undefined => {
     const match = /^mcp__(.+?)__(.+)$/.exec(name);
     return match ? `${match[1]} - ${match[2]} (MCP)` : undefined;
@@ -330,18 +369,43 @@ const GENERIC: Required<Pick<ToolPresenter, 'arg' | 'result'>> = {
 };
 
 /** A tool call as lines: its header, and — once the result is in — the result under it. */
+/** No limit: what an expanded block shows. */
+const UNLIMITED: Limits = { resultLines: Infinity, diffLines: Infinity, argChars: Infinity, promptLines: Infinity };
+
+/**
+ * A tool call as lines: its header, and — once the result is in — the
+ * result under it. Every line carries the call's `block` id; when the lines
+ * were shortened (a long command, "… +N lines"), the header's `expand()`
+ * builds the full ones.
+ */
 export const presentTool = (event: ToolEvent, presenters: ToolPresenters, ctx: ToolContext, running: boolean): Line[] => {
     const presenter = presenters[event.name] ?? {};
     const title = presenter.title?.(event.input, ctx) ?? mcpTitle(event.name) ?? event.name;
     const arg = (presenter.arg ?? GENERIC.arg)(event.input, ctx);
     const state: ToolState = running ? 'running' : event.result?.isError ? 'error' : 'done';
-    const header: Line = { kind: 'tool', first: true, tool: { name: title, state }, spans: arg ? [{ text: arg }] : [] };
-    if (running || !event.result) return [header];
-    return [header, ...(presenter.result ?? GENERIC.result)(event.result, event.input, ctx)];
+    const block = event.id;
+    const header: Line = { kind: 'tool', first: true, block, tool: { name: title, state }, spans: arg ? [{ text: arg }] : [] };
+    if (running || !event.result) return [header, ...(presenter.progress?.(event, ctx) ?? []).map((line): Line => ({ ...line, block }))];
+    const body = (presenter.result ?? GENERIC.result)(event.result, event.input, ctx, event).map((line): Line => ({ ...line, block }));
+    if (!ctx.expanded) {
+        const full = { ...ctx, expanded: true, limits: UNLIMITED };
+        const fullArg = (presenter.arg ?? GENERIC.arg)(event.input, full);
+        const shortened =
+            fullArg !== arg ||
+            body.some((line) => line.kind === 'more') ||
+            (event.name === 'Read' && event.result.text.trim() !== '') ||
+            (event.subagent?.tools.length ?? 0) > 0;
+        if (shortened) {
+            let built: Line[] | undefined;
+            header.expand = () => (built ??= presentTool(event, presenters, full, false));
+        }
+    }
+    return [header, ...body];
 };
 
-export const toolContext = (cwd: string | undefined, limits: Limits): ToolContext => ({
+export const toolContext = (cwd: string | undefined, limits: Limits, presenters?: ToolPresenters): ToolContext => ({
     cwd,
     limits,
+    presenters,
     path: (path) => relativePath(str(path), cwd),
 });

@@ -16,5 +16,10 @@ export {
     type SourceInput,
 } from './useTranscriptPlayer';
 export { Terminal, LineView, StatusLine, type TerminalProps } from './Terminal';
+export { useFollowOutput, type FollowOutput } from './useFollowOutput';
+export { useConversationStats, type ConversationStatsState } from './useConversationStats';
+export { useTranscriptClient, useLiveSessions, useLiveSession } from './useLive';
 export { TranscriptPlayer, type TranscriptPlayerProps } from './TranscriptPlayer';
+export { TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS } from './defaults';
+export { useGifExport, type GifExportState, type GifExportControls } from './useGifExport';
 export * from '@conversationjs/core';

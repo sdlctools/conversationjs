@@ -6,6 +6,7 @@
  * frames however you like (`@conversationjs/react` draws them in React).
  */
 export * from './types';
+export { THEMES, TERMINAL_METRICS, cssVariableName, themeCssVariables, solidColor, type Theme, type ThemeColors } from './theme';
 export { TranscriptParser, parseTranscript, cleanPromptText, type ParserChange } from './parser';
 export {
     Player,
@@ -16,6 +17,7 @@ export {
     SPINNER_GLYPHS,
     WORKING_VERBS,
     DONE_VERBS,
+    PLAYER_DEFAULTS,
     type Timing,
     type PlayerOptions,
     type HistoryMode,
@@ -45,8 +47,9 @@ export {
     type TranscriptSink,
     type FollowOptions,
     type UrlOptions,
+    type StreamInfo,
 } from './sources';
-export { scriptToRecords, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep } from './script';
+export { scriptToRecords, scriptToLogs, scriptToJsonl, type SessionScript, type ScriptTurn, type ScriptStep, type ScriptAgentLog } from './script';
 export {
     markdownLines,
     inlineSpans,
@@ -55,8 +58,60 @@ export {
     revealLines,
     charCount,
     formatDuration,
+    formatClock,
     formatTokens,
     formatBytes,
     relativePath,
     truncate,
 } from './text';
+export {
+    StatsTracker,
+    computeStats,
+    usageFromApi,
+    type StatsOptions,
+    type ConversationStats,
+    type StatsPoint,
+    type RequestSample,
+    type ModelTotals,
+    type TurnStats,
+    type ToolStats,
+    type Compaction,
+    type RateLimitWindow,
+    type ReportedTotals,
+} from './stats';
+export {
+    DEFAULT_PRICES,
+    DEFAULT_CONTEXT_WINDOWS,
+    PRICES_AS_OF,
+    WEB_SEARCH_USD,
+    US_GEO_MULTIPLIER,
+    priceOf,
+    contextWindowOf,
+    baseModel,
+    requestCost,
+    promptTokens,
+    emptyUsage,
+    addUsage,
+    type TokenUsage,
+    type TokenPrices,
+    type ModelPrice,
+    type PriceTable,
+    type CostOptions,
+} from './pricing';
+export { isSubagentRecord, classifyUserRecord, type ParserOptions, type UserRecordKind } from './parser';
+export {
+    PROTOCOL_VERSION,
+    formatResumeToken,
+    parseResumeToken,
+    parseMessage,
+    parseFrom,
+    type Skipped,
+    type SessionState,
+    type CatalogEntry,
+    type From,
+    type ResumeToken,
+    type ServerMessage,
+    type ClientMessage,
+    type ErrorCode,
+} from './protocol';
+export { TranscriptClient, webSocketUrl, type TranscriptClientOptions, type ConnectionState } from './client';

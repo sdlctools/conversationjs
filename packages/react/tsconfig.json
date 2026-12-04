@@ -1,17 +1,12 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "types": [
-      "node"
-    ],
-    "paths": {
-      "@conversationjs/core": [
-        "../core/src/index.ts"
-      ]
-    }
-  },
-  "include": [
-    "src",
-    "test"
-  ]
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "types": ["node"],
+        "paths": {
+            "@conversationjs/core": ["../core/src/index.ts"],
+            "@conversationjs/core/code-layout": ["../core/src/code-layout.ts"],
+            "@conversationjs/export": ["../export/src/index.ts"]
+        }
+    },
+    "include": ["src", "test", "../export/src/types/vendor.d.ts"]
 }

@@ -1,58 +1,69 @@
 {
-  "name": "@conversationjs/react",
-  "version": "0.1.0",
-  "description": "React hook and components that replay Claude Code session logs (JSONL) as a live terminal \u2014 a finished session, or one still being written.",
-  "keywords": [
-    "react",
-    "claude",
-    "claude-code",
-    "transcript",
-    "jsonl",
-    "terminal",
-    "replay",
-    "agent"
-  ],
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/sdlctools/conversationjs.git",
-    "directory": "packages/react"
-  },
-  "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/react#readme",
-  "bugs": {
-    "url": "https://github.com/sdlctools/conversationjs/issues"
-  },
-  "type": "module",
-  "sideEffects": [
-    "**/*.css"
-  ],
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
-  ],
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "default": "./dist/index.js"
+    "name": "@conversationjs/react",
+    "version": "0.1.0",
+    "description": "React hook and components that replay Claude Code session logs (JSONL) as a live terminal \u2014 a finished session, or one still being written.",
+    "keywords": [
+        "react",
+        "claude",
+        "claude-code",
+        "transcript",
+        "jsonl",
+        "terminal",
+        "replay",
+        "agent"
+    ],
+    "license": "MIT",
+    "author": "Valentin Kantor <kantorvv@gmail.com>",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/sdlctools/conversationjs.git",
+        "directory": "packages/react"
     },
-    "./styles.css": "./dist/styles.css",
-    "./package.json": "./package.json"
-  },
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "scripts": {
-    "build": "tsdown && cp src/styles.css dist/styles.css",
-    "typecheck": "tsc -p .",
-    "prepublishOnly": "npm run build"
-  },
-  "dependencies": {
-    "@conversationjs/core": "0.1.0"
-  },
-  "peerDependencies": {
-    "react": ">=18"
-  },
-  "publishConfig": {
-    "access": "public"
-  }
+    "homepage": "https://github.com/sdlctools/conversationjs/tree/main/packages/react#readme",
+    "bugs": {
+        "url": "https://github.com/sdlctools/conversationjs/issues"
+    },
+    "type": "module",
+    "sideEffects": [
+        "**/*.css"
+    ],
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./code": {
+            "types": "./dist/code.d.ts",
+            "default": "./dist/code.js"
+        },
+        "./styles.css": "./dist/styles.css",
+        "./package.json": "./package.json"
+    },
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "scripts": {
+        "build": "tsdown && cp ../core/src/terminal.css dist/styles.css",
+        "typecheck": "tsc -p .",
+        "prepublishOnly": "npm run build"
+    },
+    "dependencies": {
+        "@conversationjs/core": "0.1.0"
+    },
+    "peerDependencies": {
+        "react": ">=18",
+        "@conversationjs/export": "0.1.0"
+    },
+    "peerDependenciesMeta": {
+        "@conversationjs/export": {
+            "optional": true
+        }
+    },
+    "publishConfig": {
+        "access": "public"
+    }
 }

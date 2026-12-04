@@ -9,8 +9,12 @@ Inspired by [agent-log-gif](https://github.com/ysamlan/agent-log-gif), which ren
 does the same thing live, in the DOM, and can follow a log as it grows.
 
 ```
-packages/core      @conversationjs/core   parser, player, sources; Node tail server + CLI (zero dependencies)
+packages/core      @conversationjs/core   parser, player, stats, sources (zero dependencies)
 packages/react     @conversationjs/react  useTranscriptPlayer hook, <Terminal>, <TranscriptPlayer>
+packages/server    @conversationjs/server Node: sessions served live to the browser, Vite plugin, CLI
+packages/redact    @conversationjs/redact a log made safe to share: secrets masked (library and CLI)
+packages/export    @conversationjs/export a session as an animated GIF, in the browser or on the command line
+packages/element   @conversationjs/element <conversation-player>, a Web Component for any framework or plain HTML
 examples/react-demo                       Vite app: sample, files, URLs, and your own sessions followed live
 fixtures/                                 a made-up session in Claude Code's exact log format
 ```
@@ -19,13 +23,21 @@ fixtures/                                 a made-up session in Claude Code's exa
 
 ```sh
 npm install
-npm run dev          # the example app on http://127.0.0.1:5180
-npm test             # 38 tests (Node >= 22.18 to develop): parser, player, tools, tail server, React
+npm run dev          # the example app on http://127.0.0.1:5180 (your sessions: off)
+npm run dev:sessions # the same, opted in to listing and following your own Claude Code sessions
+npm test             # Node >= 24 to develop: parser, player, tools, tail server, React
 npm run check:packages   # build + publint + are-the-types-wrong
 ```
 
-The example app's dev server lists your sessions from `~/.claude/projects` (localhost only). Pick one that is running
-and watch it live.
+**Your own sessions are off by default.** Plain `npm run dev` reads nothing from `~/.claude/projects`. Run
+`npm run dev:sessions` to opt in. The page then lists your sessions live, each marked working, waiting or idle, and
+streams the one you pick as Claude Code writes it (served to this machine only, never in a build). To try it without
+your own sessions, write a made-up one into a stand-in folder:
+
+```sh
+npm run build -w @conversationjs/core && node scripts/simulate-session.mjs --dir /tmp/cvj-projects --loop &
+CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions
+```
 
 ## Using it
 
@@ -40,22 +52,27 @@ export const Demo = () => {
 };
 ```
 
-Following a session while it runs:
+Following sessions while they run (`@conversationjs/server`):
 
 ```ts
-// vite.config.ts — exposes ~/.claude/projects on the dev server, localhost only
-import { transcriptsVitePlugin } from '@conversationjs/core/node';
-export default defineConfig({ plugins: [react(), transcriptsVitePlugin()] });
+// vite.config.ts — serves ~/.claude/projects to the dev server's pages, this machine only.
+// Off unless the server is started with CONVERSATIONJS_SESSIONS=1 (or `enabled: true`).
+import { conversationsVitePlugin } from '@conversationjs/server';
+export default defineConfig({ plugins: [react(), conversationsVitePlugin()] });
 ```
 
 ```tsx
-const live = useMemo(() => fromEventSource(`/__transcripts/sessions/${project}/${id}/stream`), [project, id]);
-const { frame, status } = useTranscriptPlayer(live, { history: 1 }); // replay the last turn, then follow
+const client = useTranscriptClient('/__conversationjs/v1/ws');
+const { sessions } = useLiveSessions(client); // live, each working / waiting / idle
+const source = useLiveSession(client, sessions[0]?.id); // its history, then live
+const { frame } = useTranscriptPlayer(source, { history: 1 }); // replay the last turn, then follow
 return <Terminal frame={frame} />;
 ```
 
-Or without a dev server: `npx conversationjs serve` (port 4777), or follow a file picked in Chromium with
-`fromFileHandle(handle)`.
+Or without a dev server: `npx conversationjs serve` (port 4777) and `useTranscriptClient('ws://127.0.0.1:4777/v1/ws')`,
+or follow a file picked in Chromium with `fromFileHandle(handle)`.
+
+How it all fits together, with diagrams: [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 See [`packages/core/README.md`](packages/core/README.md) and [`packages/react/README.md`](packages/react/README.md) for
 the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is packaged this way.
@@ -65,12 +82,18 @@ the API, and [`docs/DESIGN.md`](docs/DESIGN.md) for how it works and why it is p
 - **Two packages under one npm scope.** `core` is framework-agnostic with no dependencies. `react` depends on it and
   re-exports it, so React users need only one import. A Vue or Svelte binding, or a web component, would be another
   thin package over `core`.
-- **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 20.19 can `require()` ESM, so a CJS build isn't worth the dual
+- **ESM only, with `.d.ts`,** built by tsdown. Node ≥ 24 (the packages' minimum) can `require()` ESM, so a CJS build isn't worth the dual
   package hazard.
-- **`exports` maps** with explicit subpaths. `@conversationjs/core` is browser-safe. `@conversationjs/core/node` holds
-  the Node-only parts: the tail server, the session finder, the Vite plugin and the `conversationjs` CLI. That keeps
-  `node:fs` away from browser bundles.
-- **CSS shipped as a file** (`@conversationjs/react/styles.css`), themed with `--cvj-*` custom properties. No CSS-in-JS
+- **Six packages:** `@conversationjs/core` is browser-safe and runs in Node too, `@conversationjs/react` binds it, and
+  `@conversationjs/server` holds the Node-only parts: the session finder, the live streaming server, the Vite plugin and
+  the `conversationjs` CLI. That keeps `node:fs` away from browser bundles and lets the server take dependencies.
+  `@conversationjs/redact` stands apart: it masks secrets in a log before it's shared (`conversationjs-redact`), and
+  nothing else depends on it. `@conversationjs/export` turns a session into an animated GIF, the same frames as the
+  `Terminal`, in the browser (`exportGif`, `useGifExport`) or on the command line (`conversationjs-export`); its
+  design and trials are in `docs/design/export.md`. `@conversationjs/element` is the same player for every other
+  framework and plain HTML, `<conversation-player>` (a Web Component, from npm or a CDN `<script>`); its design is in
+  `docs/design/web-component.md`.
+- **CSS shipped as a file** (`@conversationjs/react/styles.css`; its source is core's `terminal.css`, which the element adopts into its shadow root), themed with `--cvj-*` custom properties. No CSS-in-JS
   runtime, it is SSR-safe, and it is easy to override.
 - **`'use client'`** is at the top of the React bundle, so it works in React Server Component apps (Next.js).
 - **`sideEffects`** is set: `false` for core, and only the CSS for react. Bundlers can tree-shake what you don't use.

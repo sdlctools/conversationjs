@@ -66,7 +66,8 @@ body {
 button,
 select,
 input,
-.file-button {
+.file-button,
+a.button {
     font: inherit;
     font-size: 13px;
     color: var(--text);
@@ -76,7 +77,8 @@ input,
     padding: 6px 10px;
 }
 button,
-.file-button {
+.file-button,
+a.button {
     cursor: pointer;
 }
 button:hover:not(:disabled),
@@ -87,7 +89,8 @@ button:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
-button.primary {
+button.primary,
+a.button.primary {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
@@ -228,6 +231,54 @@ button.link {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+.connection {
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
+    padding: 1px 8px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+}
+.connection-open {
+    color: #4eba65;
+    border-color: #4eba6566;
+}
+.state {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--muted);
+    opacity: 0.45;
+}
+.state-working {
+    background: #4eba65;
+    opacity: 1;
+    box-shadow: 0 0 0 3px #4eba6533;
+    animation: pulse 1.6s ease-in-out infinite;
+}
+.state-waiting {
+    background: #e0a33a;
+    opacity: 1;
+}
+@keyframes pulse {
+    50% {
+        box-shadow: 0 0 0 5px #4eba6511;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .state-working {
+        animation: none;
+    }
+}
+.tag {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 4px;
+}
 .dot {
     width: 8px;
     height: 8px;
@@ -239,7 +290,8 @@ button.link {
 
 .settings {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    /* minmax(0, …): a long option doesn't push its column past the panel. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 10px;
 }
 .settings label {
@@ -247,6 +299,14 @@ button.link {
     gap: 4px;
     font-size: 12px;
     color: var(--muted);
+}
+.settings label {
+    min-width: 0;
+}
+.settings select,
+.settings input:not([type='checkbox']) {
+    width: 100%;
+    min-width: 0;
 }
 .settings label.check {
     display: flex;
@@ -283,4 +343,256 @@ button.link {
     font-size: 12.5px;
     overflow-x: auto;
     margin: 0 0 24px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 24px;
+    margin-top: 18px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    font-size: 13px;
+}
+@media (max-width: 800px) {
+    .stats {
+        grid-template-columns: 1fr;
+    }
+}
+.stats h3 {
+    margin: 0 0 8px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+}
+.stats dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 12px;
+    margin: 0;
+}
+.stats dt {
+    color: var(--muted);
+}
+.stats dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.stats-note {
+    margin: -2px 0 8px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+/* The view switch, and the Export GIF page */
+.views {
+    display: flex;
+    gap: 4px;
+    margin-top: 10px;
+}
+.views a {
+    padding: 4px 10px;
+    border-radius: 6px;
+    color: var(--muted);
+    text-decoration: none;
+}
+.views a.active {
+    background: var(--surface, rgba(127, 127, 127, 0.15));
+    color: inherit;
+}
+.export-stage.is-dragging {
+    outline: 2px dashed var(--accent, #d77757);
+    outline-offset: 4px;
+}
+.export-result {
+    margin: 0;
+}
+.export-result img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 12px;
+}
+.export-result figcaption {
+    display: grid;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 13px;
+}
+.export-progress {
+    display: grid;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 13px;
+}
+.export-progress progress {
+    width: 100%;
+}
+a.button {
+    display: inline-block;
+    text-decoration: none;
+    justify-self: start;
+}
+.export-preview-wrap {
+    /* Drawn at its real size, as the GIF will be: wider than the column, it scrolls. */
+    overflow-x: auto;
+    padding: 4px;
+    margin: -4px;
+}
+.export-preview {
+    display: inline-block;
+    cursor: pointer;
+    border-radius: 12px;
+    outline-offset: 4px;
+}
+.export-preview canvas {
+    display: block;
+    max-width: none;
+    border-radius: 12px;
+}
+.export-preview:hover canvas,
+.export-preview:focus-visible canvas,
+.export-stage.is-dragging .export-preview canvas {
+    box-shadow: 0 0 0 2px var(--accent, #d77757);
+}
+.export-preview-size {
+    display: block;
+    text-align: end;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* React code */
+.code-stage {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+.code-stage.is-dragging {
+    outline: 2px dashed var(--accent);
+    outline-offset: 6px;
+}
+.code-preview {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+.code-preview > button {
+    justify-self: start;
+}
+.code-error,
+.code-note {
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.code-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.code-file {
+    font:
+        12.5px ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+    color: var(--muted);
+}
+.code-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+}
+.code-editor {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 13px;
+}
+.code-editor .cm-editor {
+    max-height: 520px;
+}
+.code-editor .cm-scroller {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.code-steps {
+    display: grid;
+    gap: 6px;
+}
+.code-steps > code {
+    justify-self: start;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+}
+.settings input[aria-invalid='true'] {
+    border-color: #d9534f;
+}
+.preview-transport {
+    display: grid;
+    gap: 8px;
+}
+.preview-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.preview-buttons button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    padding: 0;
+}
+.preview-buttons .time {
+    margin-left: auto;
+}
+.preview-transport input[type='range'] {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: var(--accent);
+}
+.preview-start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+.code-frameworks {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+.code-frameworks button.active {
+    border-color: var(--accent);
+    color: var(--text);
+}
+.code-setup pre {
+    margin: 4px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    overflow-x: auto;
+}
+.html-preview conversation-player {
+    display: block;
 }

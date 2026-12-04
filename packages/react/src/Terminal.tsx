@@ -1,10 +1,18 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { memo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import { formatDuration, formatTokens, lineText, type Frame, type Line, type Span } from '@conversationjs/core';
+import { useFollowOutput } from './useFollowOutput';
+import { TERMINAL_DEFAULTS } from './defaults';
 
 /*
-  A frame drawn as Claude Code's terminal: the transcript (bottom-aligned,
-  older lines leaving at the top — or scrollable), then, pinned below it,
-  the status line, a gap and the prompt box, so the prompt never moves.
+  A frame drawn as Claude Code's terminal: the transcript, then, pinned
+  below it, the status line, a gap and the prompt box, so the prompt never
+  moves.
+
+  The transcript scrolls like a terminal's: untouched, it follows new
+  output; scrolled up, it stays where the reader put it while output keeps
+  arriving; back at the bottom, it follows again (`useFollowOutput`). With
+  `scrollback={false}` it is a fixed window instead — bottom-aligned, older
+  lines leaving at the top — for a page where it is only a picture.
 
   Purely presentational: give it a `frame` (from `useTranscriptPlayer`, or
   from `frameAt` for a still). Styling is in `styles.css`, themed with
@@ -20,7 +28,11 @@ export interface TerminalProps {
     title?: ReactNode;
     /** Rows of transcript shown (default 18). */
     rows?: number;
-    /** Let the reader scroll back through the whole transcript (it follows new lines while scrolled to the bottom). */
+    /**
+     * Let the reader scroll back through the transcript, as in a terminal: it
+     * follows new output while scrolled to the bottom and stays put while
+     * scrolled up (default true). `false`: a fixed window showing the last rows.
+     */
     scrollback?: boolean;
     /** At most this many lines are kept in the DOM with `scrollback` (default 3000). */
     maxScrollback?: number;
@@ -33,6 +45,21 @@ export interface TerminalProps {
     label?: string;
     /** Give screen readers the settled transcript as a list (default true). */
     transcriptForScreenReaders?: boolean;
+    /** Show the conversation's token count at the bottom right, as Claude Code does (default true). */
+    showTokens?: boolean;
+    /**
+     * Tool calls are shown short; a click on one (its header, or its "… +N
+     * lines") shows its full command and output, and Ctrl+O in the focused
+     * terminal toggles all (default true).
+     */
+    expandable?: boolean;
+    /**
+     * The terminal's direction (default 'ltr'). 'rtl' makes the whole terminal right to left, as an RTL page: lines
+     * start at the right, gutters on the right, the token counter on the left. 'auto' decides line by line from each
+     * line's first strong character (Arabic or Hebrew lines at the right, English at the left); the window itself
+     * stays left to right. The GIF export takes the same option, so its frames match.
+     */
+    dir?: 'ltr' | 'rtl' | 'auto';
     className?: string;
     style?: CSSProperties;
 }
@@ -51,62 +78,87 @@ const Spans = ({ spans }: { spans: readonly Span[] }) => (
 
 const GUTTER: Partial<Record<Line['kind'], string>> = { prompt: '❯', text: '●', thinking: '∴', error: '●' };
 
-/** One transcript line. Memoised: settled lines never change. */
-export const LineView = memo(function LineView({ line, blinkOn }: { line: Line; blinkOn: boolean }) {
+/** What a click on a line does: expand its block, collapse it, or nothing. */
+export type LineToggle = 'expand' | 'collapse' | undefined;
+
+const lineParts = (line: Line, blinkOn: boolean): { className: string; content: ReactNode; state?: string } => {
     const kind = line.kind;
-    if (kind === 'blank') return <div className="cvj-line cvj-blank" />;
+    if (kind === 'blank') return { className: 'cvj-line cvj-blank', content: null };
     if (kind === 'tool' && line.tool) {
         const { state, name } = line.tool;
-        return (
-            <div className={cx('cvj-line', 'cvj-tool', `cvj-tool-${state}`)} data-state={state}>
-                <span className="cvj-gutter cvj-bullet" style={state === 'running' && !blinkOn ? { visibility: 'hidden' } : undefined}>
-                    ●
-                </span>
-                <span>
-                    <span className="cvj-tool-name">{name}</span>
-                    {line.spans.length > 0 && (
-                        <>
-                            (<Spans spans={line.spans} />)
-                        </>
-                    )}
-                </span>
-            </div>
-        );
+        return {
+            className: cx('cvj-line', 'cvj-tool', `cvj-tool-${state}`),
+            state,
+            content: (
+                <>
+                    <span className="cvj-gutter cvj-bullet" style={state === 'running' && !blinkOn ? { visibility: 'hidden' } : undefined}>
+                        ●
+                    </span>
+                    <span>
+                        <span className="cvj-tool-name">{name}</span>
+                        {line.spans.length > 0 && (
+                            <>
+                                (<Spans spans={line.spans} />)
+                            </>
+                        )}
+                    </span>
+                </>
+            ),
+        };
     }
     if (kind === 'result') {
-        return (
-            <div className={cx('cvj-line', 'cvj-result', line.error && 'cvj-result-error')}>
-                <span className="cvj-gutter">{line.first ? '⎿' : ''}</span>
-                <span>
-                    <Spans spans={line.spans} />
-                </span>
-            </div>
-        );
+        return {
+            className: cx('cvj-line', 'cvj-result', line.error && 'cvj-result-error'),
+            content: (
+                <>
+                    <span className="cvj-gutter">{line.first ? '⎿' : ''}</span>
+                    <span>
+                        <Spans spans={line.spans} />
+                    </span>
+                </>
+            ),
+        };
     }
     if (kind === 'diff-add' || kind === 'diff-del' || kind === 'diff-ctx') {
-        return (
-            <div className={cx('cvj-line', 'cvj-diff', `cvj-${kind}`)}>
-                <span className="cvj-lineno">{line.lineNo ?? ''}</span>
-                <span className="cvj-sign">{kind === 'diff-add' ? '+' : kind === 'diff-del' ? '-' : ' '}</span>
+        return {
+            className: cx('cvj-line', 'cvj-diff', `cvj-${kind}`),
+            content: (
+                <>
+                    <span className="cvj-lineno">{line.lineNo ?? ''}</span>
+                    <span className="cvj-sign">{kind === 'diff-add' ? '+' : kind === 'diff-del' ? '-' : ' '}</span>
+                    <span>
+                        <Spans spans={line.spans} />
+                    </span>
+                </>
+            ),
+        };
+    }
+    if (kind === 'more' || kind === 'notice') return { className: cx('cvj-line', `cvj-${kind}`), content: <Spans spans={line.spans} /> };
+    return {
+        className: cx('cvj-line', `cvj-${kind}`, line.first && 'cvj-first'),
+        content: (
+            <>
+                <span className="cvj-gutter">{line.first ? (GUTTER[kind] ?? '') : ''}</span>
                 <span>
                     <Spans spans={line.spans} />
                 </span>
-            </div>
-        );
-    }
-    if (kind === 'more' || kind === 'notice') {
-        return (
-            <div className={cx('cvj-line', `cvj-${kind}`)}>
-                <Spans spans={line.spans} />
-            </div>
-        );
-    }
+            </>
+        ),
+    };
+};
+
+/** One transcript line. Memoised: settled lines never change. A `toggle` line expands or collapses its block on a click. */
+export const LineView = memo(function LineView({ line, blinkOn, toggle, dir }: { line: Line; blinkOn: boolean; toggle?: LineToggle; dir?: 'auto' }) {
+    const { className, content, state } = lineParts(line, blinkOn);
     return (
-        <div className={cx('cvj-line', `cvj-${kind}`, line.first && 'cvj-first')}>
-            <span className="cvj-gutter">{line.first ? (GUTTER[kind] ?? '') : ''}</span>
-            <span>
-                <Spans spans={line.spans} />
-            </span>
+        <div
+            className={cx(className, toggle && 'cvj-toggle', toggle === 'collapse' && 'cvj-expanded')}
+            dir={dir}
+            data-state={state}
+            data-block={toggle ? line.block : undefined}
+            title={toggle === 'expand' ? 'Show all (ctrl+o: all)' : toggle === 'collapse' ? 'Show less' : undefined}
+        >
+            {content}
         </div>
     );
 });
@@ -157,32 +209,75 @@ const ReadableTranscript = memo(function ReadableTranscript({ lines, count }: { 
 export const Terminal = ({
     frame,
     title,
-    rows = 18,
-    scrollback = false,
-    maxScrollback = 3000,
-    theme = 'dark',
+    rows = TERMINAL_DEFAULTS.rows,
+    scrollback = TERMINAL_DEFAULTS.scrollback,
+    maxScrollback = TERMINAL_DEFAULTS.maxScrollback,
+    theme = TERMINAL_DEFAULTS.theme,
     actions,
-    chrome = true,
-    label = 'Claude Code session',
-    transcriptForScreenReaders = true,
+    chrome = TERMINAL_DEFAULTS.chrome,
+    label = TERMINAL_DEFAULTS.label,
+    transcriptForScreenReaders = TERMINAL_DEFAULTS.transcriptForScreenReaders,
+    showTokens = TERMINAL_DEFAULTS.showTokens,
+    expandable = TERMINAL_DEFAULTS.expandable,
+    dir = TERMINAL_DEFAULTS.dir,
     className,
     style,
 }: TerminalProps) => {
     const scroller = useRef<HTMLDivElement>(null);
-    const stick = useRef(true);
-
     const committedCount = frame.committedCount;
+
+    // The transcript started over (a restart, a loop, a seek back): a new generation, followed from the bottom.
+    const generation = useRef(0);
+    const lastCount = useRef(0);
+    if (committedCount < lastCount.current) generation.current += 1;
+    lastCount.current = committedCount;
+    useFollowOutput(scroller, frame.key, { enabled: scrollback, resetKey: generation.current });
+
     // Without scrollback only the last `rows` lines can be visible (each is at least a row).
     const keep = scrollback ? maxScrollback : rows;
     const fromCommitted = Math.max(0, committedCount - Math.max(0, keep - frame.transient.length));
-    const visible: { line: Line; key: string }[] = [];
-    for (let index = fromCommitted; index < committedCount; index += 1) visible.push({ line: frame.committed[index]!, key: `c${index}` });
-    frame.transient.forEach((line, index) => visible.push({ line, key: `t${index}` }));
+    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+    const [expandAll, setExpandAll] = useState(false);
+    const shown = (block: string) => expandAll !== expanded.has(block);
 
-    useLayoutEffect(() => {
-        const element = scroller.current;
-        if (scrollback && element && stick.current) element.scrollTop = element.scrollHeight;
-    }, [frame.key, scrollback]);
+    const visible: { line: Line; key: string; toggle?: LineToggle }[] = [];
+    // A block's lines come together: its first line says whether it can grow, the rest follow.
+    let block: { id: string; state: LineToggle } | undefined;
+    const add = (line: Line, key: string) => {
+        if (!expandable || !line.block) {
+            block = undefined;
+            visible.push({ line, key });
+            return;
+        }
+        if (line.expand) {
+            if (shown(line.block)) {
+                block = { id: line.block, state: 'collapse' };
+                line.expand().forEach((full, index) => visible.push({ line: full, key: `${key}x${index}`, toggle: index === 0 ? 'collapse' : undefined }));
+            } else {
+                block = { id: line.block, state: 'expand' };
+                visible.push({ line, key, toggle: 'expand' });
+            }
+            return;
+        }
+        if (block?.id !== line.block) block = { id: line.block, state: undefined };
+        if (block.state === 'collapse') return; // its full lines are already drawn
+        visible.push({ line, key, toggle: block.state === 'expand' && line.kind === 'more' ? 'expand' : undefined });
+    };
+    for (let index = fromCommitted; index < committedCount; index += 1) add(frame.committed[index]!, `c${index}`);
+    frame.transient.forEach((line, index) => add(line, `t${index}`));
+
+    const toggleBlock = (event: MouseEvent<HTMLElement>) => {
+        // A click that ends a text selection is for copying, not for toggling.
+        if (window.getSelection()?.toString()) return;
+        const block = (event.target as HTMLElement).closest<HTMLElement>('[data-block]')?.dataset.block;
+        if (!block) return;
+        setExpanded((before) => {
+            const next = new Set(before);
+            if (next.has(block)) next.delete(block);
+            else next.add(block);
+            return next;
+        });
+    };
 
     return (
         <figure
@@ -204,24 +299,51 @@ export const Terminal = ({
                     <span className="cvj-actions">{actions}</span>
                 </div>
             )}
-            <div className="cvj-screen" aria-hidden dir="ltr">
+            <div className="cvj-screen" dir={dir === 'rtl' ? 'rtl' : 'ltr'}>
+                {/* Focusable when it scrolls, so a keyboard can scroll it; what it shows is hidden from screen readers, which read the list below. */}
                 <div
                     ref={scroller}
                     className={cx('cvj-transcript', scrollback ? 'cvj-transcript-scroll' : 'cvj-transcript-fixed')}
-                    onScroll={(event) => {
-                        const element = event.currentTarget;
-                        stick.current = element.scrollTop + element.clientHeight >= element.scrollHeight - 8;
+                    {...(scrollback
+                        ? {
+                              tabIndex: 0,
+                              role: 'region',
+                              'aria-label': `${label}: transcript, scrollable`,
+                              'aria-keyshortcuts': expandable ? 'Control+O' : undefined,
+                          }
+                        : { 'aria-hidden': true })}
+                    onKeyDown={(event) => {
+                        if (!expandable || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'o') return;
+                        // The browser's own Ctrl+O (open a file) is taken over only while the terminal has the focus.
+                        event.preventDefault();
+                        setExpandAll((all) => !all);
+                        setExpanded(new Set());
                     }}
                 >
-                    <div className="cvj-lines">
-                        {visible.map(({ line, key }) => (
-                            <LineView key={key} line={line} blinkOn={line.tool?.state === 'running' ? frame.blinkOn : true} />
+                    <div className="cvj-lines" aria-hidden onClick={expandable ? toggleBlock : undefined}>
+                        {visible.map(({ line, key, toggle }) => (
+                            <LineView
+                                key={key}
+                                line={line}
+                                toggle={toggle}
+                                dir={dir === 'auto' ? 'auto' : undefined}
+                                blinkOn={line.tool?.state === 'running' ? frame.blinkOn : true}
+                            />
                         ))}
                     </div>
                 </div>
-                <StatusLine frame={frame} />
-                <div className="cvj-gap" />
-                <div className="cvj-prompt">
+                <div aria-hidden>
+                    <StatusLine frame={frame} />
+                    {/* The row above the prompt: Claude Code's token counter, at its right. */}
+                    <div className="cvj-gap">
+                        {showTokens && frame.tokens !== undefined && (
+                            <span className="cvj-tokens" data-testid="cvj-tokens">
+                                {frame.tokens} tokens
+                            </span>
+                        )}
+                    </div>
+                </div>
+                <div className="cvj-prompt" aria-hidden dir={dir === 'auto' ? 'auto' : undefined}>
                     <span className="cvj-gutter">❯</span>
                     <span className="cvj-input">
                         {frame.input}

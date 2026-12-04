@@ -1,8 +1,10 @@
 import { TranscriptParser } from './parser';
 import { charCount, hashString, markdownLines, plainLines, revealLines, truncate } from './text';
 import { BUILTIN_TOOLS, DEFAULT_LIMITS, moreLine, presentTool, toolContext, type Limits, type ToolPresenters } from './tools';
+import type { Skipped } from './protocol';
 import type { TranscriptSource } from './sources';
-import type { Frame, Line, RawRecord, SessionMeta, Status, ToolEvent, TranscriptEvent } from './types';
+import { StatsTracker, type StatsOptions } from './stats';
+import type { AgentRef, Frame, Line, RawRecord, SessionMeta, Status, ToolEvent, TranscriptEvent } from './types';
 
 /*
   The player: a session's events played back on a clock, as a terminal
@@ -135,6 +137,15 @@ export const DONE_VERBS = ['Baked', 'Brewed', 'Churned', 'Cogitated', 'Cooked', 
 
 export type HistoryMode = 'animate' | 'instant' | number;
 
+/** What the player does when an option isn't given (read by the code generator, which writes only what differs). */
+export const PLAYER_DEFAULTS = {
+    speed: 1,
+    loop: false,
+    history: 'animate' as HistoryMode,
+    maxLag: 15_000,
+    showThinking: false,
+} as const;
+
 export interface PlayerOptions {
     timing?: Partial<Timing>;
     limits?: Partial<Limits>;
@@ -156,6 +167,12 @@ export interface PlayerOptions {
     showThinking?: boolean;
     verbs?: readonly string[];
     doneVerbs?: readonly string[];
+    /**
+     * Keep the conversation's figures (tokens, cost, context) as it is read:
+     * `player.stats`, and `player.stats.at(player.playbackTs)` for the moment
+     * on screen.
+     */
+    stats?: boolean | StatsOptions;
 }
 
 type PhaseKind = 'hold' | 'type' | 'think' | 'stream' | 'run' | 'settle' | 'commit' | 'mark' | 'rest' | 'end';
@@ -188,6 +205,8 @@ export type PlayerListener = () => void;
 
 export class Player {
     readonly parser = new TranscriptParser();
+    /** The conversation's figures, when the `stats` option is on. */
+    readonly stats: StatsTracker | undefined;
     readonly options: Required<Omit<PlayerOptions, 'timing' | 'limits' | 'tools'>> & { timing: Timing; limits: Limits; tools: ToolPresenters };
 
     private phases: Phase[] = [];
@@ -200,17 +219,21 @@ export class Player {
     private receivedAt = 0;
     private committed: Line[] = [];
     private turn: Turn | undefined;
+    /** Claude Code's counter as of the last message committed. */
+    private tokens: number | undefined;
     private ended = false;
     private historyBuffer: TranscriptEvent[] = [];
     private listeners = new Set<PlayerListener>();
 
     constructor(options: PlayerOptions = {}) {
+        this.stats = options.stats ? new StatsTracker(options.stats === true ? {} : options.stats) : undefined;
         this.options = {
-            speed: options.speed ?? 1,
-            loop: options.loop ?? false,
-            history: options.history ?? 'animate',
-            maxLag: options.maxLag ?? 15_000,
-            showThinking: options.showThinking ?? false,
+            stats: options.stats ?? false,
+            speed: options.speed ?? PLAYER_DEFAULTS.speed,
+            loop: options.loop ?? PLAYER_DEFAULTS.loop,
+            history: options.history ?? PLAYER_DEFAULTS.history,
+            maxLag: options.maxLag ?? PLAYER_DEFAULTS.maxLag,
+            showThinking: options.showThinking ?? PLAYER_DEFAULTS.showThinking,
             verbs: options.verbs ?? WORKING_VERBS,
             doneVerbs: options.doneVerbs ?? DONE_VERBS,
             timing: { ...DEFAULT_TIMING, ...options.timing },
@@ -224,12 +247,14 @@ export class Player {
     // -----------------------------------------------------------------------
 
     /** Feed raw JSONL text (any chunking). `history: true` marks what was already in the log when it was opened. */
-    write(chunk: string, options: { history?: boolean } = {}): void {
-        this.take(this.parser.write(chunk).added, options.history === true);
+    write(chunk: string, options: { history?: boolean; agent?: AgentRef } = {}): void {
+        this.stats?.write(chunk, { agent: options.agent });
+        this.take(this.parser.write(chunk, { agent: options.agent }).added, options.history === true);
     }
 
     /** Feed records already parsed. */
     addRecords(records: readonly RawRecord[], options: { history?: boolean } = {}): void {
+        this.stats?.addRecords(records);
         this.take(this.parser.addRecords(records).added, options.history === true);
     }
 
@@ -242,6 +267,7 @@ export class Player {
     /** The log is complete: nothing blocks any more, and the end is played. */
     end(): void {
         if (this.ended) return;
+        this.stats?.end();
         this.take(this.parser.end().added, false);
         this.ended = true;
         this.phases.push({ kind: 'end', ms: this.options.timing.endHold });
@@ -250,6 +276,9 @@ export class Player {
 
     /** What went wrong reading the source, if anything. */
     error: unknown = undefined;
+
+    /** The source's history started after this much of the log (e.g. `from: { turns: -1 }`): what the replay doesn't show. */
+    skipped: Skipped | undefined;
 
     /** Start reading `source` into this player; the function returned stops it. */
     connect(source: TranscriptSource): () => void {
@@ -260,6 +289,12 @@ export class Player {
             end: () => this.end(),
             error: (error) => {
                 this.error = error;
+                this.notify();
+            },
+            info: (info) => {
+                if (!info.skipped) return;
+                this.skipped = info.skipped;
+                this.stats?.skip(info.skipped);
                 this.notify();
             },
         });
@@ -466,6 +501,7 @@ export class Player {
         this.into = 0;
         this.committed = [];
         this.turn = undefined;
+        this.tokens = undefined;
         this.waitingSince = undefined;
     }
 
@@ -494,6 +530,19 @@ export class Player {
         return this.phases.reduce((sum, phase) => sum + phase.ms, 0);
     }
 
+    /**
+     * The moment of the conversation on screen, ms since the epoch: the time
+     * of the event being played (undefined before the first). Pair it with
+     * `stats.at()` to show the figures as they were then.
+     */
+    get playbackTs(): number | undefined {
+        for (let index = Math.min(this.index, this.phases.length - 1); index >= 0; index -= 1) {
+            const ts = this.phases[index]!.ts;
+            if (ts !== undefined && (index < this.index || this.into > 0 || this.phases[index]!.ms === 0)) return ts;
+        }
+        return undefined;
+    }
+
     /** A finished log has played to its end (and is resting there, or about to loop). */
     get isFinished(): boolean {
         return this.phases[this.index]?.kind === 'end';
@@ -513,7 +562,7 @@ export class Player {
     // -----------------------------------------------------------------------
 
     private ctx() {
-        return toolContext(this.parser.meta.cwd, this.options.limits);
+        return toolContext(this.parser.meta.cwd, this.options.limits, this.options.tools);
     }
 
     private promptInput(event: Extract<TranscriptEvent, { type: 'prompt' }>): string {
@@ -561,6 +610,7 @@ export class Player {
     private commit(phase: Phase) {
         const event = phase.event;
         if (!event) return;
+        if ('totalTokens' in event && event.totalTokens !== undefined) this.tokens = event.totalTokens;
         switch (phase.kind) {
             case 'type':
                 if (event.type === 'prompt') {
@@ -657,7 +707,8 @@ export class Player {
                 transientKey = `s${this.index}:${chars}`;
             } else if (phase.kind === 'run' && event?.type === 'tool') {
                 transient = presentTool(event, this.options.tools, this.ctx(), true);
-                transientKey = `r${this.index}`;
+                // A running Agent call changes as its sub-agent works.
+                transientKey = `r${this.index}:${event.subagent?.tools.length ?? 0}`;
             }
             // Output with no prompt before it (a turn started by the harness) is already work.
             if ((phase.kind === 'stream' || phase.kind === 'run') && event && (!turn || turn.end)) turn = this.makeTurn(event);
@@ -681,7 +732,8 @@ export class Player {
             input,
             cursor,
             blinkOn,
-            key: `${this.committed.length}|${transientKey}|${statusKey}|${input.length}|${cursor ? 1 : 0}|${blinking && blinkOn ? 1 : 0}`,
+            tokens: this.tokens,
+            key: `${this.committed.length}|${transientKey}|${statusKey}|${input.length}|${cursor ? 1 : 0}|${blinking && blinkOn ? 1 : 0}|${this.tokens ?? ''}`,
         };
     }
 

@@ -1,22 +1,41 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
-// The dev server lists your Claude Code sessions and streams one live (localhost only).
-import { transcriptsVitePlugin } from '../../packages/core/src/node/index.ts';
+import { conversationsVitePlugin, sessionsOptedIn } from '../../packages/server/src/index.ts';
 
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-export default defineConfig({
-    plugins: [react(), transcriptsVitePlugin({ base: '/__transcripts' })],
-    resolve: {
-        // Develop against the libraries' sources; `npm run dev:dist` uses their built packages instead.
-        alias: process.env.USE_DIST
-            ? []
-            : [
-                  { find: /^@conversationjs\/react\/styles\.css$/, replacement: src('../../packages/react/src/styles.css') },
-                  { find: /^@conversationjs\/react$/, replacement: src('../../packages/react/src/index.ts') },
-                  { find: /^@conversationjs\/core$/, replacement: src('../../packages/core/src/index.ts') },
-              ],
-    },
-    server: { host: '127.0.0.1', port: 5180 },
+export default defineConfig(({ command, mode }) => {
+    // Reading your Claude Code sessions is opt-in: `npm run dev:sessions` (or CONVERSATIONJS_SESSIONS=1).
+    // Plain `npm run dev` reads nothing, and a build never can.
+    const sessions = command === 'serve' && (mode === 'sessions' || sessionsOptedIn());
+    return {
+        // CONVERSATIONJS_PROJECTS_DIR points it at another folder (e.g. scripts/simulate-session.mjs's) instead of ~/.claude/projects.
+        plugins: [
+            react(),
+            conversationsVitePlugin({ base: '/__conversationjs', enabled: sessions, projectsDir: process.env.CONVERSATIONJS_PROJECTS_DIR || undefined }),
+        ],
+        define: { __SESSIONS_ENABLED__: JSON.stringify(sessions) },
+        resolve: {
+            // Develop against the libraries' sources; `npm run dev:dist` uses their built packages instead.
+            alias: process.env.USE_DIST
+                ? []
+                : [
+                      { find: /^@conversationjs\/react\/styles\.css$/, replacement: src('../../packages/core/src/terminal.css') },
+                      { find: /^@conversationjs\/react$/, replacement: src('../../packages/react/src/index.ts') },
+                      { find: /^@conversationjs\/react\/code$/, replacement: src('../../packages/react/src/code/index.ts') },
+                      { find: /^@conversationjs\/element\/class$/, replacement: src('../../packages/element/src/class.ts') },
+                      { find: /^@conversationjs\/element\/code$/, replacement: src('../../packages/element/src/code/index.ts') },
+                      { find: /^@conversationjs\/core$/, replacement: src('../../packages/core/src/index.ts') },
+                      { find: /^@conversationjs\/core\/code-layout$/, replacement: src('../../packages/core/src/code-layout.ts') },
+                      { find: /^@conversationjs\/export$/, replacement: src('../../packages/export/src/index.ts') },
+                      { find: /^@conversationjs\/redact$/, replacement: src('../../packages/redact/src/index.ts') },
+                  ],
+        },
+        // The export finds its fonts, its worker and HarfBuzz's WebAssembly next to its own files: keep it (and
+        // HarfBuzz) out of dependency pre-bundling.
+        optimizeDeps: { exclude: ['@conversationjs/export', 'harfbuzzjs'] },
+        worker: { format: 'es' },
+        server: { host: '127.0.0.1', port: 5180 },
+    };
 });

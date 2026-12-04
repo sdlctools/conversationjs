@@ -63,7 +63,7 @@ const jsonl = scriptToJsonl({
                     took: 6,
                 },
                 {
-                    say: 'Done. Each step of **import-product-images** now retries up to 4 times with exponential backoff, and the new test fails the first three resizes to prove it.\n\n- `src/jobs/importImages.ts`: `retries: 4`, `backoff: \'exponential\'`\n- `src/jobs/importImages.test.ts`: the new test',
+                    say: "Done. Each step of **import-product-images** now retries up to 4 times with exponential backoff, and the new test fails the first three resizes to prove it.\n\n- `src/jobs/importImages.ts`: `retries: 4`, `backoff: 'exponential'`\n- `src/jobs/importImages.test.ts`: the new test",
                     after: 4,
                 },
             ],

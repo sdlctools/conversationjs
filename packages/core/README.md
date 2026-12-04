@@ -21,38 +21,40 @@ let last = performance.now();
 requestAnimationFrame(function tick(now) {
     player.advance(now - last); // wall-clock ms; playback speed is applied inside
     last = now;
-    draw(player.frame());       // your renderer
+    draw(player.frame()); // your renderer
     requestAnimationFrame(tick);
 });
 ```
 
 A `Frame` is everything the terminal shows at that moment:
 
-| Field | |
-| --- | --- |
-| `committed`, `committedCount` | settled transcript lines. The array is append-only and its line objects never change, so you can memoise per line |
-| `transient` | lines being drawn right now: text streaming in, a tool call running |
-| `status` | `idle`, `working` (`glyph`, `verb`, `seconds`, `tokens`), or `done` (`verb`, `seconds`) |
-| `input`, `cursor` | the prompt box: what is typed so far, and whether the cursor is drawn |
-| `blinkOn` | the blink phase for running tools' bullets |
-| `key` | changes whenever anything visible changes, so you can skip identical frames |
+| Field                         |                                                                                                                                                    |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `committed`, `committedCount` | settled transcript lines. The array is append-only and its line objects never change, so you can memoise per line                                  |
+| `transient`                   | lines being drawn right now: text streaming in, a tool call running                                                                                |
+| `status`                      | `idle`, `working` (`glyph`, `verb`, `seconds`, `tokens`), or `done` (`verb`, `seconds`)                                                            |
+| `input`, `cursor`             | the prompt box: what is typed so far, and whether the cursor is drawn                                                                              |
+| `blinkOn`                     | the blink phase for running tools' bullets                                                                                                         |
+| `tokens`                      | the conversation's size as of what is on screen: Claude Code's bottom-right counter (the last request's input + cache read + cache write + output) |
+| `key`                         | changes whenever anything visible changes, so you can skip identical frames                                                                        |
 
 Each `Line` has a `kind` (`prompt`, `text`, `thinking`, `tool`, `result`, `diff-add`, `diff-del`, `diff-ctx`, `more`,
 `notice`, `error`, `blank`) and styled `spans` (`bold`, `italic`, `code`, `dim`, `link`). `tool` lines also carry
-`{ name, state: 'running' | 'done' | 'error' }`.
+`{ name, state: 'running' | 'done' | 'error' }`. A tool call's lines share a `block` id, and when they were shortened, its first line's `expand()` builds the full lines (the whole command, every result line) on demand.
 
 For stills, tests and server rendering, `frameAt(jsonl, ms)` and `finalFrame(jsonl)` are pure.
 
 ## Sources
 
-| Source | |
-| --- | --- |
-| `fromText(jsonl)` | a whole log as a string |
-| `fromUrl(url, { follow?, interval? })` | streamed while it downloads. With `follow`, it keeps polling with `Range` requests |
-| `fromFile(file)` | a picked or dropped `File`, read once |
-| `fromFileHandle(handle, { interval? })` | **a local file followed as it grows** (File System Access API: Chrome, Edge) |
-| `fromEventSource(url)` | **a log streamed by the tail server** (below); resumes from the last byte after a reconnect |
-| `fromRecords(records)` | parsed records, e.g. a scripted session |
+| Source                                  |                                                                                                                                                                                                     |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fromText(jsonl)`                       | a whole log as a string                                                                                                                                                                             |
+| `fromUrl(url, { follow?, interval? })`  | streamed while it downloads. With `follow`, it keeps polling with `Range` requests                                                                                                                  |
+| `fromFile(file)`                        | a picked or dropped `File`, read once                                                                                                                                                               |
+| `fromFileHandle(handle, { interval? })` | **a local file followed as it grows** (File System Access API: Chrome, Edge)                                                                                                                        |
+| `fromEventSource(url)`                  | one session streamed by `@conversationjs/server` (SSE, protocol v1); resumes after a reconnect                                                                                                      |
+| `new TranscriptClient(wsUrl).open(id)`  | **sessions from `@conversationjs/server` over one WebSocket**: the live session list (`client.sessions`, each working / waiting / idle) and any number of sessions, each resuming after a reconnect |
+| `fromRecords(records)`                  | parsed records, e.g. a scripted session                                                                                                                                                             |
 
 A source is `{ live, start(sink) => stop }`, so writing your own (WebSocket, API) is a few lines.
 
@@ -73,8 +75,8 @@ The player treats a growing log naturally:
 ```ts
 new Player({
     speed: 1,
-    loop: false,             // play a finished log again
-    history: 'animate',      // 'instant' | number of last turns to animate
+    loop: false, // play a finished log again
+    history: 'animate', // 'instant' | number of last turns to animate
     maxLag: 15_000,
     showThinking: false,
     timing: { typeChar: 38, streamChar: 12, toolRun: 1300 /* … see DEFAULT_TIMING */ },
@@ -100,37 +102,75 @@ import { scriptToJsonl, fromText } from '@conversationjs/core';
 
 const jsonl = scriptToJsonl({
     cwd: '/work/app',
-    turns: [{
-        prompt: 'Add retries to the import job',
-        steps: [
-            { say: "I'll read the job first." },
-            { tool: 'Read', input: { file_path: '/work/app/src/job.ts' }, lines: 48 },
-            { tool: 'Edit', input: { file_path: '/work/app/src/job.ts', old_string: 'retries: 0', new_string: 'retries: 4' }, line: 12 },
-            { say: 'Done.' },
-        ],
-    }],
+    turns: [
+        {
+            prompt: 'Add retries to the import job',
+            steps: [
+                { say: "I'll read the job first." },
+                { tool: 'Read', input: { file_path: '/work/app/src/job.ts' }, lines: 48 },
+                { tool: 'Edit', input: { file_path: '/work/app/src/job.ts', old_string: 'retries: 0', new_string: 'retries: 4' }, line: 12 },
+                { say: 'Done.' },
+            ],
+        },
+    ],
 });
 ```
 
 It produces the same records Claude Code writes, so it plays exactly like a real log.
 
-## Node: the tail server
+## Conversation stats
+
+A conversation's tokens, API-equivalent cost, context size against the model's window, cache behaviour, tools, timing,
+compactions and the plan's rate-limit windows. You can compute them once over a whole log, or keep them current while
+the log grows.
 
 ```ts
-import { transcriptsVitePlugin, transcriptMiddleware, serveTranscripts, findSessions, tailFile } from '@conversationjs/core/node';
+import { computeStats, StatsTracker, fromEventSource } from '@conversationjs/core';
+
+// Final: a whole log at once
+const stats = computeStats(jsonl);
+stats.cost.usd; // API-equivalent dollars
+stats.context.current; // the last request's prompt: the conversation's size now
+stats.context.percent; // … of the model's window
+stats.turns; // per-turn requests, tokens, cost, context, duration
+stats.requests; // every request: a timeline for charts
+
+// Live: as the log is written
+const tracker = new StatsTracker({ windowK: 0.65 });
+tracker.subscribe(() => render(tracker.snapshot()));
+tracker.connect(fromEventSource(url));
+tracker.at(Date.parse('2026-11-28T10:15:00Z')); // the context, tokens and cost as of that moment
 ```
 
-- `transcriptsVitePlugin({ base: '/__transcripts' })` mounts the endpoints on Vite's dev server.
-- `transcriptMiddleware()` is connect-style (Express and similar). It serves:
-  - `GET /sessions`: the newest logs (`id`, `project`, `title`, `cwd`, `size`, `mtime`)
-  - `GET /sessions/:project/:id`: a log's text
-  - `GET /sessions/:project/:id/stream`: the log as Server-Sent Events (`history`, `history-end`, then `append`)
-- `npx conversationjs serve [--port 4777]` and `npx conversationjs list [--project <dir>]` do the same from the command
-  line.
+With a player, `new Player({ stats: true })` keeps `player.stats`, and `player.stats.at(player.playbackTs)` gives the
+figures as of the moment on screen.
 
-**Session logs contain everything a session saw**: code, paths, and anything pasted into a prompt. The server answers
-only requests addressed to localhost (a DNS-rebinding guard), grants CORS only to localhost origins unless you pass
-`allowOrigin`, rejects path traversal, and binds to `127.0.0.1`. Don't expose it beyond your machine.
+How it counts (after jira-sdlc-web's `core/run_costs.py`):
+
+- **A request** is one assistant message, counted once per `message.id`. Claude Code writes one line per content block.
+- **Context** is a request's whole prompt: uncached input + cache read + cache writes.
+- **Sub-agents** are counted apart and kept out of the context. In a session log a sub-agent's work is in its own file
+  (`<session>/subagents/`): feed it too, or compare with `reported` (Claude Code's own totals, which include it).
+- **Cost** uses the Claude API list prices (`DEFAULT_PRICES`, read 2026-11-29), including Haiku 5.5's prompt-length
+  tiers, fast mode, US-only inference and web search. Pass `prices` to override. A model without prices has no cost,
+  never $0 (`cost.complete`, `cost.unpricedModels`). On a Pro/Max plan, read it as a share of your usage, not a bill;
+  set `windowK` (dollars per 1% of your 5-hour window) to get `cost.fiveHourWindowPercent`.
+- **`claude -p` stream-json:** each assistant event carries the usage from its message's _start_, so its output count is
+  a small fraction of the real one (about 1.6% across 167 runs measured). Context and cache figures are complete. Once
+  the final `result` arrives, `cost.usd` comes from its totals (`cost.basis: 'reported'`), and `tokens.outputComplete`
+  is false.
+- **A cache miss** is a request that read less than half of the previous request's context from the cache (the cache
+  expired, or the prompt's prefix changed). `cache.warmUntil` is an hour after the last request when the session wrote
+  with the 1-hour TTL, as Claude Code does.
+
+Checked against Claude Code's own figures on 873 real logs: pricing its token totals with this table reproduces its cost
+exactly for every run stream, and within 0.2% for session logs (where Haiku 5.5's per-request tiers can't be
+reconstructed from the totals).
+
+## Serving logs live
+
+The Node side (finding sessions, following a log as it grows, streaming it to a browser) is in
+[`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/server). This package stays free of Node APIs.
 
 ## Credits
 

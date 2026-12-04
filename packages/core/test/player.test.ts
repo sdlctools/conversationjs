@@ -118,7 +118,8 @@ describe('playing a session', () => {
     });
 
     it('is deterministic: the same moment always looks the same, and a loop plays again', () => {
-        expect(frameAt(SAMPLE, 9_000)).toEqual(frameAt(SAMPLE, 9_000));
+        // What is visible (functions, like a block's expand(), are left out).
+        expect(JSON.stringify(frameAt(SAMPLE, 9_000))).toBe(JSON.stringify(frameAt(SAMPLE, 9_000)));
         const player = new Player({ loop: true });
         player.write(SAMPLE);
         player.end();

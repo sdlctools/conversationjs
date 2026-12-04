@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { frameAt, fromText, Terminal, TranscriptPlayer, useTranscriptPlayer } from '../src/index';
+import { frameAt, fromText, Terminal, TranscriptPlayer, useTranscriptPlayer, type TranscriptSource } from '../src/index';
 import { setReducedMotion } from './setup';
 
 const SAMPLE = readFileSync(resolve(__dirname, '../../../fixtures/sample-session.jsonl'), 'utf8');
@@ -16,7 +16,16 @@ describe('the terminal', () => {
         expect(container.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent('Add retries to the image import job, with a test');
         expect(container.querySelector('[data-state="running"]')).toHaveTextContent('Read(src/jobs/importImages.ts)');
         expect(screen.getByTestId('cvj-status')).toHaveTextContent(/esc to interrupt/);
-        expect(container.querySelector('.cvj-screen')).toHaveAttribute('aria-hidden', 'true');
+        expect(container.querySelector('.cvj-lines')).toHaveAttribute('aria-hidden', 'true');
+        expect(container.querySelector('.cvj-screen > .cvj-prompt')).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it("shows Claude Code's token counter at the bottom right, unless asked not to", () => {
+        const frame = frameAt(SAMPLE, 60_000);
+        const { rerender } = render(<Terminal frame={frame} />);
+        expect(screen.getByTestId('cvj-tokens')).toHaveTextContent(new RegExp(`^${frame.tokens} tokens$`));
+        rerender(<Terminal frame={frame} showTokens={false} />);
+        expect(screen.queryByTestId('cvj-tokens')).toBeNull();
     });
 
     it('gives screen readers the settled transcript as a list', () => {
@@ -56,6 +65,47 @@ describe('the hook and the drop-in player', () => {
         render(<TranscriptPlayer source={source} title="~/stepline — claude" />);
         expect(screen.getByRole('button', { name: 'Play the session' })).toBeInTheDocument();
         await waitFor(() => expect(screen.getByTestId('cvj-status')).toHaveTextContent('for 25s'));
+    });
+
+    it('starts where startAt says, and restarts from the beginning', () => {
+        const { result } = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false, startAt: 28_000 }));
+        expect(result.current.position).toBe(28_000);
+        expect(result.current.frame.committedCount).toBeGreaterThan(0);
+        act(() => result.current.restart());
+        expect(result.current.position).toBe(0);
+        // Past the end: the end.
+        const past = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false, startAt: 10_000_000 }));
+        expect(past.result.current.position).toBe(past.result.current.duration - 1);
+    });
+
+    it('waits for a log that arrives in pieces to reach startAt', async () => {
+        const lines = SAMPLE.split('\n');
+        const cut = lines.slice(0, 6).join('\n') + '\n';
+        const pieces: TranscriptSource = {
+            live: false,
+            start(sink) {
+                sink.write(cut, { history: true });
+                const timer = setTimeout(() => {
+                    sink.write(SAMPLE.slice(cut.length), { history: true });
+                    sink.historyEnd();
+                    sink.end();
+                }, 20);
+                return () => clearTimeout(timer);
+            },
+        };
+        const { result } = renderHook(() => useTranscriptPlayer(pieces, { autoPlay: false, startAt: 28_000 }));
+        expect(result.current.duration).toBeLessThan(28_000);
+        expect(result.current.position).toBe(0);
+        await waitFor(() => expect(result.current.position).toBe(28_000));
+    });
+
+    it('keeps play or pause when it seeks', () => {
+        const { result } = renderHook(() => useTranscriptPlayer(SAMPLE, { autoPlay: false }));
+        act(() => result.current.seek(20_000));
+        expect(result.current.playing).toBe(false);
+        act(() => result.current.play());
+        act(() => result.current.seek(5_000));
+        expect(result.current.playing).toBe(true);
     });
 
     it('can be paused and played', async () => {
