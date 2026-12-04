@@ -53,7 +53,8 @@ export default defineConfig({
                     name: 'example',
                     root: 'examples/react-demo',
                     environment: 'jsdom',
-                    include: ['test/**/*.test.tsx'],
+                    // The pages' tests, and the ported design system's beside its components (src/design-system).
+                    include: ['test/**/*.test.tsx', 'src/**/*.test.ts?(x)'],
                     setupFiles: ['test/setup.ts'],
                 },
             },
