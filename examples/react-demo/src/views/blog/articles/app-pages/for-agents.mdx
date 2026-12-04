@@ -64,7 +64,7 @@ The session plays in the page as a terminal, the way Claude Code drew it.
 The user has a Claude Code skill and wants a landing page for it, with a conversation where Claude uses it.
 
 1. The user makes their copy of the [skill page template](https://github.com/sdlctools/skill-page-template) ("Use this template" on GitHub), under their own account, and clones it.
-2. In that copy, follow its `AGENTS.md`: the skill goes into `skill/`, the masked conversation into `conversation/session.jsonl` (recipe 3), the words into `page.json`.
+2. In that copy, follow its `AGENTS.md`: the skill goes into `skill/`, the masked conversation into `conversation/session.jsonl` (recipe 3, with `--viewable-only`), the words into `page.json`.
 3. `npm run check` must print `✓ Ready to publish`; `npm run preview` shows the page at `http://localhost:8000/`.
 4. Pages on, once: `gh api -X POST "repos/<owner>/<repo>/pages" -f build_type=workflow` (or Settings → Pages → Source: GitHub Actions). Push only when the user says so.
 
@@ -75,12 +75,14 @@ The human version is the site's [Publish a skill](/publish-a-skill) page.
 ## 3. Mask a log
 
 ```sh
-npx --yes -p @conversationjs/redact@0.1 conversationjs-redact <session.jsonl> -o <masked.jsonl> --mask "$HOME"
+npx --yes -p @conversationjs/redact@0.1 conversationjs-redact <session.jsonl> -o <masked.jsonl> --mask "$HOME" --viewable-only --drop thinking
 ```
 
 It masks keys, tokens, passwords and other secrets it recognises, as `[redacted: <rule> N]`, and prints what it masked. `--mask '<regex>'` (repeatable) adds the user's own patterns: their home directory, names, customer or company names, internal hosts. `--rules` lists what it looks for. Masking is best effort.
 
-**Check:** read the summary it printed, then the masked log's prompts and anything that looks personal, **with the user**. Running the command again on the masked file must mask nothing more.
+A log holds more than the conversation: the user's account and organisation ids, the raw API requests, backups of edited files. **`--viewable-only`** keeps only what the player reads, and the session plays the same. **`--drop thinking`** empties Claude's thinking, which the player hides by default; leave it out only if the user wants their page to show it. Use both for anything published; for a log that stays private (a GIF for a colleague), the user may prefer the plain masked copy.
+
+**Check:** read the summary it printed (what it took out, then what it masked), then the masked log's prompts and anything that looks personal, **with the user**. Running the command again on the masked file must change nothing.
 
 ## 4. A GIF of a session
 

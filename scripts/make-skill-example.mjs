@@ -1,12 +1,14 @@
 // Writes the skill page template's example conversation (CVJ-64, docs/design/skill-page.md): a made-up Claude Code
 // session that uses the template's example skill, `release-notes`, in the exact record format Claude Code logs,
 // built with the library's own `scriptToJsonl`. Every name, path and output in it is invented. It is written to the
-// site too (examples/react-demo/public/skill-example.jsonl), where the Publish a skill page plays it (CVJ-71).
+// site too (examples/react-demo/public/skill-example.jsonl), where the Publish a skill page plays it (CVJ-71). It goes
+// through the redactor with --viewable-only, as a published log should (CVJ-78): the template's check expects that.
 //   npm run build && node scripts/make-skill-example.mjs [<template-repo>/conversation/session.jsonl]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scriptToJsonl } from '../packages/core/dist/index.js';
+import { redactLog } from '../packages/redact/dist/index.js';
 
 const site = fileURLToPath(new URL('../examples/react-demo/public/skill-example.jsonl', import.meta.url));
 const targets = [site, ...process.argv.slice(2)];
@@ -14,7 +16,7 @@ const targets = [site, ...process.argv.slice(2)];
 const cwd = '/work/lumen';
 const changelog = `${cwd}/CHANGELOG.md`;
 
-const jsonl = scriptToJsonl({
+const script = scriptToJsonl({
     cwd,
     title: 'Release notes for 2.4.0',
     model: 'claude-sonnet-5-5',
@@ -106,6 +108,7 @@ const jsonl = scriptToJsonl({
         },
     ],
 });
+const jsonl = redactLog(script, { viewableOnly: true }).log;
 
 for (const target of targets) {
     const path = resolve(target);
