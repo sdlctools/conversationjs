@@ -1,0 +1,142 @@
+---
+title: The author guide
+summary: Where an article's file goes, the frontmatter that describes it, and what it may embed, a playing session included.
+order: 10
+date: 2026-12-04
+tags: [blog, mdx, guide]
+---
+
+import player from './the-player.png';
+
+An article is an MDX file: Markdown with a few of the site's components in it, kept in this repository and compiled when the site is built. One file holds both what the article says and, at its top, what it is.
+
+The Markdown is GitHub's: besides headings, lists, links and code, a table is written as on GitHub, and task lists (`- [x]`) work. Every part of it is drawn by the site's design system, in the reader's colour scheme, light or dark.
+
+## 1. The file
+
+Write `examples/react-demo/src/views/blog/articles/<path>.mdx`, for example `guides/first-page.mdx`. Its address is then `/blog/guides/first-page`: the blog has one route for all of its pages, so there is no route to add and no list to update. The index pages and the page's title all come from the file.
+
+Names are lower case, words joined by dashes. A file called `index.mdx` is never an article: it describes its folder (section 4).
+
+## 2. The frontmatter
+
+The file starts with its metadata, between two `---` lines:
+
+```mdx
+---
+title: My topic
+summary: One line about it, for the index pages.
+date: 2026-12-04
+tags: [start]
+---
+
+The first sentence of the article.
+```
+
+| Key                 | Required            | What it does                                                                                 |
+| ------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
+| `title`             | yes                 | The page's heading, its title in the browser, its card and its row on the index              |
+| `summary`           | yes, for an article | One line under the title on the index pages                                                  |
+| `description`       | no                  | The page's description for search and link previews; without one, the summary                |
+| `image`, `imageAlt` | no                  | The picture a shared link shows (section 6) and what it shows, in words                      |
+| `order`             | no                  | Pins the article to the top of its folder, lowest first; a folder's place among its siblings |
+| `date`              | no                  | The day it is published, `YYYY-MM-DD`. Unpinned articles follow, newest first                |
+| `updated`           | no                  | The day it last changed in substance                                                         |
+| `tags`              | no                  | Words to find it by, in the list's search                                                    |
+| `draft`             | no                  | `true` keeps it out of the built site (section 8)                                            |
+| `redirectFrom`      | no                  | Old addresses under `/blog/` that lead here (section 8)                                      |
+
+A mistake (no title, a key the blog does not know, a date that is not one) stops the build and names the file.
+
+## 3. Languages
+
+The site is in English for now. The file format is ready for more: a translation will be `<path>.<language>.mdx` beside the English file, with its own `title` and `summary`, while the keys that place an article (`order`, `date`, `draft` and the rest) stay the English file's alone. Until a second language ships, the build refuses a translation file.
+
+## 4. Folders
+
+A folder is a directory. Its `index.mdx` names it (`title`, `summary`, and `order` among its sibling folders), and whatever it says below its frontmatter introduces the folder on its own page. A folder is a page of its own: `/blog/writing-an-article` lists what is in it. The blog's own `index.mdx`, at the top of `articles/`, introduces the blog.
+
+`articles/app-pages/` is not the blog's: its files are pages of the site at their own addresses, such as [Publish a skill](/publish-a-skill), written and checked the same way.
+
+## 5. Headings, links and tables
+
+The page shows the title as its one main heading, so the text starts at `##` and goes down to `###`. A `#` heading stops the build. The `##` and `###` headings are what the _On this page_ panel lists.
+
+A link to another page of the site is written from the root: `[the player](/)`, `[Get the code](/code)`.
+
+Give every table a header row: its cells are what a screen reader names each column by. A table or a block of code wider than the page scrolls sideways inside its frame.
+
+## 6. Images
+
+Put the picture beside the article and import it at the top of the file, below the frontmatter; then show it with `<ArticleImage>`:
+
+```mdx
+import player from './the-player.png';
+
+<ArticleImage src={player} alt="What the picture shows" caption="A line under it" width="60%" rounded border />
+```
+
+<ArticleImage
+    src={player}
+    alt="conversationjs's player: a dark terminal window replaying a Claude Code session, with play controls and its statistics under it."
+    caption="An image beside the article, at 60% of the column, rounded and bordered."
+    width="60%"
+    rounded
+    border
+/>
+
+`alt` is required: what the picture shows, for a reader who cannot see it (`alt=""` for a decorative one). The image is built with the article and loaded only when it comes into view.
+
+The **share image** is different: the picture a link to the article shows elsewhere. It is the frontmatter's `image`, a PNG or JPEG beside the file, named from it (`./cover.png`), 1200 × 630, with `imageAlt`. Without one, an article shares its folder's, then the blog's. The build checks the file is there.
+
+## 7. What it may embed
+
+The components are used by name, with no `import`:
+
+| Component        | Example                                        | What it is                                                          |
+| ---------------- | ---------------------------------------------- | ------------------------------------------------------------------- |
+| `Conversation`   | `<Conversation src="/sample-session.jsonl" />` | A Claude Code session playing in the article                        |
+| `ArticleImage`   | `<ArticleImage src={photo} alt="…" />`         | An image with its caption, as above                                 |
+| `EmbedRow`       | `<EmbedRow>…</EmbedRow>`                       | Embeds side by side, one column each; one column on a narrow screen |
+| `NavCards`       | `<NavCards folder="writing-an-article" />`     | Every article of a folder (or of the whole blog) as cards           |
+| `RecentArticles` | `<RecentArticles count={3} />`                 | The most recent dated articles as cards                             |
+
+The list lives in one place, `MDX_EMBEDS` in `src/views/blog/mdxComponents.tsx`. A tag that is not there fails the page, so a new component is an entry in that list and a row in this table.
+
+`<Conversation>` plays a session log the site serves: `src` (a path on the site, or a URL), and `title`, `rows`, `speed` and `loop` if you want them. **Mask the log before you publish it** (`npx conversationjs-redact session.jsonl -o public/…`): whatever it holds goes out with the site. Here is the site's own sample:
+
+<Conversation src="/sample-session.jsonl" title="~/stepline — claude" rows={14} />
+
+And `<NavCards folder="writing-an-article" />`:
+
+<NavCards folder="writing-an-article" />
+
+## 8. Drafts and old addresses
+
+`draft: true` shows an article in `npm run dev`, on the index pages and at its address, with a _Draft_ chip beside its title, and leaves it out of the built site altogether: no row, no card, no page, nothing of its text. The draft in this folder is the fixture that keeps that promise checked after every build.
+
+An article that moves keeps its old links working: list the old paths in `redirectFrom`, and an old address leads to the new one.
+
+## 9. Diagrams
+
+A fenced block whose language is `mermaid` is drawn as a diagram, in the page's colours, with its source a click away:
+
+````mdx
+```mermaid
+flowchart LR
+  accTitle: Recording, masking, publishing
+  record[Record a session] --> mask[Mask it] --> publish[Publish it]
+```
+````
+
+```mermaid
+flowchart LR
+  accTitle: Recording, masking, publishing
+  record[Record a session] --> mask[Mask it] --> publish[Publish it]
+```
+
+Give it an `accTitle`: it is the diagram's name for a screen reader.
+
+## 10. Checking it
+
+Run `npm run dev` at the root and open the article. Before calling it done: `npm test`, `npm run typecheck`, then `npm run build:static` and `npm run check:blog-build`, which looks through the built site for every draft and for each article's own chunk. An article is code in this repository (MDX runs what it says), so it is reviewed like code.

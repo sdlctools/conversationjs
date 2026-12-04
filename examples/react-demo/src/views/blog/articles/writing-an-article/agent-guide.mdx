@@ -1,0 +1,86 @@
+---
+title: 'Writing articles: a playbook for coding agents'
+summary: 'A technical reference for coding agents that add or change articles: file layout, the frontmatter schema, the components, and how to verify.'
+order: 20
+date: 2026-12-04
+tags: [agent, mdx, blog, guide]
+---
+
+This playbook is for coding agents asked to add, move or remove an article in this repository. It states the rules the build enforces, so a run need not rediscover them; the human-facing version is [The author guide](/blog/writing-an-article/guide), and the design is `docs/design/blog.md`.
+
+```text
+examples/react-demo/src/views/blog/articles/
+  index.mdx                        the blog's own introduction (kind "folder", path "")
+  <folder>/
+    index.mdx                      the folder's name, summary, order and introduction
+    <slug>.mdx                     an article: frontmatter and the document
+    <name>.png                     an image it imports
+  app-pages/<page>.mdx             a page of the site at its own address (not the blog's)
+```
+
+## 1. Files and addresses
+
+- `articles/<folder>/<slug>.mdx` is served at `/blog/<folder>/<slug>`; `articles/<slug>.mdx` at `/blog/<slug>`.
+- Names are lower-case kebab-case. `index` is never an article's name.
+- There is one route, `blog/*` in `src/routes.tsx`. **Do not add a route or a list entry for an article**: the registry (`src/views/blog/articles.ts`) is built from the files by `plugins/blogArticles.ts` (`virtual:blog-articles`).
+- An app page (`app-pages/<page>.mdx`) does need its route in `src/routes.tsx` and, if it is in the menu, an entry in `SITE_MENU` (`src/shell/SiteLayout.tsx`).
+- A path cannot be both an article and a folder. A folder with no `index.mdx` is a build warning (it is titled by its path); always add one.
+
+## 2. Frontmatter
+
+The schema is `src/lib/articleFrontmatter.ts`; the build fails on a violation, naming the file.
+
+| Key               | Type                                    | Required                     |
+| ----------------- | --------------------------------------- | ---------------------------- |
+| `title`           | string                                  | yes                          |
+| `summary`         | string                                  | articles                     |
+| `description`     | string                                  | no                           |
+| `image`           | `./name.png` or `.jpg`, beside the file | no; needs `imageAlt` with it |
+| `imageAlt`        | string                                  | with `image`                 |
+| `order`           | number                                  | no; folders too              |
+| `date`, `updated` | `YYYY-MM-DD`                            | no                           |
+| `tags`            | list of strings                         | no                           |
+| `draft`           | boolean                                 | no                           |
+| `redirectFrom`    | list of blog paths, no leading slash    | no                           |
+
+Quote a YAML value that contains a colon. The site ships English alone (`src/languages.ts`): a `<path>.<language>.mdx` file fails the build until its language is added there.
+
+## 3. The body
+
+- **Headings start at `##`.** The screen renders the title as the page's only `h1`; a `#` line outside fenced code fails the build. Do not skip a level (`##` then `####`).
+- **Opening sentence.** The dist check finds each article's chunk by the first prose line of its body. Open every article with a sentence of its own, plain words first: not a heading, a list or a component.
+- **MDX is JSX.** A bare `{` or `<` in prose starts an expression or a tag; write it inside backticks or escape it. Code spans and fenced blocks are literal.
+- **Tables** need a header row. **Links** inside the site are root-relative (`/blog/...`, `/code`).
+- **Images**: `import x from "./x.png";` after the frontmatter, then `<ArticleImage src={x} alt="..." />`. `alt` is required.
+- **Diagrams**: a fenced `mermaid` block, with an `accTitle` line.
+
+## 4. Components
+
+Used by name, without an import. The list is `MDX_EMBEDS` in `src/views/blog/mdxComponents.tsx`:
+
+| Component        | Props                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Conversation`   | `src` (a masked log: a site path or a URL), `title`, `rows` (16), `speed` (1), `loop` (on)                                                       |
+| `ArticleImage`   | `src`, `alt`, and the design system's `Figure` props: `caption`, `width`, `maxHeight`, `align`, `fit`, `rounded`, `border`, `shadow`, `fullSize` |
+| `EmbedRow`       | children; `columns`                                                                                                                              |
+| `NavCards`       | `folder` (absent: the whole blog)                                                                                                                |
+| `RecentArticles` | `count` (default 3)                                                                                                                              |
+
+Markdown itself is drawn by the design system's `markdownComponents` (`src/design-system/patterns/content`). An unknown tag throws at render. To add a component: write it (generic ones in `src/views/blog/embeds.tsx`), add an entry to `MDX_EMBEDS`, a row to the author guide's table, and a case to `src/views/blog/Blog.test.tsx`.
+
+**A session log in an article is published with the site.** Mask it first (`npx conversationjs-redact <log> -o examples/react-demo/public/<name>.jsonl`), read the result, and never point `src` at a log under `~/.claude`.
+
+## 5. Drafts and redirects
+
+`draft: true` lists an article in `npm run dev` and under Vitest, marked, and drops it from the build entirely. The draft in this folder is a fixture for the dist check: keep it, and keep its path out of other articles' text; the check fails if a draft's path appears anywhere in `dist/`. When moving an article, add its old path to `redirectFrom`.
+
+## 6. Verify
+
+```sh
+npm test                    # the registry, the plugin, the screens, the frontmatter
+npm run typecheck
+npm run build:static        # the site with a page per address; fails on a bad file
+npm run check:blog-build    # no draft in dist/, each body in its own chunk
+```
+
+Then update the tests that name the shipped articles if you changed them: `src/views/blog/articles.test.ts` (paths, folders, titles), `Blog.test.tsx` and `blogPages.test.tsx`.

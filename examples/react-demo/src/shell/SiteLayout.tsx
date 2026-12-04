@@ -24,7 +24,7 @@ const HASH_PATHS: Readonly<Record<string, string>> = { '#export': '/export', '#c
 
 /**
  * **The site's frame** (CVJ-66): the name and what it is, the top menu, the colour-scheme switch, then the page
- * (`<Outlet />`). Its `app` class carries `app.css`'s colours to the pages written before the MUI theme (Player,
+ * (`<Outlet />`, in the one `main`). Its `app` class carries `app.css`'s colours to the pages written before the MUI theme (Player,
  * Export GIF, Get the code), in the same scheme as the theme's.
  */
 export const SiteLayout = () => {
@@ -88,7 +88,10 @@ export const SiteLayout = () => {
                     </Stack>
                 </Box>
             </Box>
-            <Outlet />
+            {/* The page, the site's one `main` landmark: each page is its content alone. */}
+            <main>
+                <Outlet />
+            </main>
         </div>
     );
 };

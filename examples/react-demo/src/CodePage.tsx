@@ -171,7 +171,7 @@ export const CodePage = () => {
     const live = form === 'live';
     const history = props.history ?? (live ? 1 : 'animate');
     return (
-        <main className="app-main">
+        <div className="app-main">
             <section
                 className={`stage code-stage${dragging ? ' is-dragging' : ''}`}
                 onDragOver={(e) => (e.preventDefault(), setDragging(true))}
@@ -399,6 +399,6 @@ export const CodePage = () => {
                     {check('expandable', 'Expandable tools', true)}
                 </div>
             </aside>
-        </main>
+        </div>
     );
 };
