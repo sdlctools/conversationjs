@@ -4,6 +4,7 @@ import { useTranslation, asAppLanguage } from '../../i18n';
 import { APP_PAGES_FOLDER } from '../../lib/articleFrontmatter';
 import ArticleBody from './ArticleBody';
 import { appPageFiles } from './articles';
+import { useOwnPageHeading, usePageTitle } from '../main/pageTitle';
 
 /**
  * **A page of the site written in MDX** (CVJ-69): `articles/app-pages/<page>.mdx`, at its own address rather than
@@ -14,6 +15,9 @@ export default function AppPage({ page }: { page: string }) {
     const { i18n } = useTranslation();
     const language = asAppLanguage(i18n.language);
     const file = appPageFiles().find((entry) => entry.path === `${APP_PAGES_FOLDER}/${page}` && entry.language === 'en');
+    // Its own `h1`, so the site's hidden one steps aside; and its title for the document's.
+    useOwnPageHeading();
+    usePageTitle(file?.title);
     return (
         <Box data-testid={`app-page-${page}`} sx={{ maxWidth: 820 }}>
             <Typography variant="h1" sx={{ mb: 1 }}>

@@ -34,8 +34,11 @@ jobs:
         run: npm test
       - name: Build and check the packages (publint, are-the-types-wrong)
         run: npm run check:packages
-      - name: Build the example against the built packages
-        run: npm run build:example
+      - name: Build the site, a page per address, against the built packages, and check it
+        run: npm run build:static && npm run check:static-build && npm run check:blog-build
+        env:
+          VITE_SITE_URL: https://conversationjs.dev
+          DEPLOY_TARGET: gh
       - name: Run the built packages (import and play the sample, list sessions, redact a line, export a GIF)
         run: |
           node --input-type=module -e "

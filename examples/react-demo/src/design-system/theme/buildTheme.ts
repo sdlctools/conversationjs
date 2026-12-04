@@ -30,6 +30,11 @@ export type BuildThemeOptions = {
     reducedMotion?: boolean;
     /** MUI's locale bundles (`@mui/material/locale`), merged over it as `createTheme`'s own extra arguments are. */
     localization?: readonly object[];
+    /**
+     * With `"both"`: the scheme the page has before anything picks one (the `:root` variables), as a page rendered
+     * ahead of time shows with JavaScript off. MUI's own default is light.
+     */
+    defaultColorScheme?: 'light' | 'dark';
 };
 
 /**
@@ -44,12 +49,13 @@ export const buildTheme = (
     definition: ThemeDefinition,
     mode: ThemeMode,
     direction: 'ltr' | 'rtl',
-    { reducedMotion = false, localization = [] }: BuildThemeOptions = {},
+    { reducedMotion = false, localization = [], defaultColorScheme }: BuildThemeOptions = {},
 ): Theme => {
     const colours =
         mode === 'both'
             ? {
                   cssVariables: { colorSchemeSelector: 'data-mui-color-scheme' },
+                  ...(defaultColorScheme !== undefined && { defaultColorScheme }),
                   colorSchemes: {
                       light: { palette: definition.light },
                       dark: { palette: definition.dark },

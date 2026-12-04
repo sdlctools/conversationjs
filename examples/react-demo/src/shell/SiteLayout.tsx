@@ -9,6 +9,8 @@ import { useColorScheme } from '@mui/material/styles';
 import DarkModeRoundedIcon from '@mui/icons-material/DarkModeRounded';
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import { Link as RouterLink, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { PageTitleContext } from '../views/main/pageTitle';
+import { useShellPage } from '../views/main/shellPage';
 
 /** The top menu: each item a path. `end`: active only on the path itself, not under it. */
 export const SITE_MENU: readonly { label: string; to: string; end?: boolean }[] = [
@@ -23,8 +25,9 @@ export const SITE_MENU: readonly { label: string; to: string; end?: boolean }[] 
 const HASH_PATHS: Readonly<Record<string, string>> = { '#export': '/export', '#code': '/code', '#react': '/code' };
 
 /**
- * **The site's frame** (CVJ-66): the name and what it is, the top menu, the colour-scheme switch, then the page
- * (`<Outlet />`, in the one `main`). Its `app` class carries `app.css`'s colours to the pages written before the MUI theme (Player,
+ * **The site's frame** (CVJ-66, CVJ-70): the page's head (`<title>`, description, previews), the name and what it is,
+ * the top menu, the colour-scheme switch, then the page (`<Outlet />`, in the one `main`, named by the page's title and
+ * headed by its `h1`: the page's own, else a hidden one; the boilerplate's `useShellPage`). Its `app` class carries `app.css`'s colours to the pages written before the MUI theme (Player,
  * Export GIF, Get the code), in the same scheme as the theme's.
  */
 export const SiteLayout = () => {
@@ -32,6 +35,8 @@ export const SiteLayout = () => {
     const scheme = (mode === 'system' ? systemMode : mode) === 'light' ? 'light' : 'dark';
     const location = useLocation();
     const navigate = useNavigate();
+    // The page: its title and head, its one `h1` (hidden, where the page has none of its own), the focus on a move.
+    const { pageStore, head, mainProps, hiddenHeading } = useShellPage();
 
     useEffect(() => {
         const to = location.pathname === '/' ? HASH_PATHS[location.hash] : undefined;
@@ -39,59 +44,63 @@ export const SiteLayout = () => {
     }, [location.pathname, location.hash, navigate]);
 
     return (
-        <div className={`app app-${scheme}`}>
-            <Box component="header" sx={{ mb: 3 }}>
-                <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between', gap: 2 }}>
-                    <div>
-                        <Typography component="p" sx={{ m: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.3 }}>
-                            <Box component={RouterLink} to="/" sx={{ color: 'inherit', textDecoration: 'none' }}>
-                                conversation
-                                <Box component="span" sx={{ color: 'primary.main' }}>
-                                    js
+        <PageTitleContext.Provider value={pageStore}>
+            {head}
+            <div className={`app app-${scheme}`}>
+                <Box component="header" sx={{ mb: 3 }}>
+                    <Stack direction="row" sx={{ alignItems: 'flex-start', justifyContent: 'space-between', gap: 2 }}>
+                        <div>
+                            <Typography component="p" sx={{ m: 0, fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.3 }}>
+                                <Box component={RouterLink} to="/" sx={{ color: 'inherit', textDecoration: 'none' }}>
+                                    conversation
+                                    <Box component="span" sx={{ color: 'primary.main' }}>
+                                        js
+                                    </Box>
                                 </Box>
-                            </Box>
-                        </Typography>
-                        <Typography sx={{ mt: 0.75, color: 'text.secondary' }}>
-                            Claude Code session logs, replayed as a live terminal — a finished session, or one still being written.
-                        </Typography>
-                    </div>
-                    <Tooltip title={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
-                        <IconButton
-                            onClick={() => setMode(scheme === 'dark' ? 'light' : 'dark')}
-                            aria-label={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-                        >
-                            {scheme === 'dark' ? <LightModeRoundedIcon /> : <DarkModeRoundedIcon />}
-                        </IconButton>
-                    </Tooltip>
-                </Stack>
-                <Box component="nav" aria-label="Site" sx={{ mt: 2 }}>
-                    <Stack component="ul" direction="row" sx={{ listStyle: 'none', m: 0, p: 0, flexWrap: 'wrap', gap: 0.5 }}>
-                        {SITE_MENU.map((item) => (
-                            <li key={item.to}>
-                                <Button
-                                    component={NavLink}
-                                    to={item.to}
-                                    end={item.end}
-                                    size="small"
-                                    sx={{
-                                        color: 'text.secondary',
-                                        fontWeight: 500,
-                                        fontSize: 15,
-                                        px: 1.25,
-                                        '&.active': { color: 'text.primary', bgcolor: 'action.selected' },
-                                    }}
-                                >
-                                    {item.label}
-                                </Button>
-                            </li>
-                        ))}
+                            </Typography>
+                            <Typography sx={{ mt: 0.75, color: 'text.secondary' }}>
+                                Claude Code session logs, replayed as a live terminal — a finished session, or one still being written.
+                            </Typography>
+                        </div>
+                        <Tooltip title={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
+                            <IconButton
+                                onClick={() => setMode(scheme === 'dark' ? 'light' : 'dark')}
+                                aria-label={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}
+                            >
+                                {scheme === 'dark' ? <LightModeRoundedIcon /> : <DarkModeRoundedIcon />}
+                            </IconButton>
+                        </Tooltip>
                     </Stack>
+                    <Box component="nav" aria-label="Site" sx={{ mt: 2 }}>
+                        <Stack component="ul" direction="row" sx={{ listStyle: 'none', m: 0, p: 0, flexWrap: 'wrap', gap: 0.5 }}>
+                            {SITE_MENU.map((item) => (
+                                <li key={item.to}>
+                                    <Button
+                                        component={NavLink}
+                                        to={item.to}
+                                        end={item.end}
+                                        size="small"
+                                        sx={{
+                                            color: 'text.secondary',
+                                            fontWeight: 500,
+                                            fontSize: 15,
+                                            px: 1.25,
+                                            '&.active': { color: 'text.primary', bgcolor: 'action.selected' },
+                                        }}
+                                    >
+                                        {item.label}
+                                    </Button>
+                                </li>
+                            ))}
+                        </Stack>
+                    </Box>
                 </Box>
-            </Box>
-            {/* The page, the site's one `main` landmark: each page is its content alone. */}
-            <main>
-                <Outlet />
-            </main>
-        </div>
+                {/* The page, the site's one `main` landmark: each page is its content alone. */}
+                <Box component="main" {...mainProps} sx={{ '&:focus': { outline: 'none' } }}>
+                    {hiddenHeading}
+                    <Outlet />
+                </Box>
+            </div>
+        </PageTitleContext.Provider>
     );
 };
