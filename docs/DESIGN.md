@@ -152,8 +152,9 @@ the packages are built or loaded, try the tarballs in a new app outside the repo
 a user would hit. That is how the first release found that Vite needs `worker: { format: 'es' }` once the export
 package is installed.
 
-The first release is **0.1.1**: npm refused 0.1.0 of core as "previously published" though the registry listed no such
-version, and a version number can never be reused.
+The first releases, 2026-12-04: **0.1.0** by hand (npm took a minute or two to list it, during which it refused a
+second upload of the same version as "previously published", which read as a failure), then **0.1.1**, the same code,
+by hand again, before trusting the workflow. Wait a few minutes before concluding a publish failed.
 
 Still open:
 
