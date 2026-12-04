@@ -184,7 +184,8 @@ dev server's).
   English only for now, the file format ready for translations. The design: `docs/design/blog.md`.
 - **For agents** (CVJ-73 to CVJ-75): `/for-agents`, recipes for coding agents whose user asks for something
   conversationjs does, written once (`articles/app-pages/for-agents.mdx`) and also built as `/for-agents.md`, the
-  conversationjs skill (`/skills/conversationjs/SKILL.md`) and `/llms.txt` (`plugins/agentFiles.ts`). Agents working
+  conversationjs skill (`/skills/conversationjs/SKILL.md`, installed with `npx skills add conversationjs.dev` through
+  `/.well-known/agent-skills/index.json`) and `/llms.txt` (`plugins/agentFiles.ts`). Agents working
   on the repository read `AGENTS.md`. The design: `docs/design/for-agents.md`.
 - **Static pages** (CVJ-70): `npm run build:static` renders every page of `src/staticPages.ts` in Node into
   `dist/<path>/index.html` with its own title, description, canonical, Open Graph tags and share image

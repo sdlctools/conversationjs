@@ -20,14 +20,15 @@ their skill, and you tell me what else."
 The recipes are written once, in `examples/react-demo/src/views/blog/articles/app-pages/for-agents.mdx`, as plain
 Markdown (no components), so the same text is:
 
-| Where                             | What                                                                                                                                       |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/for-agents`                     | the page, in the menu, rendered like an article                                                                                            |
-| `/for-agents.md`                  | the page as Markdown, for agents (title and summary, then the body)                                                                        |
-| `/skills/conversationjs/SKILL.md` | the conversationjs skill: skill front matter (`name`, `description`: when to use it), then the body                                        |
-| `/llms.txt`                       | the site's entry point for agents (llmstxt.org): what conversationjs is, links to the above, the packages' READMEs and the blog's articles |
+| Where                                  | What                                                                                                                                                 |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/for-agents`                          | the page, in the menu, rendered like an article                                                                                                      |
+| `/for-agents.md`                       | the page as Markdown, for agents (title and summary, then the body)                                                                                  |
+| `/skills/conversationjs/SKILL.md`      | the conversationjs skill: skill front matter (`name`, `description`: when to use it), then the body                                                  |
+| `/llms.txt`                            | the site's entry point for agents (llmstxt.org): what conversationjs is, links to the above, the packages' READMEs and the blog's articles           |
+| `/.well-known/agent-skills/index.json` | the skill in the Agent Skills discovery index (schema 0.2.0: name, description, address, sha256), so `npx skills add conversationjs.dev` installs it |
 
-`plugins/agentFiles.ts` emits the three files at build (and serves them in dev), from the article and the blog's
+`plugins/agentFiles.ts` emits the four files at build (and serves them in dev), from the article and the blog's
 manifest; links are absolute with `VITE_SITE_URL`. A test holds the page to it: the recipes' commands are the
 packages' real ones (`npx -p @conversationjs/<package>@0.1 <bin>`), checked by hand on 2026-12-04 against the
 published 0.1.2 (`conversationjs-export` on the sample: a 0.6 MB GIF; `computeStats`: $0.19, 2 turns).
@@ -56,3 +57,12 @@ At the repository's root, for agents working on conversationjs itself: the layou
   In articles, a site path that names a file is a plain link, not a route.
 - **CVJ-75:** `AGENTS.md` and `CLAUDE.md` (`@AGENTS.md`) at the repository's root.
 - Not done: the skill's own landing page (a repository from the template: the user's call).
+
+## Installing the skill (2026-12-04)
+
+The page's last section installs the skill with `npx --yes skills add conversationjs.dev -g -a claude-code -y` first
+(the user's choice: the short form), then by hand (`mkdir && curl`). The [`skills`](https://www.npmjs.com/package/skills)
+CLI looks for `/.well-known/agent-skills/index.json` on the site, so `agentFiles.ts` writes it, with the skill's
+address relative to the index (any base) and the sha256 of the `SKILL.md` it serves (the CLI checks it). `-y` because
+an agent's shell can't answer the CLI's questions. GitHub Pages' upload (`upload-pages-artifact@v5`) leaves out
+dot-folders unless `include-hidden-files: true`, which `pages.yml` sets.
