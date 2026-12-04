@@ -1,9 +1,20 @@
 import { fileURLToPath } from 'node:url';
+import mdx from '@mdx-js/rollup';
 import react from '@vitejs/plugin-react';
+import remarkFrontmatter from 'remark-frontmatter';
+import remarkGfm from 'remark-gfm';
 import { defineConfig } from 'vite';
 import { conversationsVitePlugin, sessionsOptedIn } from '../../packages/server/src/index.ts';
+import { blogArticles } from './plugins/blogArticles.ts';
 
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+/*
+  The blog's MDX (CVJ-68, docs/design/blog.md; ported from the boilerplate): `.mdx` only (no `.md`), GitHub's Markdown
+  (remark-gfm), the frontmatter parsed away (remark-frontmatter): `blogArticles` reads it instead, into
+  `virtual:blog-articles`.
+*/
+const mdxPlugin = mdx({ mdExtensions: [], include: /\.mdx$/, remarkPlugins: [remarkFrontmatter, remarkGfm] });
 
 export default defineConfig(({ command, mode }) => {
     // Reading your Claude Code sessions is opt-in: `npm run dev:sessions` (or CONVERSATIONJS_SESSIONS=1).
@@ -12,7 +23,16 @@ export default defineConfig(({ command, mode }) => {
     return {
         // CONVERSATIONJS_PROJECTS_DIR points it at another folder (e.g. scripts/simulate-session.mjs's) instead of ~/.claude/projects.
         plugins: [
-            react(),
+            // The blog first: its manifest (checked frontmatter, eager metadata, a lazy `import()` per body, drafts left
+            // out of a build), then MDX compiled before the React plugin, except an `?raw` import, which stays the
+            // file's text; then React, over `.mdx` too.
+            blogArticles({ dir: src('src/views/blog/articles') }),
+            {
+                ...mdxPlugin,
+                enforce: 'pre',
+                transform: (code: string, id: string) => (/[?&]raw\b/.test(id) ? undefined : mdxPlugin.transform(code, id)),
+            },
+            react({ include: /\.(mdx|js|jsx|ts|tsx)$/ }),
             conversationsVitePlugin({ base: '/__conversationjs', enabled: sessions, projectsDir: process.env.CONVERSATIONJS_PROJECTS_DIR || undefined }),
         ],
         define: { __SESSIONS_ENABLED__: JSON.stringify(sessions) },

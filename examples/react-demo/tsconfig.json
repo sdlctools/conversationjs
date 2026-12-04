@@ -2,6 +2,9 @@
     "extends": "../../tsconfig.base.json",
     "compilerOptions": {
         "types": ["vite/client", "node"],
+        // The blog's build plugin and what of src/ it runs in Node import each other with their `.ts` extension
+        // (plugins/blogArticles.ts, src/lib/articleFrontmatter.ts, src/languages.ts). Nothing is emitted (noEmit).
+        "allowImportingTsExtensions": true,
         "paths": {
             "@conversationjs/core": ["../../packages/core/src/index.ts"],
             "@conversationjs/core/code-layout": ["../../packages/core/src/code-layout.ts"],
@@ -13,5 +16,5 @@
             "@conversationjs/redact": ["../../packages/redact/src/index.ts"]
         }
     },
-    "include": ["src", "test", "../../packages/export/src/types/vendor.d.ts"]
+    "include": ["src", "test", "plugins", "../../packages/export/src/types/vendor.d.ts"]
 }
