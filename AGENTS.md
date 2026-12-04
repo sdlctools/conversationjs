@@ -18,7 +18,7 @@ design of the part you touch in [`docs/design/`](docs/design/).
 | `packages/redact`       | `@conversationjs/redact`: secrets masked, library and CLI                                                                                                                |
 | `examples/react-demo`   | The site, conversationjs.dev: the player, Export GIF, Redact, Get the code, the blog (MDX), Publish a skill, For agents. Its own [README](examples/react-demo/README.md) |
 | `fixtures/`, `scripts/` | A made-up session in Claude Code's exact format (`npm run fixture`), a live-session simulator, the skill template's example                                              |
-| `docs/`                 | `DESIGN.md`, `design/` (one document per feature), `guides/arabic.md`                                                                                                    |
+| `docs/`                 | `DESIGN.md`, `design/` (one document per feature), `how-to/` (the README's tasks, step by step), `guides/arabic.md`                                                      |
 
 ## Commands
 
@@ -39,8 +39,10 @@ print "passed" and still exit 1.
 
 ## Conventions
 
-- **Branches:** `feature/CVJ-<n>-<slug>` from `development`, a pull request into `development`. A release is a pull
-  request from `development` into `main`. The maintainers merge; don't merge or push to `main` or `development`.
+- **Branches:** `feature/CVJ-<n>-<slug>` from `development`, a pull request into `development`. A release is cut by
+  Actions → **Cut release**: a `release/v<version>` branch from `development` with the version bump, and a draft pull
+  request into `main`; after the release, a pull request brings `main` back into `development`
+  ([`docs/design/cut-release.md`](docs/design/cut-release.md)). The maintainers merge; don't merge or push to `main` or `development`.
 - **Commits:** one logical change each, its subject starting with its issue (`CVJ-<n>: …`), its body saying why.
 - **A merge into `main` releases:** the site redeploys (`pages.yml`); npm publishes (`release.yml`) only when the six
   packages' version changed, all six together (`docs/DESIGN.md`, "Publishing").

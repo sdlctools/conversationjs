@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # ready_for_review: the release PR, a draft opened by Cut release, whose own opening starts no workflow.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read

@@ -599,6 +599,15 @@ a.button {
 .html-preview conversation-player {
     display: block;
 }
+/* The React tab: which React each way in supports, the one picked marked. */
+.react-versions th[scope='row'] {
+    color: var(--muted);
+}
+.react-versions tr.is-picked th[scope='row'],
+.react-versions tr.is-picked td {
+    color: var(--text);
+    box-shadow: inset 0 -2px 0 var(--accent);
+}
 
 /* Redact (/redact): the choices in one column, the findings as a table under the terminal. */
 .visually-hidden {

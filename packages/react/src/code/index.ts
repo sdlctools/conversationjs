@@ -1,6 +1,23 @@
 import { PLAYER_DEFAULTS, type HistoryMode } from '@conversationjs/core';
 import { TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from '../defaults';
-import { conditionalGroup, group, hardline, ifBreak, indent, join, line, print, softline, type Doc } from '@conversationjs/core/code-layout';
+import {
+    conditionalGroup,
+    functionComponent,
+    group,
+    hardline,
+    ifBreak,
+    indent,
+    join,
+    jsString,
+    jsx,
+    jsxAttribute,
+    line,
+    print,
+    returnJsx,
+    softline,
+    type Doc,
+    type JsxElement,
+} from '@conversationjs/core/code-layout';
 
 /*
   @conversationjs/react/code — the React code that shows a session as a terminal, for a "get the code" page.
@@ -72,35 +89,14 @@ export interface ReactCode {
     logFile: { path: string; relativeTo: 'public' | 'component' } | null;
 }
 
+/** A JavaScript string literal, as Prettier quotes it (from @conversationjs/core/code-layout). */
+export { jsString };
+
 export const DEFAULT_LIVE_SERVER = '/__conversationjs/v1/ws';
 /** A live session starts at its last turn unless asked otherwise (the whole history would replay first). */
 const LIVE_HISTORY = 1;
 
 // --- values as code ----------------------------------------------------------------------------------------------
-
-const ESCAPES: Record<string, string> = { '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\u2028': '\\u2028', '\u2029': '\\u2029' };
-
-/** A JavaScript string literal, quoted as Prettier quotes it: double quotes unless the text has more of them than single ones. */
-export const jsString = (text: string): string => {
-    const doubles = (text.match(/"/g) ?? []).length;
-    const singles = (text.match(/'/g) ?? []).length;
-    const quote = doubles > singles ? "'" : '"';
-    const body = text.replace(/[\\\n\r\t\u2028\u2029"']|[\u0000-\u001f]/g, (char) => {
-        if (char === quote) return `\\${char}`;
-        if (char === '"' || char === "'") return char;
-        return ESCAPES[char] ?? `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`;
-    });
-    return `${quote}${body}${quote}`;
-};
-
-/** A JSX attribute: `name`, `name="text"` or `name={value}`. */
-const jsxAttribute = (name: string, value: string | number | boolean): string => {
-    if (value === true) return name;
-    if (typeof value !== 'string') return `${name}={${value}}`;
-    // A JSX string can't escape anything and reads `&…;` as an entity: anything a string can't hold goes in braces.
-    if (/[&\\\n\r\t\u2028\u2029]|[\u0000-\u001f]/.test(value) || (value.includes('"') && value.includes("'"))) return `${name}={${jsString(value)}}`;
-    return value.includes('"') ? `${name}='${value}'` : `${name}="${value}"`;
-};
 
 const jsValue = (value: string | number | boolean): string => (typeof value === 'string' ? jsString(value) : String(value));
 
@@ -136,33 +132,7 @@ const call = (callee: string, args: readonly Doc[]): Doc => {
     return [callee, conditionalGroup([flat, hugged, brokenOut])];
 };
 
-interface Element {
-    name: string;
-    attributes: readonly string[];
-    children?: readonly (Element | string)[];
-}
-
-/** A JSX element. With children, it breaks when it holds elements or has more than one attribute (as Prettier does). */
-const jsx = (element: Element): Doc => {
-    const attributes = element.attributes.map((attribute) => [line, attribute]);
-    if (!element.children?.length) return group(['<', element.name, indent(attributes), line, '/>']);
-    const open = group(['<', element.name, indent(attributes), softline, '>']);
-    const children = element.children.map((child) => (typeof child === 'string' ? child : jsx(child)));
-    const forced = element.attributes.length > 1 || element.children.some((child) => typeof child !== 'string');
-    return group([open, indent([forced ? hardline : softline, join(hardline, children)]), forced ? hardline : softline, '</', element.name, '>']);
-};
-
-/** `return <… />;`, the element in parentheses when it takes more than a line. */
-const returnJsx = (element: Doc): Doc => ['return ', group([ifBreak('('), indent([softline, element]), softline, ifBreak(')')]), ';'];
-
-const fragment = (children: readonly Element[]): Element => ({ name: '', attributes: [], children });
-
-const functionComponent = (name: string, body: readonly Doc[]): Doc => [
-    `export default function ${name}() {`,
-    indent([hardline, join(hardline, body)]),
-    hardline,
-    '}',
-];
+const fragment = (children: readonly JsxElement[]): JsxElement => ({ name: '', attributes: [], children });
 
 // --- the props ---------------------------------------------------------------------------------------------------
 
@@ -283,7 +253,7 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
         componentImports = ['Terminal', 'useTranscriptPlayer'];
         const args: Doc[] = [source];
         if (player.length) args.push(objectLiteral(player.map(([key, value]) => [key, jsValue(value)] as const)));
-        const button = (onClick: string, label: string): Element => ({
+        const button = (onClick: string, label: string): JsxElement => ({
             name: 'button',
             attributes: ['type="button"', `onClick={${onClick}}`],
             children: [label],

@@ -144,6 +144,24 @@ describe('<conversation-player>', () => {
         expect(element.hasAttribute('loop')).toBe(false);
     });
 
+    it('goes back to a default when a property is set to undefined or null (as React 19 does with a prop it drops)', async () => {
+        const { element } = await make({}, (el) => {
+            el.log = SAMPLE;
+        });
+        element.rows = 12;
+        element.windowTitle = 'T';
+        element.autoplay = false;
+        element.loop = true;
+        expect([element.getAttribute('rows'), element.getAttribute('window-title'), element.autoplay, element.loop]).toEqual(['12', 'T', false, true]);
+        element.rows = undefined;
+        element.windowTitle = null;
+        element.autoplay = undefined;
+        element.loop = undefined;
+        element.src = undefined;
+        for (const name of ['rows', 'window-title', 'autoplay', 'loop', 'src']) expect(element.hasAttribute(name), name).toBe(false);
+        expect([element.rows, element.autoplay, element.loop]).toEqual([18, true, false]);
+    });
+
     it('reads src through sourceForUrl, which a subclass can override', async () => {
         const asked: string[] = [];
         customElements.define(

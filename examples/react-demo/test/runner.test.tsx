@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { reactCode, type ReactCodeOptions } from '@conversationjs/react/code';
+import { elementCode } from '@conversationjs/element/code';
 import { PreviewBridge } from '../src/react-code/bridge';
 import { CodePreview } from '../src/react-code/CodePreview';
 import { compile, evaluate, fileKey, VirtualFiles } from '../src/react-code/runner';
@@ -45,6 +46,18 @@ describe("the React code page's runner", () => {
                 await waitFor(() => expect(container.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent(FIRST_PROMPT));
                 expect(container.querySelector('.cvj-terminal')).toHaveClass('cvj-theme-light');
             });
+
+    it("runs the React 19 code with the page's <conversation-player>, src read from the page's log", async () => {
+        const log = `/conversations/${UUID}.jsonl`;
+        const Component = run(
+            elementCode({ framework: 'react', log, props: { theme: 'light', history: 'instant', reducedMotion: 'ignore' } }).code,
+            withSample(log),
+        );
+        const { container } = render(<Component />);
+        const player = container.querySelector('conversation-player')!;
+        await waitFor(() => expect(player.shadowRoot!.querySelector('.cvj-line.cvj-prompt')).toHaveTextContent(FIRST_PROMPT));
+        expect(player.theme).toBe('light');
+    });
 
     it('compiles and evaluates the live form (the page decides whether it can connect)', () => {
         for (const session of [undefined, UUID]) {
@@ -122,6 +135,18 @@ describe("the preview's player, driven from the page", () => {
             act(() => bridge.current!.seek(5_000));
             expect(bridge.current!.playing).toBe(true);
         });
+
+    it("reaches the React 19 code's element, and lets it go when the preview goes", async () => {
+        const bridge = new PreviewBridge();
+        const code = elementCode({ framework: 'react', log, props: { reducedMotion: 'ignore', autoPlay: false } }).code;
+        const { unmount } = render(<CodePreview code={code} files={files} delay={0} bridge={bridge} />);
+        await waitFor(() => expect(bridge.current?.duration).toBeGreaterThan(0));
+        act(() => bridge.current!.seek(20_000));
+        expect(bridge.current!.position).toBe(20_000);
+        expect(bridge.current!.playing).toBe(false);
+        unmount();
+        expect(bridge.current).toBeNull();
+    });
 
     it('resumes a re-run where the reader left it: the same position, paused or playing', async () => {
         const bridge = new PreviewBridge();
