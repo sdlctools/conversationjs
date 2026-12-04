@@ -1,0 +1,22 @@
+---
+title: A draft
+summary: What a draft looks like — here in npm run dev, marked; nowhere in the built site.
+order: 30
+date: 2026-12-04
+draft: true
+redirectFrom: [writing-an-article/draft]
+---
+
+This page is unfinished on purpose, and it should never leave the development server. Its frontmatter says `draft: true`: in `npm run dev` it is everywhere a published article is (its folder's index, its own address) with a _Draft_ chip beside its title, so it can be read in place before it ships.
+
+## Not in the build
+
+A production build leaves it out altogether: no row, no card, no route, no chunk. That is checked after every build: `npm run check:blog-build` looks through `dist/` for every draft's path and the first sentence of its body, and fails on a match. This file is the fixture that keeps the check honest: without a draft, it would pass on nothing.
+
+## An old address
+
+It lists one in `redirectFrom`: `/blog/writing-an-article/draft` brings you here.
+
+## Publishing one
+
+Remove `draft: true` (or set it to `false`) and give the article the day it is published as its `date`.

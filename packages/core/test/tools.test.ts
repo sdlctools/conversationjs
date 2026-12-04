@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Player } from '../src/player';
 import { scriptToJsonl } from '../src/script';
-import { lineText, markdownLines, revealLines } from '../src/text';
+import { lineText, markdownLines, relativePath, revealLines } from '../src/text';
 import { BUILTIN_TOOLS, DEFAULT_LIMITS, presentTool, toolContext } from '../src/tools';
 import type { ToolEvent } from '../src/types';
 
@@ -147,5 +147,14 @@ describe('the assistant’s words', () => {
         expect(revealLines(lines, 4).map(lineText)).toEqual(['ab c']);
         expect(revealLines(lines, 6).map(lineText)).toEqual(['ab cd', '']);
         expect(revealLines(lines, 7).map(lineText)).toEqual(['ab cd', 'e']);
+    });
+});
+
+describe('paths, relative to the session', () => {
+    it('drops the cwd from absolute paths, and from paths in a home folder shown as ~', () => {
+        expect(relativePath('/w/app/src/a.ts', '/w/app')).toBe('src/a.ts');
+        expect(relativePath('~/app/src/a.ts', '~/app')).toBe('src/a.ts');
+        expect(relativePath('~/other/a.ts', '~/app')).toBe('~/other/a.ts');
+        expect(relativePath('src/a.ts', '~/app')).toBe('src/a.ts');
     });
 });

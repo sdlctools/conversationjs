@@ -8,6 +8,11 @@ turn ends on "✻ Churned for 54s".
 **Try it at [conversationjs.dev](https://conversationjs.dev):** the player, a GIF export and the code to embed a session
 in HTML, React, Vue, Angular or Svelte. Everything runs in your browser; a log you open there is never uploaded.
 
+**Wrote a Claude Code skill?** [Publish a skill](https://conversationjs.dev/publish-a-skill) gives it a landing page of
+its own, with a recorded conversation where Claude uses it, published from your GitHub account through the
+[skill page template](https://github.com/sdlctools/skill-page-template). The site's [blog](https://conversationjs.dev/blog)
+has how conversationjs is built, starting with [the GIF export](https://conversationjs.dev/blog/inside-conversationjs/gif-export).
+
 Inspired by [agent-log-gif](https://github.com/ysamlan/agent-log-gif), which renders session logs to GIFs. This library
 does the same thing live, in the DOM, and can follow a log as it grows.
 
@@ -18,7 +23,7 @@ packages/server    @conversationjs/server Node: sessions served live to the brow
 packages/redact    @conversationjs/redact a log made safe to share: secrets masked (library and CLI)
 packages/export    @conversationjs/export a session as an animated GIF, in the browser or on the command line
 packages/element   @conversationjs/element <conversation-player>, a Web Component for any framework or plain HTML
-examples/react-demo                       Vite app: sample, files, URLs, and your own sessions followed live
+examples/react-demo                       the site (conversationjs.dev): the player, export, code, the blog (MDX), Publish a skill
 fixtures/                                 a made-up session in Claude Code's exact log format
 ```
 

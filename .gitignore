@@ -5,3 +5,4 @@ dist
 coverage
 # The handoff between sessions: local to this machine (2026-11-30).
 HANDOFF.md
+dist-ssr

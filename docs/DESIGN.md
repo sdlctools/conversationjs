@@ -164,11 +164,34 @@ Still open:
 
 ## The site
 
-[conversationjs.dev](https://conversationjs.dev) is the example app (Player, Export GIF, Get the code), deployed to
-GitHub Pages by `.github/workflows/pages.yml` on every push to `main`: `npm run build`, then `npm run build:example`
-(against the built packages, as a user would get them). It is static: the pages are chosen by the URL's hash, the sample
-log ships with it, and a production build never reads sessions (`npm run dev:sessions` is the dev server's).
+[conversationjs.dev](https://conversationjs.dev) is the example app, deployed to GitHub Pages by
+`.github/workflows/pages.yml` on every push to `main`: `npm run build`, then `npm run build:static` (against the built
+packages, as a user would get them), then `npm run check:static-build` and `npm run check:blog-build`. CI builds and
+checks it the same way on every pull request. A production build never reads sessions (`npm run dev:sessions` is the
+dev server's).
 
+- **The shell** (CVJ-66): MUI with the boilerplate's design-system theme in the site's colours
+  (`src/design-system/themes/conversationjs.ts`), react-router with a path per page: Player `/`, Export GIF `/export`,
+  Get the code `/code`, Blog `/blog/*`, Publish a skill `/publish-a-skill`. The old `#export`, `#code`, `#react`
+  redirect. The menu under the name holds the actions; Blog is a link in the top right corner, left of the light/dark
+  switch. Dark by default; the header's switch is the Player's "Light theme" too.
+- **The blog** (CVJ-67 to CVJ-69), ported from the boilerplate (`~/projects/react-mui-app-boilerplate-2026`): articles
+  are MDX files under `examples/react-demo/src/views/blog/articles/`, checked when the site is built
+  (`plugins/blogArticles.ts`), each its own chunk, drafts left out; an index as a list or cards, an article page with
+  an outline, embeds (`Conversation` plays a session). `articles/app-pages/` holds pages at their own addresses
+  (Publish a skill). How to write one: the blog's own guides, `/blog/writing-an-article/guide` and `agent-guide`, a draft folder, so
+  on the dev server only.
+  English only for now, the file format ready for translations. The design: `docs/design/blog.md`.
+- **For agents** (CVJ-73 to CVJ-75): `/for-agents`, recipes for coding agents whose user asks for something
+  conversationjs does, written once (`articles/app-pages/for-agents.mdx`) and also built as `/for-agents.md`, the
+  conversationjs skill (`/skills/conversationjs/SKILL.md`) and `/llms.txt` (`plugins/agentFiles.ts`). Agents working
+  on the repository read `AGENTS.md`. The design: `docs/design/for-agents.md`.
+- **Static pages** (CVJ-70): `npm run build:static` renders every page of `src/staticPages.ts` in Node into
+  `dist/<path>/index.html` with its own title, description, canonical, Open Graph tags and share image
+  (`VITE_SITE_URL=https://conversationjs.dev`), so link previews and search engines see each page; `404.html` is the
+  app's template for any other address, plus `sitemap.xml`, `robots.txt` and `.nojekyll` (`DEPLOY_TARGET=gh`). The
+  browser then replaces the page with the app. Anything a page renders must be server-safe: no `window`,
+  `localStorage` or `matchMedia` during render, and every `useSyncExternalStore` with a server snapshot.
 - **The domain** is the repository's Pages setting (Settings → Pages → Custom domain); a site deployed by Actions
   ignores a `CNAME` file. Its DNS (Cloudflare) must point the apex at GitHub Pages (A `185.199.108.153` to
   `.111.153`, AAAA `2606:50c0:8000::153` to `8003::153`) and `www` at `sdlctools.github.io`, unproxied (DNS only), so

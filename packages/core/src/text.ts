@@ -132,7 +132,8 @@ export const formatBytes = (bytes: number): string => {
 
 /** A path as Claude Code shows it: relative to the session's working directory when inside it. */
 export const relativePath = (path: string, cwd: string | undefined): string => {
-    if (!cwd || !path.startsWith('/')) return path;
+    // Absolute, or from a home folder shown as ~ (a log redacted with --home).
+    if (!cwd || !/^[/~]/.test(path)) return path;
     const base = cwd.endsWith('/') ? cwd : `${cwd}/`;
     return path.startsWith(base) ? path.slice(base.length) : path;
 };

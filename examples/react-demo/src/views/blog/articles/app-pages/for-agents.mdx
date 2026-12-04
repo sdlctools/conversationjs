@@ -1,0 +1,153 @@
+---
+title: For agents
+summary: What a coding agent can do with conversationjs for its user, as recipes, depending on what the user asks.
+description: Instructions for coding agents (Claude Code and others) working for a user who wants to show, share, publish or measure a Claude Code session with conversationjs. Each task is a recipe, the steps and how to check them.
+---
+
+These instructions are for coding agents, such as Claude Code, whose user asks for something conversationjs can do. Read the rules, find the user's request in the table, and follow its recipe. Each recipe ends with how to check the result.
+
+The same text is available as Markdown at [/for-agents.md](/for-agents.md), as a Claude Code skill (section 9), and from the site's [/llms.txt](/llms.txt).
+
+## The rules, for every recipe
+
+1. **Ask before you read any conversation log.** Claude Code keeps every session under `~/.claude/projects/`, and a log holds everything that session saw: code, paths, pasted text, sometimes secrets. Read only the session the user names, and only after they say so.
+2. **Mask before anything leaves the machine.** A log that goes on a web page, into a repository, a pull request or a GIF is masked first (recipe 3), and you read the result with the user. Never commit or upload the original.
+3. **Use the published packages, version pinned:** `@conversationjs/element@0.1`, `@conversationjs/react@0.1` and so on. Each command below runs with `npx` and installs nothing into the user's project.
+4. **Say what you did:** the files you wrote, where the log came from, what was masked.
+
+## What the user asks, and which recipe
+
+| The user says something like                                                           | Recipe                    |
+| -------------------------------------------------------------------------------------- | ------------------------- |
+| "Put this session on my website", "embed the conversation", "show how Claude built it" | 1. A player on a web page |
+| "Publish my skill", "make a landing page for my skill"                                 | 2. Publish a skill        |
+| "Share this session", "is it safe to post this log?"                                   | 3. Mask a log             |
+| "Make a GIF of the session", "add a demo to the README or the pull request"            | 4. A GIF of a session     |
+| "What did this session cost?", "how many tokens?", "how full is the context?"          | 5. What a session cost    |
+| "Show my running session live on my page"                                              | 6. Follow a live session  |
+| "Use the session where I did X"                                                        | 7. Find the session's log |
+
+## 1. A player on a web page
+
+The session plays in the page as a terminal, the way Claude Code drew it.
+
+1. Get the log (recipe 7) and mask it into the site's public files (recipe 3), for example `public/conversations/session.jsonl`.
+2. **Plain HTML, or any framework**: the `<conversation-player>` Web Component, from a CDN, nothing to install:
+
+    ```html
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@conversationjs/element@0.1/+esm"></script>
+
+    <conversation-player src="/conversations/session.jsonl" window-title="~/app — claude" theme="light" loop></conversation-player>
+    ```
+
+    In a project with a bundler: `npm install @conversationjs/element` and `import '@conversationjs/element';` once. Vue needs `isCustomElement: (tag) => tag === 'conversation-player'` in its compiler options; Angular needs `CUSTOM_ELEMENTS_SCHEMA`. Attributes: `src`, `theme` (`dark` or `light`), `rows` (18), `speed` (1), `loop`, `autoplay="false"`, `window-title`.
+
+3. **React**: `npm install @conversationjs/react`, then:
+
+    ```tsx
+    import { useMemo } from 'react';
+    import { TranscriptPlayer, fromUrl } from '@conversationjs/react';
+    import '@conversationjs/react/styles.css';
+
+    export const SessionReplay = () => {
+        const source = useMemo(() => fromUrl('/conversations/session.jsonl'), []);
+        return <TranscriptPlayer source={source} title="~/app — claude" rows={16} loop theme="light" />;
+    };
+    ```
+
+4. For the exact code with the user's options, the site's [Get the code](/code) page writes it for HTML, React, Vue, Angular and Svelte.
+
+**Check:** serve the site and open the page. The player shows the session's first prompt, plays it, and its pause button works. The log's URL answers 200: a static host answers a wrong path with 404.
+
+## 2. Publish a skill
+
+The user has a Claude Code skill and wants a landing page for it, with a conversation where Claude uses it.
+
+1. The user makes their copy of the [skill page template](https://github.com/sdlctools/skill-page-template) ("Use this template" on GitHub), under their own account, and clones it.
+2. In that copy, follow its `AGENTS.md`: the skill goes into `skill/`, the masked conversation into `conversation/session.jsonl` (recipe 3, with `--viewable-only`), the words into `page.json`.
+3. `npm run check` must print `✓ Ready to publish`; `npm run preview` shows the page at `http://localhost:8000/`.
+4. Pages on, once: `gh api -X POST "repos/<owner>/<repo>/pages" -f build_type=workflow` (or Settings → Pages → Source: GitHub Actions). Push only when the user says so.
+
+The human version is the site's [Publish a skill](/publish-a-skill) page.
+
+**Check:** the repository's "Publish the page" workflow passes; the page at `https://<owner>.github.io/<repo>/` plays the conversation, and its install command downloads the skill.
+
+## 3. Mask a log
+
+```sh
+npx --yes -p @conversationjs/redact@0.1 conversationjs-redact <session.jsonl> -o <masked.jsonl> --mask "$HOME" --viewable-only --drop thinking
+```
+
+It masks keys, tokens, passwords and other secrets it recognises, as `[redacted: <rule> N]`, and prints what it masked. `--mask '<regex>'` (repeatable) adds the user's own patterns: their home directory, names, customer or company names, internal hosts. `--rules` lists what it looks for. Masking is best effort.
+
+A log holds more than the conversation: the user's account and organisation ids, the raw API requests, backups of edited files. **`--viewable-only`** keeps only what the player reads, and the session plays the same. **`--drop thinking`** empties Claude's thinking, which the player hides by default; leave it out only if the user wants their page to show it. Use both for anything published; for a log that stays private (a GIF for a colleague), the user may prefer the plain masked copy. `--emails` and `--home` mask email addresses and show home folders as `~`; `--drop images,tool-results,tool-inputs` takes out more. A user who would rather click opens the log in the site's [Redact](/redact) page: the same options as checkboxes, each finding listed, and the command that repeats it.
+
+**Check:** read the summary it printed (what it took out, then what it masked), then the masked log's prompts and anything that looks personal, **with the user**. Running the command again on the masked file must change nothing.
+
+## 4. A GIF of a session
+
+For a README, a pull request, an issue or a chat message, where a live player can't go.
+
+```sh
+npx --yes -p @conversationjs/export@0.1 conversationjs-export <masked.jsonl> -o session.gif
+```
+
+By default it animates the last 30 turns. `--turns all`, `--theme light`, `--dir auto` (right-to-left text), `--max-mb 10`; `--help` lists the rest. A raw log can be masked on the way: `conversationjs-redact <session.jsonl> | conversationjs-export - -o session.gif` (with the two `npx` prefixes above). Then reference it: `![What the session shows](session.gif)`.
+
+**Check:** the command prints the frames and the size; the file starts with `GIF89a`; open it and watch it play.
+
+## 5. What a session cost
+
+In an empty scratch folder (not the user's project), install the core package and read the session's stats:
+
+```sh
+npm init -y && npm install @conversationjs/core@0.1
+node --input-type=module -e "
+import { readFileSync } from 'node:fs';
+import { computeStats } from '@conversationjs/core';
+const s = computeStats(readFileSync(process.argv[1], 'utf8'));
+console.log({ usd: s.cost.usd, complete: s.cost.complete, turns: s.turns.length, context: s.context.current, contextPercent: s.context.percent });
+" <session.jsonl>
+```
+
+`cost.usd` is the API-equivalent price of the session's tokens: on a Pro or Max plan it is a measure of use, not a bill. `cost.complete` is false when a model has no known price. `tokens`, `cache`, `tools` and `turns` hold the details.
+
+**Check:** the numbers are plausible for the session (a few turns cost cents), and you tell the user what `usd` means on their plan.
+
+## 6. Follow a live session
+
+A page on the user's machine shows a session while Claude Code is still writing it. Logs are read only after the user opts in.
+
+- **Quickest:** `npx --yes -p @conversationjs/server@0.1 conversationjs serve --project <their project folder>` serves that project's sessions at `http://127.0.0.1:4777`, to this machine only.
+- **In their Vite app:** `conversationsVitePlugin()` from `@conversationjs/server` in `vite.config.ts`, off until the dev server starts with `CONVERSATIONJS_SESSIONS=1`; then `useTranscriptClient('/__conversationjs/v1/ws')`, `useLiveSessions(client)` and `useLiveSession(client, id)` from `@conversationjs/react`.
+
+**Check:** the session list shows the running session as working, and the player follows it as new lines arrive.
+
+## 7. Find the session's log
+
+1. **Ask the user which session**: the project, and roughly when, or the session's id.
+2. Each project's sessions are in `~/.claude/projects/<the project's path, every character but letters and digits as ->/`, one `<session id>.jsonl` per session. A session that ran sub-agents also has a folder of their logs beside it.
+3. With the user's go-ahead, list that one project's sessions, newest first, with their titles and states:
+
+    ```sh
+    npx --yes -p @conversationjs/server@0.1 conversationjs list --project <their project folder>
+    ```
+
+4. Confirm the choice with the user before reading the file, then mask it (recipe 3) before it goes anywhere.
+
+**Check:** the user agreed to the file you chose.
+
+## 8. Where to read more
+
+- The packages' READMEs: [element](https://github.com/sdlctools/conversationjs/blob/main/packages/element/README.md), [react](https://github.com/sdlctools/conversationjs/blob/main/packages/react/README.md), [core](https://github.com/sdlctools/conversationjs/blob/main/packages/core/README.md), [redact](https://github.com/sdlctools/conversationjs/blob/main/packages/redact/README.md), [export](https://github.com/sdlctools/conversationjs/blob/main/packages/export/README.md), [server](https://github.com/sdlctools/conversationjs/blob/main/packages/server/README.md).
+- The [repository](https://github.com/sdlctools/conversationjs). An agent working on conversationjs itself reads its `AGENTS.md`.
+
+## 9. Install this as a skill
+
+These recipes are also a Claude Code skill, `conversationjs`, so Claude uses them when a user asks for any of the above. Install it for the user, with their go-ahead:
+
+```sh
+mkdir -p ~/.claude/skills/conversationjs && curl -fsSL https://conversationjs.dev/skills/conversationjs/SKILL.md -o ~/.claude/skills/conversationjs/SKILL.md
+```
+
+It is the text of this page; it is read when a request matches its description.
