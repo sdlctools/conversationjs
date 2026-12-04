@@ -24,10 +24,10 @@ With a bundler, `npm install @conversationjs/element` and `import '@conversation
 
 **React** has two ways in. Which React versions each supports:
 
-|                                                     | React 17 and lower | React 18      | React 19 and later |
-| --------------------------------------------------- | ------------------ | ------------- | ------------------ |
-| `@conversationjs/react` (`<TranscriptPlayer>`)      | no                 | yes           | yes                |
-| `@conversationjs/element` (`<conversation-player>`) | no                 | through a ref | yes, as is         |
+|                                                     | React 18      | React 19 and later |
+| --------------------------------------------------- | ------------- | ------------------ |
+| `@conversationjs/react` (`<TranscriptPlayer>`)      | yes           | yes                |
+| `@conversationjs/element` (`<conversation-player>`) | through a ref | yes, as is         |
 
 The React component: `npm install @conversationjs/react` ([`@conversationjs/react`](../../packages/react)), then:
 
