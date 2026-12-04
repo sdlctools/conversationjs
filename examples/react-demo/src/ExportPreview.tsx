@@ -91,7 +91,6 @@ const demoFrame = (cols: number, rows: number, source: string): Frame => {
                 spans: [text('It plays here as the GIF will: this '), text('font', 'bold'), text(', size, '), text('theme', 'code'), text(' and direction.')],
             },
         ],
-        [blank, { kind: 'text', first: true, spans: [text('שלום! Right-to-left lines follow the Direction option.')] }],
         [
             blank,
             { kind: 'tool', first: true, tool: { name: 'Read', state: 'done' }, spans: [text(source)] },
@@ -113,8 +112,8 @@ const demoFrame = (cols: number, rows: number, source: string): Frame => {
             kept.add(i);
         }
     });
-    // Shown in reading order: the prompt, the tool calls, then the answer lines.
-    const order = [0, 3, 4, 1, 2];
+    // Shown in reading order: the prompt, the tool calls, then the answer.
+    const order = [0, 2, 3, 1];
     const committed: Line[] = [...box, ...order.filter((i) => kept.has(i)).flatMap((i) => groups[i]!)];
     return {
         committed,
