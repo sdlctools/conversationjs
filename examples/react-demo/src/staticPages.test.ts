@@ -14,9 +14,6 @@ describe('staticPagePaths', () => {
         expect(paths).toEqual(
             expect.arrayContaining([
                 '/blog',
-                '/blog/writing-an-article',
-                '/blog/writing-an-article/guide',
-                '/blog/writing-an-article/agent-guide',
                 '/blog/inside-conversationjs',
                 '/blog/inside-conversationjs/gif-export',
             ]),
@@ -25,8 +22,9 @@ describe('staticPagePaths', () => {
         expect(STATIC_PAGE_SOURCES.length).toBeGreaterThanOrEqual(2);
     });
 
-    it('leaves a draft out, even where the manifest lists it (dev, tests)', () => {
-        expect(blogStaticPaths()).not.toContain('/blog/writing-an-article/a-draft');
+    it('leaves a draft out, article or folder, even where the manifest lists it (dev, tests)', () => {
+        // The writing guides are a draft folder: in the dev server alone, with everything in it.
+        expect(blogStaticPaths().filter((path) => path.startsWith('/blog/writing-an-article'))).toEqual([]);
         expect(blogRedirects()).toEqual([]);
     });
 

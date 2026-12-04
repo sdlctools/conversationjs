@@ -31,8 +31,9 @@ describe('blogRouteMeta', () => {
         expect(blogImageUrl('inside-conversationjs/gif-export/cover.png')).toMatch(/cover.*\.png/);
     });
 
-    it("gives an image beside an article its published file's URL", () => {
-        expect(blogImageUrl('writing-an-article/the-player.png')).toMatch(/the-player.*\.png/);
+    it('has a URL for a share image only, never for any other image beside an article', () => {
+        // An image in an article's text is its own import, in its chunk: a draft's never ships.
+        expect(blogImageUrl('writing-an-article/the-player.png')).toBeUndefined();
         expect(blogImageUrl('nowhere/x.png')).toBeUndefined();
     });
 

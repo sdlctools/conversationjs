@@ -4,8 +4,10 @@
  * from the boilerplate's). The blog's manifest (`plugins/blogArticles.ts`) promises three things of a production
  * build, and this holds `dist/` to each:
  *
- * 1. **No draft ships.** For every article whose frontmatter says `draft: true`, neither its path nor a phrase of its
- *    body is in any file. The fixture draft, `writing-an-article/a-draft.mdx`, keeps this from passing on nothing.
+ * 1. **No draft ships.** For every draft article (its frontmatter says `draft: true`, or its folder's `index.mdx` does),
+ *    neither its path nor a phrase of its body is in any file; nor a draft folder's path; nor, among the assets, an
+ *    image only drafts have (in a draft folder, or imported or shared by a draft article, and by no published page).
+ *    The fixture draft, `writing-an-article/a-draft.mdx`, keeps this from passing on nothing.
  * 2. **No article's body is in the entry chunk**: only the metadata is eager.
  * 3. **One chunk per article**: every published article's phrase is in the chunk named after its file
  *    (`assets/<name>-<hash>.js`).
@@ -14,7 +16,7 @@
  * shared frontmatter reader as it is (type stripping), so this reads the files exactly as the build does.
  */
 import { existsSync, globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { readArticlesDir } from '../plugins/blogArticles.ts';
@@ -22,6 +24,8 @@ import { readArticleFiles, splitFrontmatter } from '../src/lib/articleFrontmatte
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DIST = join(ROOT, 'dist');
+const ARTICLES = join(ROOT, 'src/views/blog/articles');
+const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/;
 
 const files = readArticlesDir(join(ROOT, 'src/views/blog/articles'));
 const textOf = new Map(files.map((file) => [file.name.replace(/\.mdx$/, ''), file.text]));
@@ -73,6 +77,32 @@ for (const draft of drafts) {
         for (const name of where(needle)) problems.push(`a draft is in the build — ${name}: "${needle}" (articles/${draft.file}.mdx)`);
     }
 }
+for (const folder of entries.filter((entry) => entry.draft && entry.kind === 'folder' && entry.path !== '')) {
+    for (const name of where(`blog/${folder.path}`)) problems.push(`a draft folder is in the build — ${name}: "blog/${folder.path}" (articles/${folder.file}.mdx)`);
+}
+
+// …nor an image only drafts have. A page's images: those its body imports, and its share image; relative to `articles/`.
+const imagesOf = (entry) => {
+    const { body } = splitFrontmatter(textOf.get(entry.file) ?? '');
+    const imported = [...body.matchAll(/from\s+['"](\.{1,2}\/[^'"]+)['"]/g)].map((match) => match[1]).filter((path) => IMAGE.test(path));
+    return [...imported, ...(entry.meta.image === undefined ? [] : [entry.meta.image])].map((path) => posix.join(posix.dirname(entry.file), path));
+};
+const publishedImages = new Set(entries.filter((entry) => !entry.draft).flatMap(imagesOf));
+const allImages = globSync('**/*', { cwd: ARTICLES }).map((name) => name.split('\\').join('/')).filter((name) => IMAGE.test(name));
+const draftFolders = entries.filter((entry) => entry.draft && entry.kind === 'folder').map((entry) => entry.path);
+const draftImages = new Set([
+    ...entries.filter((entry) => entry.draft).flatMap(imagesOf),
+    ...allImages.filter((image) => draftFolders.some((folder) => folder === '' || image.startsWith(`${folder}/`))),
+]);
+const assets = globSync('assets/*', { cwd: DIST }).map((name) => posix.basename(name.split('\\').join('/')));
+for (const image of [...draftImages].filter((each) => !publishedImages.has(each))) {
+    const stem = posix.basename(image).replace(IMAGE, '');
+    const extension = IMAGE.exec(image)[0];
+    // Vite names an asset `<stem>-<hash>.<extension>`.
+    for (const asset of assets.filter((name) => name.startsWith(`${stem}-`) && name.endsWith(extension) && name.length - stem.length - extension.length <= 12)) {
+        problems.push(`a draft's image is in the build — assets/${asset} (articles/${image})`);
+    }
+}
 
 // 2 and 3. Each published body in a chunk of its own (the one named after its file) and none in the entry.
 const published = entries.filter((entry) => !entry.draft && entry.hasBody && entry.kind === 'article');
@@ -91,5 +121,5 @@ for (const article of published) {
 
 if (problems.length > 0) fail(`\n${problems.join('\n')}`);
 console.log(
-    `check-dist-blog: ${drafts.length} draft(s) absent; ${measured} of ${published.length} published bodies measured, each in its own chunk, none in ${entryName}.`,
+    `check-dist-blog: ${drafts.length} draft(s) absent, ${[...draftImages].filter((each) => !publishedImages.has(each)).length} draft image(s) too; ${measured} of ${published.length} published bodies measured, each in its own chunk, none in ${entryName}.`,
 );

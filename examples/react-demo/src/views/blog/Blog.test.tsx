@@ -58,11 +58,16 @@ describe("the blog's index", () => {
         const folders = within(screen.getByTestId('blog-folders')).getAllByRole('link');
         expect(folders.map((c) => c.getAttribute('href'))).toEqual(['/blog/inside-conversationjs', '/blog/writing-an-article']);
         expect(screen.getByRole('link', { name: 'Open Writing an article' })).toHaveAttribute('href', '/blog/writing-an-article');
+        expect(screen.getByTestId('blog-draft-writing-an-article')).toHaveTextContent('Draft');
+        expect(screen.queryByTestId('blog-draft-inside-conversationjs')).not.toBeInTheDocument();
     });
 
-    it('opens a folder: the trail back and its articles, the draft marked', () => {
+    it('opens a folder: the trail back and its articles, the drafts marked', () => {
         renderAt('/blog/writing-an-article?view=cards', 'index');
         expect(screen.getByRole('heading', { level: 1, name: 'Writing an article' })).toBeInTheDocument();
+        // A draft folder: its own page marked, and every article in it.
+        expect(screen.getByTestId('blog-index-draft')).toHaveTextContent('Draft');
+        expect(screen.getByTestId(`blog-draft-${GUIDE.slice('/blog/'.length)}`)).toHaveTextContent('Draft');
         expect(within(screen.getByTestId('blog-index-crumbs')).getByRole('link', { name: 'Blog' })).toHaveAttribute('href', '/blog');
         const cards = within(screen.getByTestId('blog-articles')).getAllByRole('link');
         expect(cards.map((c) => c.getAttribute('href'))).toEqual([GUIDE, AGENT_GUIDE, DRAFT]);

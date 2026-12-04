@@ -30,8 +30,8 @@ import { supportedLanguages, type AppLanguage } from '../languages.ts';
  * fails, and two files can never disagree about where an article sits.
  *
  * A **folder** is described by its `index.mdx` (`guides/index.mdx`, and
- * `index.he.mdx` for its Hebrew name): `title`, `summary`, `description` and
- * `order`, its body an optional introduction. `index` is therefore no
+ * `index.he.mdx` for its Hebrew name): `title`, `summary`, `description`,
+ * `order` and `draft`, its body an optional introduction. `index` is therefore no
  * article's name.
  */
 
@@ -50,7 +50,10 @@ export type ArticleFrontmatter = {
     /** `YYYY-MM-DD` — last changed in substance. */
     updated?: string;
     tags?: string[];
-    /** In `yarn dev` only, marked; absent from a production build. */
+    /**
+     * In `yarn dev` only, marked; absent from a production build. In a folder's `index.mdx`, the folder and everything
+     * under it: its articles and subfolders are drafts too, whatever their own files say.
+     */
     draft?: boolean;
     /**
      * The page's share image — a PNG or JPEG beside the file, named
@@ -102,15 +105,21 @@ export type FrontmatterKey = (typeof FRONTMATTER_KEYS)[number];
 /** The keys an article's translation carries — the rest it takes from the English file. */
 export const TRANSLATION_KEYS: readonly FrontmatterKey[] = ['title', 'summary', 'description', 'image', 'imageAlt'];
 
-/** The keys a folder's `index.mdx` takes — its share image too, the one for every page under it with none nearer. */
-export const FOLDER_KEYS: readonly FrontmatterKey[] = ['title', 'summary', 'description', 'order', 'image', 'imageAlt'];
+/**
+ * The keys a folder's `index.mdx` takes — its share image too, the one for every page under it with none nearer; and
+ * `draft`, which makes the whole folder one.
+ */
+export const FOLDER_KEYS: readonly FrontmatterKey[] = ['title', 'summary', 'description', 'order', 'draft', 'image', 'imageAlt'];
+
+/** A folder's keys that live once, in its English `index.mdx`. */
+const FOLDER_STRUCTURAL_KEYS: readonly FrontmatterKey[] = ['order', 'draft'];
 
 /** The keys a file of this kind and language may carry. */
 export const keysFor = (kind: ArticleFileKind, language: string): readonly FrontmatterKey[] =>
     kind === 'folder'
         ? language === 'en'
             ? FOLDER_KEYS
-            : FOLDER_KEYS.filter((key) => key !== 'order')
+            : FOLDER_KEYS.filter((key) => !FOLDER_STRUCTURAL_KEYS.includes(key))
         : language === 'en'
           ? FRONTMATTER_KEYS
           : TRANSLATION_KEYS;
@@ -278,7 +287,10 @@ export type ArticleManifestEntry = ArticleFileName & {
     meta: ArticleFrontmatter;
     /** A body to render — a frontmatter-only translation has none, and shows its title over the English document. */
     hasBody: boolean;
-    /** Its article's `draft`, translations included (the key lives in the English file). */
+    /**
+     * Its article's or folder's `draft`, translations included (the key lives in the English file), or that of a folder
+     * it sits in.
+     */
     draft: boolean;
 };
 
@@ -296,7 +308,8 @@ const isShippedLanguage = (language: string, languages: readonly string[]): lang
  * schema: a language the app ships, an English file under every
  * translation, a body under every English article, no path that is both an
  * article and a folder, every `redirectFrom` unique and naming no live page;
- * a folder with no `index.mdx` is a warning (it is titled by its path).
+ * a folder with no `index.mdx` is a warning (it is titled by its path). A
+ * draft folder's pages, at every depth, are drafts.
  */
 export const readArticleFiles = (
     files: readonly ArticleSourceFile[],
@@ -377,6 +390,18 @@ export const readArticleFiles = (
         }
     }
 
-    const entries = read.map((entry) => ({ ...entry, draft: english.get(`${entry.kind}:${entry.path}`)?.meta.draft === true }));
+    // A page is a draft when its own English file says so, or a folder it sits in (the Blog's root too) does.
+    const draftFolders = new Set(read.filter((entry) => entry.kind === 'folder' && entry.language === 'en' && entry.meta.draft === true).map((entry) => entry.path));
+    const inDraftFolder = (path: string): boolean => {
+        const parts = path === '' ? [] : path.split('/');
+        for (let depth = 0; depth <= parts.length; depth += 1) if (draftFolders.has(parts.slice(0, depth).join('/'))) return true;
+        return false;
+    };
+    const entries = read.map((entry) => ({
+        ...entry,
+        draft:
+            english.get(`${entry.kind}:${entry.path}`)?.meta.draft === true ||
+            inDraftFolder(entry.kind === 'folder' ? entry.path : entry.path.split('/').slice(0, -1).join('/')),
+    }));
     return { entries, errors, warnings };
 };

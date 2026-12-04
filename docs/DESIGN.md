@@ -179,7 +179,8 @@ dev server's).
   are MDX files under `examples/react-demo/src/views/blog/articles/`, checked when the site is built
   (`plugins/blogArticles.ts`), each its own chunk, drafts left out; an index as a list or cards, an article page with
   an outline, embeds (`Conversation` plays a session). `articles/app-pages/` holds pages at their own addresses
-  (Publish a skill). How to write one: the blog's own guides, `/blog/writing-an-article/guide` and `agent-guide`.
+  (Publish a skill). How to write one: the blog's own guides, `/blog/writing-an-article/guide` and `agent-guide`, a draft folder, so
+  on the dev server only.
   English only for now, the file format ready for translations. The design: `docs/design/blog.md`.
 - **Static pages** (CVJ-70): `npm run build:static` renders every page of `src/staticPages.ts` in Node into
   `dist/<path>/index.html` with its own title, description, canonical, Open Graph tags and share image

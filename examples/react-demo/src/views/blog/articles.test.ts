@@ -83,8 +83,15 @@ describe("the blog's registry", () => {
         });
     });
 
-    it('lists the draft, marked, under Vitest as in npm run dev, with an old address', () => {
-        expect(BLOG_ARTICLES.filter((a) => a.draft).map((a) => a.path)).toEqual([DRAFT]);
+    it('lists the drafts, marked, under Vitest as in npm run dev, with an old address', () => {
+        // The writing guides' folder is a draft (its index.mdx), so all three in it are: A draft by its own file too.
+        expect(BLOG_ARTICLES.filter((a) => a.draft).map((a) => a.path)).toEqual([
+            'writing-an-article/guide',
+            'writing-an-article/agent-guide',
+            DRAFT,
+        ]);
+        expect(BLOG_FOLDERS.filter((f) => f.draft).map((f) => f.path)).toEqual(['writing-an-article']);
+        expect(BLOG_ARTICLES.filter((a) => !a.draft).map((a) => a.path)).toEqual(['inside-conversationjs/gif-export']);
         expect(BLOG_ARTICLES.find((a) => a.path === DRAFT)).toMatchObject({ languages: ['en'], redirectFrom: ['writing-an-article/draft'] });
     });
 

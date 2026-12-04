@@ -12,7 +12,7 @@ This playbook is for coding agents asked to add, move or remove an article in th
 examples/react-demo/src/views/blog/articles/
   index.mdx                        the blog's own introduction (kind "folder", path "")
   <folder>/
-    index.mdx                      the folder's name, summary, order and introduction
+    index.mdx                      the folder's name, summary, order, draft and introduction
     <slug>.mdx                     an article: frontmatter and the document
     <name>.png                     an image it imports
   app-pages/<page>.mdx             a page of the site at its own address (not the blog's)
@@ -40,7 +40,7 @@ The schema is `src/lib/articleFrontmatter.ts`; the build fails on a violation, n
 | `order`           | number                                  | no; folders too              |
 | `date`, `updated` | `YYYY-MM-DD`                            | no                           |
 | `tags`            | list of strings                         | no                           |
-| `draft`           | boolean                                 | no                           |
+| `draft`           | boolean                                 | no; folders too              |
 | `redirectFrom`    | list of blog paths, no leading slash    | no                           |
 
 Quote a YAML value that contains a colon. The site ships English alone (`src/languages.ts`): a `<path>.<language>.mdx` file fails the build until its language is added there.
@@ -72,7 +72,7 @@ Markdown itself is drawn by the design system's `markdownComponents` (`src/desig
 
 ## 5. Drafts and redirects
 
-`draft: true` lists an article in `npm run dev` and under Vitest, marked, and drops it from the build entirely. The draft in this folder is a fixture for the dist check: keep it, and keep its path out of other articles' text; the check fails if a draft's path appears anywhere in `dist/`. When moving an article, add its old path to `redirectFrom`.
+`draft: true` lists an article in `npm run dev` and under Vitest, marked, and drops it from the build entirely. In a folder's `index.mdx` it does so for the folder and everything under it; `writing-an-article/` is one, so these guides never ship. The draft in this folder is a fixture for the dist check: keep it, and keep its path out of other articles' text; the check fails if a draft's path appears anywhere in `dist/`. When moving an article, add its old path to `redirectFrom`.
 
 ## 6. Verify
 

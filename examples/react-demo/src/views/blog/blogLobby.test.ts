@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BlogArticleEntry, BlogFolder } from './articles';
 import { articleMatches, lobbyFolderPaths, lobbyRows, type LobbyOptions } from './blogLobby';
 
-const folder = (path: string, title: string): BlogFolder => ({ path, title: { en: title } });
+const folder = (path: string, title: string): BlogFolder => ({ path, title: { en: title }, draft: false });
 const article = (path: string, title: string, more: Partial<BlogArticleEntry> = {}): BlogArticleEntry => ({
     path,
     title: { en: title },

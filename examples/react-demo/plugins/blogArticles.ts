@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 
 import { isAppPagePath, readArticleFiles, type ArticleSourceFile } from '../src/lib/articleFrontmatter.ts';
@@ -19,6 +19,13 @@ import { isAppPagePath, readArticleFiles, type ArticleSourceFile } from '../src/
  * ];
  * ```
  *
+ * and the share images of the pages it lists, each its published URL, by its path relative to `articles/`:
+ *
+ * ```js
+ * import shareImage0 from "/src/views/blog/articles/getting-started/cover.png?url&no-inline";
+ * export const shareImages = { "getting-started/cover.png": shareImage0 };
+ * ```
+ *
  * `src/views/blog/articles.ts` builds the Blog's registry from it.
  *
  * - **Only metadata is eager.** Each body stays an `import()` — its own chunk,
@@ -26,7 +33,8 @@ import { isAppPagePath, readArticleFiles, type ArticleSourceFile } from '../src/
  *   title and none of its text. A frontmatter-only translation has no body,
  *   so no loader and no chunk.
  * - **A draft is left out of a production build** — no entry, so no title and
- *   no `import()`, so no chunk: nothing of it is in `dist/`. In `yarn dev` and under
+ *   no `import()`, so no chunk, no share image: nothing of it is in `dist/`. A
+ *   folder whose `index.mdx` says `draft: true` is a draft with everything under it. In `yarn dev` and under
  *   Vitest (`command === "serve"`) it is listed, marked `draft`. This is why
  *   the manifest is one virtual module rather than an `import.meta.glob`:
  *   a glob's keys name every file it matches, drafts too, in the entry chunk.
@@ -87,16 +95,24 @@ export function blogArticles({
             for (const warning of warnings) this.warn(warning);
             if (errors.length > 0) this.error(`The blog's articles do not pass (src/views/blog/articles/):\n${errors.join('\n')}`);
 
-            const lines = entries
-                .filter((entry) => (includeDrafts || !entry.draft) && (appPages || !isAppPagePath(entry.path)))
-                .map(({ file, path, language, kind, meta, hasBody, draft }) => {
+            const listed = entries.filter((entry) => (includeDrafts || !entry.draft) && (appPages || !isAppPagePath(entry.path)));
+            const lines = listed.map(({ file, path, language, kind, meta, hasBody, draft }) => {
                     const source = `/${relative(root, join(articlesDir, `${file}.mdx`))
                         .split(sep)
                         .join('/')}`;
                     const load = hasBody ? `() => import(${JSON.stringify(source)})` : 'undefined';
                     return `  { file: ${JSON.stringify(file)}, path: ${JSON.stringify(path)}, language: ${JSON.stringify(language)}, kind: ${JSON.stringify(kind)}, meta: ${JSON.stringify(meta)}, hasBody: ${hasBody}, draft: ${draft}, load: ${load} },`;
                 });
-            return `export const articles = [\n${lines.join('\n')}\n];\n`;
+            // The listed pages' share images alone: a glob of the folder would publish a draft's too. A URL, never inlined.
+            const images = [
+                ...new Set(listed.flatMap(({ file, meta }) => (meta.image === undefined ? [] : [posix.join(posix.dirname(file), meta.image)]))),
+            ].sort();
+            const imports = images.map(
+                (image, index) =>
+                    `import shareImage${index} from ${JSON.stringify(`/${relative(root, join(articlesDir, image)).split(sep).join('/')}?url&no-inline`)};\n`,
+            );
+            const shareImages = images.map((image, index) => `  ${JSON.stringify(image)}: shareImage${index},`);
+            return `${imports.join('')}export const articles = [\n${lines.join('\n')}\n];\nexport const shareImages = {\n${shareImages.join('\n')}\n};\n`;
         },
         configureServer(server) {
             const refresh = (file: string) => {

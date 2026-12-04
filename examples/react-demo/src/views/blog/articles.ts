@@ -30,7 +30,8 @@ import type { LocalizedText } from '../../lib/localizedText';
  *   then the rest by `date`, newest first; then by title. Folders by `order`,
  *   then title.
  * - **A draft** is listed in `yarn dev`, marked, and is not in a production
- *   build at all.
+ *   build at all. A folder is one with `draft: true` in its `index.mdx`, and
+ *   then so is everything under it.
  *
  * The article's title is its page's `h1` (the screen renders it), so the
  * document itself starts below it, at `##`. The how-to is itself an article:
@@ -54,6 +55,8 @@ export type BlogFolder = {
     /** The share image of every page under it with none nearer — each language's file, relative to `articles/`. */
     image?: LocalizedText;
     imageAlt?: LocalizedText;
+    /** Its `index.mdx`'s `draft`, or a folder's above it: listed only in `yarn dev`, marked, and all under it with it. */
+    draft: boolean;
 };
 
 export type BlogArticleEntry = {
@@ -182,10 +185,16 @@ export const BLOG_FOLDERS: readonly BlogFolder[] = (() => {
         for (let depth = 1; depth <= parts.length; depth += 1) paths.add(parts.slice(0, depth).join('/'));
     }
     for (const entry of manifest) if (entry.kind === 'folder' && entry.path !== '' && !isAppPagePath(entry.path)) paths.add(entry.path);
+    // A folder with an `index.mdx` has its draft worked out by the manifest; one without takes the nearest above it.
+    const draftOf = (path: string): boolean => {
+        const files = grouped.get(`folder:${path}`);
+        if (files !== undefined) return files.get('en')!.draft;
+        return path !== '' && draftOf(parentOf(path));
+    };
     return [...paths]
         .map((path): BlogFolder => {
             const files = grouped.get(`folder:${path}`);
-            if (files === undefined) return { path, title: { en: path.split('/').at(-1) ?? path } };
+            if (files === undefined) return { path, title: { en: path.split('/').at(-1) ?? path }, draft: draftOf(path) };
             return {
                 path,
                 title: localized(files, 'title')!,
@@ -194,6 +203,7 @@ export const BLOG_FOLDERS: readonly BlogFolder[] = (() => {
                 order: englishOf(files).order,
                 image: imagesOf(files),
                 imageAlt: localized(files, 'imageAlt'),
+                draft: files.get('en')!.draft,
             };
         })
         .sort(compareBlogFolders);
@@ -210,6 +220,7 @@ export const BLOG_ROOT: BlogFolder | undefined = (() => {
         description: localized(files, 'description'),
         image: imagesOf(files),
         imageAlt: localized(files, 'imageAlt'),
+        draft: files.get('en')!.draft,
     };
 })();
 

@@ -63,6 +63,22 @@ describe("the Blog's manifest plugin", () => {
         expect(code).not.toContain('Coming soon');
     });
 
+    it("leaves a draft folder out of a build, everything under it with it, its share image too", () => {
+        write({
+            ...ARTICLES,
+            'articles/notes/index.mdx': '---\ntitle: Notes\ndraft: true\nimage: ./notes.png\nimageAlt: Notes\n---\n',
+            'articles/notes/notes.png': 'not really a picture',
+            'articles/notes/inside.mdx': '---\ntitle: Inside notes\nsummary: S\n---\n\nNote words.\n',
+        });
+        const built = manifestCode('build');
+        expect(built).not.toContain('notes');
+        expect(built).not.toContain('Inside notes');
+        expect(built).toContain('Out now');
+        const served = manifestCode('serve');
+        expect(served).toMatch(/file: "notes\/inside".*draft: true/);
+        expect(served).toContain('"notes/notes.png": shareImage0');
+    });
+
     it('lists the in-app pages only in a build that has them — its site operator configured', () => {
         write({
             ...ARTICLES,
@@ -125,7 +141,10 @@ describe("the Blog's manifest plugin", () => {
             'articles/news/cover.png': 'not really a picture',
             'articles/news/out.mdx': '---\ntitle: Out now\nsummary: S\nimage: ./cover.png\nimageAlt: A cover\n---\n\nWords.\n',
         });
-        expect(manifestCode('build')).toContain('"image":"./cover.png"');
+        const code = manifestCode('build');
+        expect(code).toContain('"image":"./cover.png"');
+        expect(code).toContain('import shareImage0 from "/articles/news/cover.png?url&no-inline";');
+        expect(code).toMatch(/shareImages = \{\n {2}"news\/cover\.png": shareImage0,\n\};/);
         write({ ...ARTICLES, 'articles/news/out.mdx': '---\ntitle: Out now\nsummary: S\nimage: ./gone.png\nimageAlt: A cover\n---\n\nWords.\n' });
         expect(() => manifestCode('build')).toThrow('articles/news/out.mdx: image ./gone.png is not there');
     });

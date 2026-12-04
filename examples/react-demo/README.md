@@ -22,6 +22,7 @@ npm run check:static-build && npm run check:blog-build
 | `plugins/`                                               | The blog's build plugins: its manifest (`virtual:blog-articles`) and MDX                                                              |
 | `src/entry-server.tsx`, `src/staticPages.ts`, `scripts/` | The static build: the pages rendered in Node, and the checks of `dist/`                                                               |
 
-**Writing an article:** the blog's own guides, [for people](https://conversationjs.dev/blog/writing-an-article/guide)
-and [for coding agents](https://conversationjs.dev/blog/writing-an-article/agent-guide) (their files are in
-`src/views/blog/articles/writing-an-article/`). The design: `docs/design/blog.md`.
+**Writing an article:** the blog's own guides, [for people](src/views/blog/articles/writing-an-article/guide.mdx) and
+[for coding agents](src/views/blog/articles/writing-an-article/agent-guide.mdx). Their folder is a draft, so they are
+pages of the dev server alone (`npm run dev`, `/blog/writing-an-article`), never of the published site. The design:
+`docs/design/blog.md`.

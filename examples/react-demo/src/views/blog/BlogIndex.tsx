@@ -81,9 +81,12 @@ export default function BlogIndex() {
         <Box data-testid="blog-index">
             {crumbs.length > 0 && <Breadcrumbs ariaLabel={t('blog.breadcrumbs')} crumbs={crumbs} current={heading} testId="blog-index-crumbs" />}
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center', justifyContent: 'space-between', mt: 1, mb: 2 }}>
-                <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
-                    {known ? heading : t('blog.missingTitle')}
-                </Typography>
+                <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                    <Typography variant="h4" component="h1" sx={{ fontWeight: 600 }}>
+                        {known ? heading : t('blog.missingTitle')}
+                    </Typography>
+                    {folder?.draft && <LabelChip label={t('blog.draft')} tone="warning" testId="blog-index-draft" />}
+                </Stack>
                 {known && (
                     <ViewToggle<BlogView>
                         value={view}
@@ -114,7 +117,16 @@ export default function BlogIndex() {
                                 {folders.map((inside) => (
                                     <FolderCard
                                         key={inside.path}
-                                        name={marked(inside.title)}
+                                        name={
+                                            inside.draft ? (
+                                                <>
+                                                    {marked(inside.title)}{' '}
+                                                    <LabelChip label={t('blog.draft')} tone="warning" testId={`blog-draft-${inside.path}`} />
+                                                </>
+                                            ) : (
+                                                marked(inside.title)
+                                            )
+                                        }
                                         icon={<FolderRoundedIcon />}
                                         count={t('blog.articles', { count: blogArticleCount(inside.path) })}
                                         detail={inside.summary === undefined ? undefined : marked(inside.summary)}

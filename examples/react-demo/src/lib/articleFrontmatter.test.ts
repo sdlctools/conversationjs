@@ -103,6 +103,9 @@ describe('the schema', () => {
         expect(keysFor('article', 'en')).toEqual(FRONTMATTER_KEYS);
         expect(keysFor('article', 'he')).toEqual(TRANSLATION_KEYS);
         expect(keysFor('folder', 'he')).not.toContain('order');
+        expect(keysFor('folder', 'en')).toContain('draft');
+        expect(issuesOf({ title: 'T', draft: true }, 'folder')).toEqual([]);
+        expect(issuesOf({ title: 'T', draft: true }, 'folder', 'he')[0]).toMatch(/^"draft" is not a folder's/);
     });
 });
 
@@ -134,6 +137,24 @@ describe('the files held to each other', () => {
             ['news/index', false, false],
             ['news/soon.he', false, true],
             ['news/soon', true, true],
+        ]);
+    });
+
+    it("marks a draft folder's pages drafts, at every depth, and no others", () => {
+        const { entries, errors } = readArticleFiles([
+            file('notes/index.mdx', '---\ntitle: Notes\ndraft: true\n---\n'),
+            file('notes/one.mdx', '---\ntitle: One\nsummary: S\n---\n\nWords.\n'),
+            file('notes/deep/two.mdx', '---\ntitle: Two\nsummary: S\n---\n\nWords.\n'),
+            file('notesbook/three.mdx', '---\ntitle: Three\nsummary: S\n---\n\nWords.\n'),
+            file('four.mdx', '---\ntitle: Four\nsummary: S\n---\n\nWords.\n'),
+        ]);
+        expect(errors).toEqual([]);
+        expect(entries.map((e) => [e.file, e.draft])).toEqual([
+            ['four', false],
+            ['notes/deep/two', true],
+            ['notes/index', true],
+            ['notes/one', true],
+            ['notesbook/three', false],
         ]);
     });
 

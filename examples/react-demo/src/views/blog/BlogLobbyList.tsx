@@ -67,6 +67,7 @@ export default function BlogLobbyList({ root }: { root: string }) {
                         <Typography variant="subtitle2" component="span" dir="auto">
                             {marked(row.folder.title)}
                         </Typography>
+                        {row.folder.draft && <LabelChip label={t('blog.draft')} tone="warning" testId={`blog-lobby-draft-${row.folder.path}`} />}
                         <Typography variant="caption" component="span" sx={{ color: 'text.secondary' }}>
                             {t('blog.articles', { count: row.count })}
                         </Typography>

@@ -54,7 +54,7 @@ The site is in English for now. The file format is ready for more: a translation
 
 ## 4. Folders
 
-A folder is a directory. Its `index.mdx` names it (`title`, `summary`, and `order` among its sibling folders), and whatever it says below its frontmatter introduces the folder on its own page. A folder is a page of its own: `/blog/writing-an-article` lists what is in it. The blog's own `index.mdx`, at the top of `articles/`, introduces the blog.
+A folder is a directory. Its `index.mdx` names it (`title`, `summary`, and `order` among its sibling folders; `draft: true` makes the whole folder a draft, section 8), and whatever it says below its frontmatter introduces the folder on its own page. A folder is a page of its own: `/blog/writing-an-article` lists what is in it. The blog's own `index.mdx`, at the top of `articles/`, introduces the blog.
 
 `articles/app-pages/` is not the blog's: its files are pages of the site at their own addresses, such as [Publish a skill](/publish-a-skill), written and checked the same way.
 
@@ -114,6 +114,8 @@ And `<NavCards folder="writing-an-article" />`:
 ## 8. Drafts and old addresses
 
 `draft: true` shows an article in `npm run dev`, on the index pages and at its address, with a _Draft_ chip beside its title, and leaves it out of the built site altogether: no row, no card, no page, nothing of its text. The draft in this folder is the fixture that keeps that promise checked after every build.
+
+A whole folder is a draft when its `index.mdx` says `draft: true`: the folder and everything under it, whatever the articles' own files say. This folder is one, so these guides are read in `npm run dev` and never published.
 
 An article that moves keeps its old links working: list the old paths in `redirectFrom`, and an old address leads to the new one.
 

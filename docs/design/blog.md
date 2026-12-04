@@ -71,7 +71,9 @@ found".
   embedded), the two ways (with an agent, by hand), masking the conversation, publishing, a custom domain, and links
   to the template and its README.
 - **The blog's introduction** (`articles/index.mdx`) and **Writing an article**: the author guide and the agent guide
-  (`writing-an-article/guide.mdx`, `agent-guide.mdx`), adapted from the boilerplate's.
+  (`writing-an-article/guide.mdx`, `agent-guide.mdx`), adapted from the boilerplate's. Their folder is a draft
+  (`draft: true` in its `index.mdx`, which drafts everything under it): the user chose, 2026-12-04, to keep them off the
+  published site, on the dev server only.
 - **The GIF export article**, from `docs/articles/gif-export.md`, its images beside it.
 - A link to "Publish a skill" from the repository's `README.md`.
 

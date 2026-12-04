@@ -1,4 +1,5 @@
 import type { UIMatch } from 'react-router';
+import { shareImages } from 'virtual:blog-articles';
 
 import type { AppLanguage } from '../../languages';
 import type { PageMeta } from '../main/routeHandle';
@@ -6,19 +7,11 @@ import { blogPathOf, preloadBlogDocuments } from './articles';
 import { blogPageMeta } from './blogPageMeta';
 
 /**
- * Every image beside an article, as the build publishes it — `getting-started/cover.png`
- * (relative to `articles/`, as `blogPageMeta` names a share image) → its hashed URL.
- * URLs only (never inlined as data, which no link preview reads); the files are the
- * ones an article already imports, so nothing new is emitted.
+ * A share image's published URL — `getting-started/cover.png` (relative to `articles/`, as `blogPageMeta` names one)
+ * → its hashed URL, never inlined as data, which no link preview reads. Only the images the build's listed pages name
+ * (`virtual:blog-articles`), so a draft's never ship; `undefined` for any other.
  */
-const IMAGE_URLS: Record<string, string> = Object.fromEntries(
-    Object.entries(import.meta.glob<string>('./articles/**/*.{png,jpg,jpeg}', { eager: true, query: '?url&no-inline', import: 'default' })).map(
-        ([file, url]) => [file.slice('./articles/'.length), url],
-    ),
-);
-
-/** A share image's published URL — `undefined` for a file the build does not have (the plugin fails the build first). */
-export const blogImageUrl = (relative: string): string | undefined => IMAGE_URLS[relative];
+export const blogImageUrl = (relative: string): string | undefined => shareImages[relative];
 
 /**
  * **The Blog route's `handle.meta`** (`routes.tsx`) — `blogPageMeta` for the
