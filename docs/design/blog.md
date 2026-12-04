@@ -23,7 +23,12 @@ MDX format. Check same reference site for blog feature." The reference is the bo
 5. **English now, the format ready for translations:** the same file layout (`<path>.mdx`, later `<path>.he.mdx`
    beside it) and frontmatter rules; no i18n library yet. A translation file fails the build until a language ships,
    as in the boilerplate.
-6. **The MDX editor later.** Articles are files, written by hand or by an agent, with an author guide and an agent
+6. **A "Blog" item in the menu too**, beside "Publish a skill".
+7. **The GIF export article is published with this story** (`docs/articles/gif-export.md`, until now a draft for
+   later), as a blog article.
+8. **Merges:** the sub-tasks' branches merge into the story branch `feature/CVJ-65-blog` without a PR each; the user
+   merges the story's PR into `development`.
+9. **The MDX editor later.** Articles are files, written by hand or by an agent, with an author guide and an agent
    guide as articles.
 
 ## What is ported, and where it goes
@@ -66,6 +71,7 @@ found".
   to the template and its README.
 - **The blog's introduction** (`articles/index.mdx`) and **Writing an article**: the author guide and the agent guide
   (`writing-an-article/guide.mdx`, `agent-guide.mdx`), adapted from the boilerplate's.
+- **The GIF export article**, from `docs/articles/gif-export.md`, its images beside it.
 - A link to "Publish a skill" from the repository's `README.md`.
 
 ## Sub-tasks
@@ -77,7 +83,7 @@ found".
    `Conversation`, app pages; tests.
 5. **The head and static pages:** per-page title, description, share tags; `entry-server.tsx`, `prerender.mjs`,
    `404.html`, the dist checks; `pages.yml` builds static.
-6. **The content:** "Publish a skill", the blog's introduction, the guides, the README link.
+6. **The content:** "Publish a skill", the blog's introduction, the guides, the GIF export article, the README link.
 7. **The docs:** `ARCHITECTURE.md`, `docs/DESIGN.md` ("The site"), the example app's README.
 
 ## Later
@@ -85,4 +91,3 @@ found".
 - The MDX editor (dev-only, ~4,000 lines in the boilerplate).
 - Hebrew (react-i18next, the language switch, right to left), with the articles' `.he.mdx`.
 - Restyling the Player, Export GIF and Get the code pages in MUI.
-- The GIF export article (`docs/articles/gif-export.md`) as a blog article: waiting on the user (open decision 2).
