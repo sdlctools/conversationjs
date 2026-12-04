@@ -6,7 +6,7 @@ description: Publish your Claude Code skill on a landing page of its own, with a
 
 import templatePage from './publish-a-skill/template-page.png';
 
-A skill is easier to trust when you can watch it work. This page shows how to give yours a landing page of its own: what it does, a real conversation where Claude uses it, the `SKILL.md` itself, and a one-line install, published from your own GitHub account.
+A skill is easier to trust when you can watch it work. This page shows how to give yours a landing page of its own: what it does, a real conversation where Claude uses it, the `SKILL.md` itself, and a one-command install, published from your own GitHub account.
 
 <ArticleImage
     src={templatePage}
@@ -25,7 +25,7 @@ The page is a [GitHub template](https://github.com/sdlctools/skill-page-template
 | The hero     | Your skill's name and what it does, the install command with a copy button, and **the conversation playing** |
 | What it does | Up to three features, in your words                                                                          |
 | The skill    | Your `SKILL.md`, as a file, with Copy and Download                                                           |
-| Install      | The steps, and a prompt to try once it is installed                                                          |
+| Install      | The `npx` commands, how to install it by hand, and a prompt to try once it is installed                      |
 
 The conversation is the heart of it. Here is the template's example, a made-up session that uses its example skill, `release-notes`:
 
@@ -33,13 +33,31 @@ The conversation is the heart of it. Here is the template's example, a made-up s
 
 ## With your agent
 
-Make your copy ([Use this template](https://github.com/new?template_name=skill-page-template&template_owner=sdlctools)), open it in Claude Code, and say:
+**First, install the conversationjs skill**, once. It teaches Claude this page's recipe (and the rest of [For agents](/for-agents)):
+
+```sh
+npx skills add conversationjs.dev -g -a claude-code
+```
+
+The [`skills`](https://www.npmjs.com/package/skills) CLI (Node 22.20 or later) finds the skill on this site and installs it in `~/.claude/skills/conversationjs/`, for every project; it shows what it will install and asks before it does. Without `-g -a claude-code` it asks which agents and where. By hand, without Node:
+
+```sh
+mkdir -p ~/.claude/skills/conversationjs && curl -fsSL https://conversationjs.dev/skills/conversationjs/SKILL.md -o ~/.claude/skills/conversationjs/SKILL.md
+```
+
+**Then, in Claude Code, say:**
+
+```text
+Publish my skill <name or path> on a landing page, with the conversation where I used it.
+```
+
+Without the conversationjs skill, make your copy first ([Use this template](https://github.com/new?template_name=skill-page-template&template_owner=sdlctools)), open it in Claude Code, and say:
 
 ```text
 Set up this page for my skill <path to the skill>, with the conversation where I used it.
 ```
 
-The repository's `AGENTS.md` tells the agent the steps below. It asks you which conversation to use before it reads any, writes a masked copy, shows you what might be personal, fills `page.json` from your skill, and checks the page.
+Either way the agent follows the template's `AGENTS.md`, the steps below. It asks you which conversation to use before it reads any, writes a masked copy, shows you what might be personal, fills `page.json` from your skill, and checks the page.
 
 ## By hand
 
@@ -63,6 +81,28 @@ npx --yes -p @conversationjs/redact@0.1 conversationjs-redact ~/.claude/projects
 
 The template's workflow checks this too. Before every deploy it runs the redactor over the committed log again and **refuses to publish** if anything would still be masked or taken out.
 
+## How people install your skill
+
+The page installs your skill with the same [`skills`](https://www.npmjs.com/package/skills) CLI, from your repository: the workflow that publishes the page writes the repository's name into it. Its Install section shows, for Claude Code:
+
+```sh
+npx skills add <you>/<repository> -g -a claude-code
+```
+
+`-g` installs it for every project (in `~/.claude/skills/<name>/`), `-a claude-code` for Claude Code alone. Without them, as the page's top shows it,
+
+```sh
+npx skills add <you>/<repository>
+```
+
+asks which agents to install it for (Claude Code, Codex, Cursor and others), and whether for this project or all of them. Either way the CLI shows what it will install and asks before it does.
+
+It installs your whole `skill/` folder, every file in it, so a skill with scripts or references needs nothing more, and `npx skills update` brings later versions from your repository. The CLI sends anonymous usage data to [skills.sh](https://skills.sh), where public skills are listed; `DISABLE_TELEMETRY=1` turns it off.
+
+**By hand**, without Node: copy the repository's `skill/` folder to `~/.claude/skills/<name>/`, where `<name>` is the `name` in your `SKILL.md`. For a skill that is one `SKILL.md`, the page's Download button is enough. The page says this too.
+
+To install it another way (a plugin marketplace's `/plugin install`, say), set `install` in `page.json`.
+
 ## Your own domain
 
 The page uses relative addresses only, so it works under `<you>.github.io/<repository>/`, on a domain of its own, or on a subdomain. In the repository's **Settings → Pages → Custom domain**, enter the name, then at your DNS provider:
@@ -70,10 +110,10 @@ The page uses relative addresses only, so it works under `<you>.github.io/<repos
 - for a subdomain (`skills.example.com`), a `CNAME` record pointing to `<you>.github.io`;
 - for an apex domain (`example.com`), GitHub's `A` and `AAAA` records.
 
-Turn on **Enforce HTTPS** once the certificate is issued. The install command follows the page's own address, so it needs no change.
+Turn on **Enforce HTTPS** once the certificate is issued. The install command names the repository, not the page's address, so it needs no change.
 
 ## Make it yours
 
-The colours are at the top of the template's `assets/style.css` (`--primary`); the layout is `index.html`. The template's [README](https://github.com/sdlctools/skill-page-template#readme) lists every field of `page.json`, and how to install a skill with more files than `SKILL.md`.
+The colours are at the top of the template's `assets/style.css` (`--primary`); the layout is `index.html`. The template's [README](https://github.com/sdlctools/skill-page-template#readme) lists every field of `page.json`, and how to set install steps of your own.
 
 The conversation is played by [`@conversationjs/element`](https://www.npmjs.com/package/@conversationjs/element), the `<conversation-player>` Web Component. [Get the code](/code) writes the same for any page of your own.
