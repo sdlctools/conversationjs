@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bumpManifest, movePins, nextVersion, pinsIn, planBump, releaseLine, trackedTextFiles } from '../bump-version.mjs';
+import { bumpLockfile, bumpManifest, movePins, nextVersion, pinsIn, planBump, releaseLine, trackedTextFiles } from '../bump-version.mjs';
 import { PACKAGES, sharedVersion } from '../release.mjs';
 
 /*
@@ -11,6 +11,7 @@ import { PACKAGES, sharedVersion } from '../release.mjs';
 
 const ROOT = resolve(__dirname, '../..');
 const pin = (pkg: string, line: string) => `@conversationjs/${pkg}@${line}`;
+const cdn = (line: string) => `CDN_VERSION = ${"'"}${line}'`;
 const current = sharedVersion(PACKAGES.map((dir: string) => JSON.parse(readFileSync(`${ROOT}/packages/${dir}/package.json`, 'utf8'))));
 
 describe('the version bump', () => {
@@ -43,22 +44,47 @@ describe('the version bump', () => {
             `src="https://cdn.jsdelivr.net/npm/${pin('element', '0.1')}/+esm"`,
             `pinned: \`${pin('core', '0.1')}\`.`,
             `exact: ${pin('core', '0.1')}.3, ${pin('core', '0.10')}`,
-            `export const CDN_VERSION = '0.1';`,
+            `export const ${cdn('0.1')};`,
         ].join('\n');
         const moved = movePins(text, '0.1', '0.2');
         expect(moved).toContain(`npx -p ${pin('redact', '0.2')} conversationjs-redact`);
         expect(moved).toContain(`${pin('element', '0.2')}/+esm`);
         expect(moved).toContain(`\`${pin('core', '0.2')}\`.`);
         expect(moved).toContain(`exact: ${pin('core', '0.1')}.3, ${pin('core', '0.10')}`);
-        expect(moved).toContain(`CDN_VERSION = '0.2'`);
+        expect(moved).toContain(cdn('0.2'));
         expect(pinsIn(moved).filter((line) => line === '0.1')).toEqual([]);
     });
 
-    it('plans a patch on the six manifests alone, all on the next version', () => {
+    it('plans a patch on the six manifests and the lockfile alone, all on the next version', () => {
         const { next, changes } = planBump('patch');
         expect(next).toBe(nextVersion(current, 'patch'));
-        expect([...changes.keys()].sort()).toEqual(PACKAGES.map((dir: string) => `packages/${dir}/package.json`).sort());
-        expect(sharedVersion([...changes.values()].map((text) => JSON.parse(text)))).toBe(next);
+        const manifests = PACKAGES.map((dir: string) => `packages/${dir}/package.json`);
+        expect([...changes.keys()].sort()).toEqual([...manifests, 'package-lock.json'].sort());
+        expect(sharedVersion(manifests.map((path: string) => JSON.parse(changes.get(path)!)))).toBe(next);
+        const lock = JSON.parse(changes.get('package-lock.json')!);
+        for (const dir of PACKAGES) expect(lock.packages[`packages/${dir}`].version, dir).toBe(next);
+    });
+
+    it("moves only the lockfile's workspace versions and their dependencies, line for line", () => {
+        const text = readFileSync(`${ROOT}/package-lock.json`, 'utf8');
+        const bumped = bumpLockfile(text, current, '9.9.9', PACKAGES);
+        const changed = text.split('\n').filter((line, i) => line !== bumped.split('\n')[i]);
+        expect(changed.every((line) => line.includes(`"${current}"`))).toBe(true);
+        expect(changed.length).toBe(
+            PACKAGES.length + (text.match(new RegExp(`"@conversationjs/[a-z-]+": "${current.replace(/\./g, '\\.')}"`, 'g')) ?? []).length,
+        );
+        expect(() => bumpLockfile(text, '0.0.1', '0.0.2', PACKAGES)).toThrow(/has no 0\.0\.1/);
+    });
+
+    it('finds the lockfile on the packages’ version (npm ci would not notice it behind)', () => {
+        const lock = JSON.parse(readFileSync(`${ROOT}/package-lock.json`, 'utf8'));
+        for (const dir of PACKAGES) {
+            const entry = lock.packages[`packages/${dir}`];
+            expect(entry.version, dir).toBe(current);
+            for (const field of ['dependencies', 'peerDependencies'])
+                for (const [name, range] of Object.entries(entry[field] ?? {}))
+                    if (name.startsWith('@conversationjs/')) expect(range, `${dir} ${field} ${name}`).toBe(current);
+        }
     });
 
     it('plans a minor with every pin of the old line moved to the new one', () => {
@@ -69,7 +95,7 @@ describe('the version bump', () => {
                 pinsIn(text).filter((line) => line !== releaseLine(next)),
                 path,
             ).toEqual([]);
-        expect(changes.get('packages/element/src/code/index.ts')).toContain(`CDN_VERSION = '${releaseLine(next)}'`);
+        expect(changes.get('packages/element/src/code/index.ts')).toContain(cdn(releaseLine(next)));
     });
 
     it('finds every pin in the repository on the current release line', () => {

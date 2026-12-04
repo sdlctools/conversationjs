@@ -2,15 +2,16 @@
 /*
   The six packages' next version (docs/design/cut-release.md), run by .github/workflows/cut-release.yml and by hand:
 
-    node scripts/bump-version.mjs patch            # 0.1.3 → 0.1.4: the six package.json files
+    node scripts/bump-version.mjs patch            # 0.1.3 → 0.1.4: the six package.json files and the lockfile
     node scripts/bump-version.mjs minor            # 0.1.3 → 0.2.0: and every @conversationjs/<package>@0.1 pin
     node scripts/bump-version.mjs 0.2.0            # an exact version, higher than the current one
     node scripts/bump-version.mjs patch --next     # only print the next version
     node scripts/bump-version.mjs patch --dry-run  # say what would change, change nothing
 
   It writes the version and the packages' dependencies (and peers) on each other, as text, so the files keep their
-  layout. On a new release line (major.minor) it also moves the pins of the old line in every file git tracks, and the
-  element's CDN_VERSION. The lockfile is npm's: run `npm install --package-lock-only` after it.
+  layout: the six package.json files, and the same lines in package-lock.json (npm itself would rewrite the whole
+  lockfile in its own indentation; `npm ci` then checks that the two agree). On a new release line (major.minor) it
+  also moves the pins of the old line in every file git tracks, and the element's CDN_VERSION.
 */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -47,6 +48,27 @@ export const bumpManifest = (text, from, to) =>
         .replace(new RegExp(`("version":\\s*)"${escape(from)}"`), `$1"${to}"`)
         .replace(new RegExp(`("@conversationjs/[a-z-]+":\\s*)"${escape(from)}"`, 'g'), `$1"${to}"`);
 
+/**
+ * The lockfile's text with the workspace packages' versions, and every @conversationjs/* dependency on them, moved from
+ * `from` to `to`: only those lines, checked against the parsed result.
+ */
+export const bumpLockfile = (text, from, to, dirs) => {
+    let out = text;
+    for (const dir of dirs) {
+        const key = `"packages/${dir}": {`;
+        const start = out.indexOf(key);
+        const version = `"version": "${from}"`;
+        const at = start < 0 ? -1 : out.indexOf(version, start);
+        const between = at < 0 ? '' : out.slice(start + key.length, at);
+        if (start < 0 || at < 0 || /"(packages|node_modules)\//.test(between)) throw new Error(`package-lock.json has no ${from} for packages/${dir}.`);
+        out = `${out.slice(0, at)}"version": "${to}"${out.slice(at + version.length)}`;
+    }
+    out = out.replace(new RegExp(`("@conversationjs/[a-z-]+":\\s*)"${escape(from)}"`, 'g'), `$1"${to}"`);
+    const lock = JSON.parse(out);
+    for (const dir of dirs) if (lock.packages?.[`packages/${dir}`]?.version !== to) throw new Error(`package-lock.json: packages/${dir} isn't ${to}.`);
+    return out;
+};
+
 /** The pins of release line `line` in a text: `@conversationjs/<package>@0.1`, not `@0.1.3`. */
 export const pinPattern = (line) => new RegExp(`(@conversationjs/[a-z-]+@)${escape(line)}(?!\\.?\\d)`, 'g');
 
@@ -74,6 +96,7 @@ export const planBump = (bump) => {
     const current = sharedVersion(manifestPaths.map((path) => JSON.parse(read(path))));
     const next = nextVersion(current, bump);
     const changes = new Map(manifestPaths.map((path) => [path, bumpManifest(read(path), current, next)]));
+    changes.set('package-lock.json', bumpLockfile(read('package-lock.json'), current, next, PACKAGES));
     const [fromLine, toLine] = [releaseLine(current), releaseLine(next)];
     if (fromLine !== toLine) {
         for (const path of trackedTextFiles()) {
@@ -96,7 +119,6 @@ const main = () => {
         console.log(`  ${path}`);
         if (!args.includes('--dry-run')) writeFileSync(`${ROOT}/${path}`, text);
     }
-    if (!args.includes('--dry-run')) console.log('Now: npm install --package-lock-only');
 };
 
 if (import.meta.url === `file://${process.argv[1]}`) {

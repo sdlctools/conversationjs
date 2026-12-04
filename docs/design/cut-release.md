@@ -26,13 +26,15 @@ adapted to npm packages.
 - **`scripts/bump-version.mjs <patch|minor|major|X.Y.Z>`**, the one implementation, run by the action and runnable by
   hand. It reads the shared version (`sharedVersion` from `scripts/release.mjs`: all six agree, and their dependencies
   and peers on each other name it exactly), computes the next, and writes it into the six `package.json` files, as
-  text, so their layout stays. On a new release line it rewrites `@conversationjs/<package>@<old line>` in every file
-  git tracks, and `CDN_VERSION`. `--next` only prints the next version; `--dry-run` says what it would change. The
-  lockfile is npm's to write: `npm install --package-lock-only` after it.
+  text, so their layout stays, and the same lines of `package-lock.json`. On a new release line it rewrites
+  `@conversationjs/<package>@<old line>` in every file git tracks, and `CDN_VERSION`. `--next` only prints the next version; `--dry-run` says what it would change. Not
+  `npm install --package-lock-only`: npm 11.19 rewrites the whole lockfile in its own indentation (9,000 lines for an
+  11-line bump), and `npm ci` doesn't notice a lockfile whose workspace versions are behind, so a test holds the
+  lockfile to the manifests instead.
 - **The version comes from `package.json` on `development`**, not from the tags: the packages are what is published,
   and `release.mjs` already holds them to one version. The action refuses a version whose branch or tag exists.
 - **`.github/workflows/cut-release.yml`**, started by hand (Actions → Cut release): the bump level, then the branch,
-  the bump, the lockfile, one commit (`Release <version>: the version`), a push and the draft PR, with a summary.
+  the bump, one commit (`Release <version>: the version`), a push and the draft PR, with a summary.
 - **CI on the draft PR.** A PR opened with the workflow's own token starts no workflows (GitHub's rule against
   loops), so CI also runs on `ready_for_review`: marking the draft ready runs the checks. A fix PR into the release
   branch runs them as any PR does.
