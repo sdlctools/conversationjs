@@ -1,0 +1,46 @@
+name: Site
+
+# On every push to main: builds the example app (Player, Export GIF, Get the code) against the built packages and
+# deploys it to GitHub Pages, at https://conversationjs.dev. The custom domain is the repository's Pages setting
+# (Settings → Pages), not a file in the build: a Pages site deployed by Actions ignores a CNAME file.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Build the packages, then the site against them
+        run: npm run build && npm run build:example
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: examples/react-demo/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write # publish the site
+      id-token: write # prove the deployment comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

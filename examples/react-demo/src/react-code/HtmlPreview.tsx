@@ -26,15 +26,14 @@ const EVENTS = ['timeupdate', 'play', 'pause', 'loadeddata', 'ended', 'error'] a
 
 export interface HtmlPreviewProps {
     html: string;
+    /** The page's files; new ones (by identity) run the markup again with them. */
     files: VirtualFiles;
-    /** Bump it when the files change, to run the markup again with them. */
-    filesRevision?: number;
     bridge?: PreviewBridge;
     /** How long to wait after the last change (ms); the first run doesn't wait. */
     delay?: number;
 }
 
-export const HtmlPreview = ({ html, files, filesRevision = 0, bridge, delay = 300 }: HtmlPreviewProps) => {
+export const HtmlPreview = ({ html, files, bridge, delay = 300 }: HtmlPreviewProps) => {
     const host = useRef<HTMLDivElement>(null);
     const first = useRef(true);
     /** Unhooks the player now shown from the sidebar: when the next markup replaces it, or the preview goes. */
@@ -67,7 +66,7 @@ export const HtmlPreview = ({ html, files, filesRevision = 0, bridge, delay = 30
         }
         const timer = setTimeout(run, delay);
         return () => clearTimeout(timer);
-    }, [html, files, filesRevision, bridge, delay]);
+    }, [html, files, bridge, delay]);
 
     // Gone: let the sidebar know.
     useEffect(() => () => detach.current(), []);

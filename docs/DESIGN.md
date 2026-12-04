@@ -162,6 +162,23 @@ Still open:
 2. **Name and trademark.** The packages describe themselves as replaying _Claude Code_ logs, which is fine, but don't
    put "Claude" in a package name without checking Anthropic's brand guidelines.
 
+## The site
+
+[conversationjs.dev](https://conversationjs.dev) is the example app (Player, Export GIF, Get the code), deployed to
+GitHub Pages by `.github/workflows/pages.yml` on every push to `main`: `npm run build`, then `npm run build:example`
+(against the built packages, as a user would get them). It is static: the pages are chosen by the URL's hash, the sample
+log ships with it, and a production build never reads sessions (`npm run dev:sessions` is the dev server's).
+
+- **The domain** is the repository's Pages setting (Settings → Pages → Custom domain); a site deployed by Actions
+  ignores a `CNAME` file. Its DNS (Cloudflare) must point the apex at GitHub Pages (A `185.199.108.153` to
+  `.111.153`, AAAA `2606:50c0:8000::153` to `8003::153`) and `www` at `sdlctools.github.io`, unproxied (DNS only), so
+  GitHub can issue the HTTPS certificate. `.dev` is HTTPS-only in every browser (HSTS preload): the site answers once that certificate
+  exists.
+- **Verify the domain** for the `sdlctools` organisation (organisation Settings → Pages → Add a domain: a TXT record),
+  so no other GitHub Pages site can claim it.
+- **A static host answers an unknown path with 404,** where Vite's dev server answers with the app's HTML. That is how
+  the site found the code page's preview fetching its log's placeholder path before reading the page's own.
+
 ## Ideas not built yet
 
 - A **web component** (`<claude-transcript src="…">`) or a vanilla `mount(element, source)`, for pages without React,
