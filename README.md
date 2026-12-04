@@ -5,6 +5,9 @@ still being written, and it plays in the browser the way Claude Code drew it. Th
 whimsical verb runs while the agent works, its words stream in, and each tool call blinks until its result lands. The
 turn ends on "✻ Churned for 54s".
 
+**Try it at [conversationjs.dev](https://conversationjs.dev):** the player, a GIF export and the code to embed a session
+in HTML, React, Vue, Angular or Svelte. Everything runs in your browser; a log you open there is never uploaded.
+
 Inspired by [agent-log-gif](https://github.com/ysamlan/agent-log-gif), which renders session logs to GIFs. This library
 does the same thing live, in the DOM, and can follow a log as it grows.
 
