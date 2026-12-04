@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
@@ -11,7 +12,9 @@ import { isAppPagePath, readArticleFiles, splitFrontmatter } from '../src/lib/ar
  * - `for-agents.md`: the page as Markdown (its title and summary, then its text);
  * - `skills/conversationjs/SKILL.md`: the same recipes as a Claude Code skill (its own front matter, the page's text
  *   less what only the page says: where to find the Markdown, how to install the skill);
- * - `llms.txt`: the site's entry point for agents (llmstxt.org): what conversationjs is, then links.
+ * - `llms.txt`: the site's entry point for agents (llmstxt.org): what conversationjs is, then links;
+ * - `.well-known/agent-skills/index.json`: the skill in the Agent Skills discovery index (schema 0.2.0), so
+ *   `npx skills add conversationjs.dev` finds it: its name, description, address and sha256.
  *
  * Emitted by a build, served by the dev server. With the site's address (`VITE_SITE_URL`), every link is absolute:
  * these files are read on their own, away from the site.
@@ -22,6 +25,10 @@ export const SKILL_NAME = 'conversationjs';
 /** When the skill applies: what Claude reads to decide whether to load it. */
 export const SKILL_DESCRIPTION =
     "Shows, shares, publishes or measures Claude Code sessions with conversationjs: a session player on a web page (plain HTML or any framework), a landing page for the user's skill with a recorded conversation, a session log with its secrets masked, a GIF of a session, what a session cost, a running session followed live, and finding the right session's log. Use when the user asks for any of these.";
+
+/** The Agent Skills discovery index's schema, and where the index lives (the `skills` CLI reads it there). */
+export const SKILLS_INDEX_SCHEMA = 'https://schemas.agentskills.io/discovery/0.2.0/schema.json';
+export const SKILLS_INDEX = '.well-known/agent-skills/index.json';
 
 /** The page's paragraph that points to the other forms, and its section on installing the skill: the page's alone. */
 const PAGE_ONLY_PARAGRAPH = /^The same text is available as Markdown.*\n\n/m;
@@ -51,7 +58,7 @@ export type AgentFilesInput = {
     root: string | undefined;
 };
 
-/** **The three files**, by name under the site's root. Pure. */
+/** **The files**, by name under the site's root. Pure. */
 export const agentFiles = ({ page, pages, root }: AgentFilesInput): Record<string, string> => {
     const { yaml, body } = splitFrontmatter(page);
     const field = (key: string) =>
@@ -100,7 +107,25 @@ export const agentFiles = ({ page, pages, root }: AgentFilesInput): Record<strin
         '- [The repository](https://github.com/sdlctools/conversationjs): the source, and AGENTS.md for agents working on it',
         '',
     ].join('\n');
-    return { 'for-agents.md': markdown, [`skills/${SKILL_NAME}/SKILL.md`]: skill, 'llms.txt': llms };
+    // The skill's address relative to the index, so it holds under any base; its digest, of the bytes served.
+    const index = {
+        $schema: SKILLS_INDEX_SCHEMA,
+        skills: [
+            {
+                name: SKILL_NAME,
+                type: 'skill-md',
+                description: SKILL_DESCRIPTION,
+                url: `../../skills/${SKILL_NAME}/SKILL.md`,
+                digest: `sha256:${createHash('sha256').update(skill, 'utf8').digest('hex')}`,
+            },
+        ],
+    };
+    return {
+        'for-agents.md': markdown,
+        [`skills/${SKILL_NAME}/SKILL.md`]: skill,
+        'llms.txt': llms,
+        [SKILLS_INDEX]: `${JSON.stringify(index, null, 4)}\n`,
+    };
 };
 
 /** The blog's published articles, as `llms.txt` lists them. */
@@ -116,14 +141,18 @@ export function agentFilesPlugin({ articlesDir, siteUrl, base = '/' }: { article
             pages: publishedArticles(articlesDir),
             root: siteRootFrom(siteUrl, base),
         });
-    const TYPES: Record<string, string> = { '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
+    const TYPES: Record<string, string> = {
+        '.md': 'text/markdown; charset=utf-8',
+        '.txt': 'text/plain; charset=utf-8',
+        '.json': 'application/json; charset=utf-8',
+    };
     let serverBuild = false;
     return {
         name: 'agent-files',
         configResolved(config) {
             serverBuild = Boolean(config.build.ssr);
         },
-        // A build: the three files beside the site's own (not in the server bundle the static build renders with).
+        // A build: the files beside the site's own (not in the server bundle the static build renders with).
         generateBundle() {
             if (serverBuild) return;
             for (const [fileName, source] of Object.entries(files())) this.emitFile({ type: 'asset', fileName, source });

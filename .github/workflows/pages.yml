@@ -38,6 +38,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: examples/react-demo/dist
+          # /.well-known/agent-skills/index.json: `npx skills add conversationjs.dev` reads it
+          include-hidden-files: true
 
   deploy:
     needs: build

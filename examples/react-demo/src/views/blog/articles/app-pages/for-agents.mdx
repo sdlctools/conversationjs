@@ -147,6 +147,14 @@ A page on the user's machine shows a session while Claude Code is still writing 
 These recipes are also a Claude Code skill, `conversationjs`, so Claude uses them when a user asks for any of the above. Install it for the user, with their go-ahead:
 
 ```sh
+npx --yes skills add conversationjs.dev -g -a claude-code -y
+```
+
+The [`skills`](https://www.npmjs.com/package/skills) CLI (Node 22.20 or later) finds the skill in the site's index (`/.well-known/agent-skills/index.json`), checks its digest, and installs it in `~/.claude/skills/conversationjs/`, for every project: `-g` for all projects, `-a claude-code` for Claude Code alone, `-y` with no questions. A user installing it in their own terminal can run `npx skills add conversationjs.dev`, which asks which agents and where. The CLI sends anonymous usage data to skills.sh; `DISABLE_TELEMETRY=1` turns that off.
+
+By hand, without Node:
+
+```sh
 mkdir -p ~/.claude/skills/conversationjs && curl -fsSL https://conversationjs.dev/skills/conversationjs/SKILL.md -o ~/.claude/skills/conversationjs/SKILL.md
 ```
 
