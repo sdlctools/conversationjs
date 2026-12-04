@@ -30,6 +30,7 @@ const pathsIn = (folder: string) => blogFolderContents(folder).articles.map((a) 
 const GUIDE = 'writing-an-article/guide';
 const AGENT_GUIDE = 'writing-an-article/agent-guide';
 const DRAFT = 'writing-an-article/a-draft';
+const GIF_EXPORT = 'inside-conversationjs/gif-export';
 
 describe("the blog's registry", () => {
     it('names each article and each folder once, with no overlap', () => {
@@ -67,6 +68,13 @@ describe("the blog's registry", () => {
     it('reads titles, dates and tags from frontmatter', () => {
         expect(BLOG_ROOT?.title).toEqual({ en: 'Blog' });
         expect(BLOG_FOLDERS.find((f) => f.path === 'writing-an-article')?.title).toEqual({ en: 'Writing an article' });
+        expect(BLOG_ARTICLES.find((a) => a.path === GIF_EXPORT)).toMatchObject({
+            title: { en: 'From a Claude Code session to a GIF' },
+            tags: ['export', 'gif', 'rendering', 'unicode', 'arabic'],
+            // Relative to `articles/`.
+            image: { en: 'inside-conversationjs/gif-export/cover.png' },
+            imageAlt: { en: expect.stringMatching(/^The title, From a Claude Code session to a GIF/) },
+        });
         expect(BLOG_ARTICLES.find((a) => a.path === GUIDE)).toMatchObject({
             title: { en: 'The author guide' },
             date: '2026-12-04',
@@ -88,12 +96,17 @@ describe("the blog's registry", () => {
 
 describe("the blog's tree", () => {
     it("lists a folder's contents one level down, in order", () => {
-        expect(blogFolderContents('').folders.map((f) => f.path)).toEqual(['writing-an-article']);
+        // Folders by their `order`: Inside conversationjs (20), then Writing an article (90).
+        expect(blogFolderContents('').folders.map((f) => f.path)).toEqual(['inside-conversationjs', 'writing-an-article']);
         expect(pathsIn('')).toEqual([]);
+        expect(pathsIn('inside-conversationjs')).toEqual([GIF_EXPORT]);
         // Pinned by `order`: the guide (10), the agent guide (20), the draft (30).
         expect(pathsIn('writing-an-article')).toEqual([GUIDE, AGENT_GUIDE, DRAFT]);
         expect(blogArticleCount('writing-an-article')).toBe(3);
-        expect(blogArticlesInTreeOrder()).toEqual([...blogFolderContents('writing-an-article').articles]);
+        expect(blogArticlesInTreeOrder()).toEqual([
+            ...blogFolderContents('inside-conversationjs').articles,
+            ...blogFolderContents('writing-an-article').articles,
+        ]);
     });
 
     it('puts pinned articles first, then dated newest first, then by title', () => {

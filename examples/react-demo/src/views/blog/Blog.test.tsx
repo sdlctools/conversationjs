@@ -56,7 +56,7 @@ describe("the blog's index", () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Blog' })).toBeInTheDocument();
         expect(await screen.findByText(/Articles about conversationjs and about publishing Claude Code sessions/)).toBeInTheDocument();
         const folders = within(screen.getByTestId('blog-folders')).getAllByRole('link');
-        expect(folders.map((c) => c.getAttribute('href'))).toEqual(['/blog/writing-an-article']);
+        expect(folders.map((c) => c.getAttribute('href'))).toEqual(['/blog/inside-conversationjs', '/blog/writing-an-article']);
         expect(screen.getByRole('link', { name: 'Open Writing an article' })).toHaveAttribute('href', '/blog/writing-an-article');
     });
 
