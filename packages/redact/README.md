@@ -7,6 +7,7 @@ redaction, so the server doesn't use it. The design is in `docs/design/redaction
 
 ```sh
 npx conversationjs-redact session.jsonl -o session.redacted.jsonl
+npx conversationjs-redact session.jsonl -o public.jsonl --viewable-only --drop thinking   # to publish
 npx conversationjs-redact session.jsonl --mask 'Project Falcon' --mask 'acme-\d+' > shared.jsonl
 cat session.jsonl | npx conversationjs-redact - > shared.jsonl
 npx conversationjs-redact --rules       # what it looks for
@@ -20,6 +21,32 @@ Redacted 4651 lines:
   secret-assignment       2 matches, 1 value
 Masking is best effort: read the result before you share it.
 ```
+
+## For a log you publish: `--viewable-only` and `--drop thinking`
+
+A session log holds much more than the conversation: your account and organisation ids (`session-owner`), the raw API
+requests, backups of the files Claude edited, attachments. Masking secrets leaves all of that in.
+
+- **`--viewable-only`** keeps only the records and fields the player and its stats read. The conversation plays
+  exactly as before (the same lines, timings and stats, checked on 1,214 real logs), and a log is typically a quarter
+  of its size. Images keep their place, not their data. Where a dropped record held the session's first or last
+  moment, a record with only that time stands in for it (`{"type":"system","timestamp":…,"subtype":"redacted"}`).
+- **`--drop thinking`** empties the assistant's thinking blocks. They stay in place, without their text or
+  signature. The player hides thinking unless `show-thinking` is on.
+
+The summary says what they took out:
+
+```
+Took out:
+  2210 attachment records
+   412 api-request records
+     1 session-owner records
+    52 thinking blocks
+Redacted 1874 lines: …
+```
+
+A custom tool presenter in the player sees only the fields the built-in ones read. Running the command again on its
+own output changes nothing.
 
 ## What it finds
 
@@ -54,11 +81,15 @@ Platform-neutral, with no Node APIs and no dependencies, so a web page can redac
 ```ts
 import { createRedactor, redactLog } from '@conversationjs/redact';
 
-const { log, summary } = redactLog(text, { masks: ['Project Falcon'] });
+const { log, summary, removed } = redactLog(text, { masks: ['Project Falcon'], viewableOnly: true, drop: ['thinking'] });
 
-const redactor = createRedactor(); // line by line, for a stream
-const safe = redactor.line(line);
+const redactor = createRedactor({ viewableOnly: true }); // line by line, for a stream
+const safe = redactor.line(line); // '' when the record is dropped: leave it out
+const last = redactor.end(); // at the end: a last line to write, or ''
 redactor.summary(); // [{ rule: 'github-token', matches: 3, values: 2 }]
+redactor.removed(); // [{ what: 'session-owner records', count: 1 }, { what: 'thinking blocks', count: 52 }]
 ```
+
+`VIEWABLE_RECORDS` lists the record types `viewableOnly` keeps, and their fields.
 
 `SECRET_RULES` holds the built-in rules. Pass `rules` to use your own set.

@@ -67,6 +67,28 @@ describe('conversationjs-redact', () => {
         expect((await call([])).code).toBe(2);
     });
 
+    it('keeps only what the player reads, and empties thinking, with --viewable-only --drop thinking', async () => {
+        const log = [
+            { type: 'session-owner', accountUuid: 'acc-1', timestamp: '2026-11-20T09:00:00.000Z' },
+            { type: 'user', uuid: 'u1', requestId: 'r1', timestamp: '2026-11-20T09:01:00.000Z', message: { role: 'user', content: 'hi' } },
+            { type: 'assistant', uuid: 'a1', message: { id: 'm1', content: [{ type: 'thinking', thinking: 'plan', signature: 's' }] } },
+            { type: 'last-prompt', timestamp: '2026-11-20T09:05:00.000Z' },
+        ]
+            .map((record) => JSON.stringify(record))
+            .join('\n');
+        const result = await call(['-', '--viewable-only', '--drop', 'thinking'], log);
+        expect(result.code).toBe(0);
+        const lines = result.stdout.trimEnd().split('\n');
+        expect(lines).toEqual([
+            JSON.stringify({ type: 'system', timestamp: '2026-11-20T09:00:00.000Z', subtype: 'redacted' }),
+            JSON.stringify({ type: 'user', uuid: 'u1', timestamp: '2026-11-20T09:01:00.000Z', message: { role: 'user', content: 'hi' } }),
+            JSON.stringify({ type: 'assistant', uuid: 'a1', message: { id: 'm1', content: [{ type: 'thinking', thinking: '' }] } }),
+            JSON.stringify({ type: 'system', timestamp: '2026-11-20T09:05:00.000Z', subtype: 'redacted' }),
+        ]);
+        expect(result.stderr).toMatch(/^Took out:\n {2}1 session-owner records\n {2}1 last-prompt records\n {2}1 thinking blocks\nRedacted 4 lines/);
+        expect((await call(['-', '--drop', 'images'], log)).stderr).toMatch(/--drop takes thinking \(got images\)/);
+    });
+
     it('lists its rules', async () => {
         const result = await call(['--rules']);
         expect(result.code).toBe(0);

@@ -141,7 +141,15 @@ How it works:
 - **The library:** `createRedactor({ viewableOnly: true, drop: ['thinking'] })`. `line()` still returns a string;
   a record the options drop comes back as `''`, which the command and `redactLog` leave out. `removed()` counts what
   was dropped, per record type, and the thinking blocks emptied, and the command's summary prints it.
+- **The session's time span stays.** A dropped record's time can be the session's first or last moment, which the stats'
+  wall clock and a last turn's end read. Such a record leaves a stub with only its time,
+  `{"type":"system","timestamp":…,"subtype":"redacted"}`: at once when it is earlier than anything written, and at the
+  end (`end()` on the redactor) for the latest. A log gains a stub or two at most.
 - **Filtering runs before masking,** so the rules scan less.
+- **What the real logs showed** (1,214 logs, 2,417 MB down to 647 MB): every final frame was the same from the start. The
+  rest came from the session's time span (hence the stubs) and from two flaws in core that the filter exposed: a turn
+  ended by its last message took the time of whatever record came next, and a session log whose first record carried
+  `session_id` was read as stream-json. Both fixed in core.
 
 ## Cards
 
