@@ -1,15 +1,18 @@
 import * as React from 'react';
 import * as JsxRuntime from 'react/jsx-runtime';
 import * as Conversation from '@conversationjs/react';
+import * as ElementClass from '@conversationjs/element/class';
 import { transform } from 'sucrase';
 import type { ComponentType } from 'react';
 import type { PreviewBridge } from './bridge';
+import { definePagePlayer, PagePlayer } from './pagePlayer';
 
 /*
   Runs the React code page's code in this page (docs/design/react-code.md, "The preview"). The code is compiled by
   sucrase (types stripped, JSX to calls, imports to require), then evaluated with a `require` that knows only a fixed
-  table: React, @conversationjs/react (this page's own copy), its stylesheet, and the logs the page holds. It runs only
-  what the editor holds: nothing here reads code from the page's URL or from anywhere else.
+  table: React, @conversationjs/react (this page's own copy), its stylesheet, @conversationjs/element (the page's own
+  <conversation-player>, pagePlayer.ts, for the React 19 code), and the logs the page holds. It runs only what the
+  editor holds: nothing here reads code from the page's URL or from anywhere else.
 */
 
 export interface CodeError {
@@ -64,7 +67,14 @@ export class VirtualFiles {
     }
 }
 
-const IMPORTABLE = ['react', '@conversationjs/react', '@conversationjs/react/styles.css', 'a log, as …/<file>.jsonl?raw'];
+const IMPORTABLE = [
+    'react',
+    '@conversationjs/react',
+    '@conversationjs/react/styles.css',
+    '@conversationjs/element/react',
+    '@conversationjs/element',
+    'a log, as …/<file>.jsonl?raw',
+];
 
 const asModule = (exports: object) => ({ __esModule: true, ...exports });
 
@@ -103,6 +113,9 @@ function modules(files: VirtualFiles, bridge?: PreviewBridge): Record<string, ob
         '@conversationjs/react': asModule({ ...Conversation, fromUrl, ...(bridge && reporting(bridge)) }),
         // The page has the stylesheet already.
         '@conversationjs/react/styles.css': asModule({}),
+        // The page's element, already registered: importing it defines nothing more.
+        '@conversationjs/element': asModule(ElementClass),
+        '@conversationjs/element/react': asModule(ElementClass),
     };
 }
 
@@ -114,6 +127,10 @@ export type Evaluated = { ok: true; Component: ComponentType } | { ok: false; er
  */
 export function evaluate(js: string, files: VirtualFiles, bridge?: PreviewBridge): Evaluated {
     const table = modules(files, bridge);
+    // A <conversation-player> the code renders is the page's: it reads these files and reports to this bridge.
+    definePagePlayer();
+    PagePlayer.files = files;
+    PagePlayer.bridge = bridge ?? null;
     const require = (specifier: string): object => {
         const known = table[specifier];
         if (known) return known;
