@@ -22,6 +22,15 @@ describe('blogRouteMeta', () => {
         });
     });
 
+    it("gives an article's share image as its published file's URL", () => {
+        expect(blogRouteMeta(at('/blog/inside-conversationjs/gif-export'), 'en')).toMatchObject({
+            title: 'From a Claude Code session to a GIF',
+            image: blogImageUrl('inside-conversationjs/gif-export/cover.png'),
+            imageAlt: expect.stringMatching(/^The title/),
+        });
+        expect(blogImageUrl('inside-conversationjs/gif-export/cover.png')).toMatch(/cover.*\.png/);
+    });
+
     it("gives an image beside an article its published file's URL", () => {
         expect(blogImageUrl('writing-an-article/the-player.png')).toMatch(/the-player.*\.png/);
         expect(blogImageUrl('nowhere/x.png')).toBeUndefined();

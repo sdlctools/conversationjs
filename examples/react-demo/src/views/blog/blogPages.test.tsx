@@ -54,7 +54,9 @@ describe("the blog's pages, whole", () => {
         ['/blog/writing-an-article/guide', 'The author guide', '1. The file'],
         ['/blog/writing-an-article/agent-guide', 'Writing articles: a playbook for coding agents', '1. Files and addresses'],
         ['/blog/writing-an-article/a-draft', 'A draft', 'Not in the build'],
-        ['/publish-a-skill', 'Publish a skill', undefined],
+        ['/blog/inside-conversationjs', 'Inside conversationjs', undefined],
+        ['/blog/inside-conversationjs/gif-export', 'From a Claude Code session to a GIF', 'Why a GIF'],
+        ['/publish-a-skill', 'Publish a skill', 'What you get'],
     ] as const)(
         "%s has one h1, “%s”, an outline with no skipped level, and passes axe's page rules",
         async (path, h1, firstSection) => {

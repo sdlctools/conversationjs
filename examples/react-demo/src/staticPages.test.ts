@@ -12,7 +12,14 @@ describe('staticPagePaths', () => {
         const paths = staticPagePaths();
         expect(paths.slice(0, 4)).toEqual(['/', '/export', '/code', '/publish-a-skill']);
         expect(paths).toEqual(
-            expect.arrayContaining(['/blog', '/blog/writing-an-article', '/blog/writing-an-article/guide', '/blog/writing-an-article/agent-guide']),
+            expect.arrayContaining([
+                '/blog',
+                '/blog/writing-an-article',
+                '/blog/writing-an-article/guide',
+                '/blog/writing-an-article/agent-guide',
+                '/blog/inside-conversationjs',
+                '/blog/inside-conversationjs/gif-export',
+            ]),
         );
         expect(new Set(paths).size).toBe(paths.length);
         expect(STATIC_PAGE_SOURCES.length).toBeGreaterThanOrEqual(2);
