@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 export const PACKAGES = ['core', 'export', 'element', 'react', 'server', 'redact'];
 const SCOPE = '@conversationjs/';
 const REGISTRY = 'https://registry.npmjs.org';
+const LISTING_WAIT_MS = 15 * 60_000;
 
 const dryRun = process.argv.includes('--dry-run');
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: 'inherit' });
@@ -44,7 +45,9 @@ export const sharedVersion = (manifests) => {
 
 /** Whether `name@version` is on npm (published; a staged or never-published version isn't). */
 const isPublished = async (name, version) => {
-    const res = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}/${version}`, { headers: { accept: 'application/json' } });
+    const res = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}/${version}`, {
+        headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+    });
     if (res.status === 404) return false;
     if (!res.ok) throw new Error(`${REGISTRY} answered ${res.status} for ${name}@${version}`);
     return true;
@@ -65,9 +68,16 @@ const main = async () => {
     }
     if (dryRun) return;
 
-    const missing = [];
-    for (const { name } of manifests) if (!(await isPublished(name, version))) missing.push(name);
-    if (missing.length) throw new Error(`Not on npm yet at ${version}: ${missing.join(', ')}. No tag.`);
+    // npm lists a new version a minute or two after the upload ("being processed"): wait for all six before tagging.
+    let missing = manifests.map((m) => m.name);
+    for (const deadline = Date.now() + LISTING_WAIT_MS; ;) {
+        const listed = await Promise.all(missing.map((name) => isPublished(name, version)));
+        missing = missing.filter((_, i) => !listed[i]);
+        if (!missing.length || Date.now() > deadline) break;
+        console.log(`Waiting for npm to list ${missing.join(', ')} at ${version}…`);
+        await new Promise((resolve) => setTimeout(resolve, 15_000));
+    }
+    if (missing.length) throw new Error(`Not on npm yet at ${version}: ${missing.join(', ')}. No tag; run the workflow again later.`);
 
     const tag = `v${version}`;
     const existing = execFileSync('git', ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`], { encoding: 'utf8' });

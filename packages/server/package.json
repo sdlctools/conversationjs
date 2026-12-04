@@ -1,6 +1,6 @@
 {
     "name": "@conversationjs/server",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "description": "Serve Claude Code session logs to the browser, live: the session list with each session's state, and any session streamed as it is written. Node; pairs with @conversationjs/core and @conversationjs/react.",
     "keywords": [
         "claude",
@@ -51,7 +51,7 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@conversationjs/core": "0.1.1",
+        "@conversationjs/core": "0.1.2",
         "ws": "^8.23.1"
     },
     "publishConfig": {

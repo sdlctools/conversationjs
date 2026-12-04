@@ -10,5 +10,5 @@ export default defineConfig({
     clean: true,
     // "type": "module": plain .js, as the exports map says.
     fixedExtension: false,
-    external: [/^node:/, '@conversationjs/core', 'ws'],
+    deps: { neverBundle: [/^node:/, '@conversationjs/core', 'ws'] },
 });
