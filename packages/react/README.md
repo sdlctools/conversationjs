@@ -21,6 +21,11 @@ export const Hero = () => {
 Everything from `@conversationjs/core` is re-exported (`fromUrl`, `fromEventSource`, `fromFileHandle`,
 `scriptToJsonl`…), so one import is enough.
 
+`useGifExport()` records a session as an animated GIF with
+[`@conversationjs/export`](https://www.npmjs.com/package/@conversationjs/export), an optional peer: install it only if
+you use the hook. The hook loads it on demand. With it installed, Vite needs `worker: { format: 'es' }` (see that
+package's README).
+
 ## `useTranscriptPlayer(source, options)`
 
 The hook drives a `Player` with `requestAnimationFrame` and re-renders only when what is on screen changes.
