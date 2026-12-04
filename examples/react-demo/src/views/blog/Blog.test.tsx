@@ -201,7 +201,7 @@ describe("the blog's one route, in the site", () => {
     it('serves a folder, an article and an old address from the same splat, the menu marking the blog', async () => {
         const { router } = renderApp('/blog/writing-an-article');
         expect(await screen.findByTestId('blog-index', {}, { timeout: 10_000 })).toBeInTheDocument();
-        expect(within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
+        expect(within(screen.getByRole('banner')).getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
         await router.navigate(GUIDE);
         expect(await screen.findByRole('heading', { level: 1, name: 'The author guide' })).toBeInTheDocument();
         await router.navigate('/blog/writing-an-article/draft?x=1#top');

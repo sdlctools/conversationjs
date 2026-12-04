@@ -40,7 +40,7 @@ const renderAt = (entry: string) => {
 };
 
 describe('the site shell', () => {
-    it('has the five menu items, each a path, the current one marked', async () => {
+    it('has the four menu items, each a path, the current one marked, and the blog top right', async () => {
         renderAt('/');
         const menu = await screen.findByRole('navigation', { name: 'Site' });
         const links = within(menu).getAllByRole('link');
@@ -48,11 +48,15 @@ describe('the site shell', () => {
             ['Player', '/'],
             ['Export GIF', '/export'],
             ['Get the code', '/code'],
-            ['Blog', '/blog'],
             ['Publish a skill', '/publish-a-skill'],
         ]);
         expect(within(menu).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page');
-        expect(within(menu).getByRole('link', { name: 'Blog' })).not.toHaveAttribute('aria-current');
+        const blog = within(screen.getByRole('banner')).getByRole('link', { name: 'Blog' });
+        expect(blog).toHaveAttribute('href', '/blog');
+        expect(blog).not.toHaveAttribute('aria-current');
+        // Beside the colour-scheme switch, before it.
+        expect(blog.parentElement).toContainElement(screen.getByRole('button', { name: 'Switch to light' }));
+        expect(menu).not.toContainElement(blog);
     });
 
     it.each([
@@ -64,10 +68,10 @@ describe('the site shell', () => {
         await waitFor(() => expect(router.state.location.pathname).toBe(to));
     });
 
-    it('marks the Blog item under /blog/…', async () => {
+    it('marks the Blog link under /blog/…', async () => {
         renderAt('/blog/some/article');
-        const menu = await screen.findByRole('navigation', { name: 'Site' });
-        expect(within(menu).getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
+        const header = await screen.findByRole('banner');
+        expect(within(header).getByRole('link', { name: 'Blog' })).toHaveAttribute('aria-current', 'page');
     });
 
     it('says when an address has no page', async () => {

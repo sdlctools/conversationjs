@@ -173,7 +173,8 @@ dev server's).
 - **The shell** (CVJ-66): MUI with the boilerplate's design-system theme in the site's colours
   (`src/design-system/themes/conversationjs.ts`), react-router with a path per page: Player `/`, Export GIF `/export`,
   Get the code `/code`, Blog `/blog/*`, Publish a skill `/publish-a-skill`. The old `#export`, `#code`, `#react`
-  redirect. Dark by default; the header's switch is the Player's "Light theme" too.
+  redirect. The menu under the name holds the actions; Blog is a link in the top right corner, left of the light/dark
+  switch. Dark by default; the header's switch is the Player's "Light theme" too.
 - **The blog** (CVJ-67 to CVJ-69), ported from the boilerplate (`~/projects/react-mui-app-boilerplate-2026`): articles
   are MDX files under `examples/react-demo/src/views/blog/articles/`, checked when the site is built
   (`plugins/blogArticles.ts`), each its own chunk, drafts left out; an index as a list or cards, an article page with

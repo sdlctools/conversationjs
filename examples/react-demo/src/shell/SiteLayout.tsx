@@ -12,21 +12,32 @@ import { Link as RouterLink, NavLink, Outlet, useLocation, useNavigate } from 'r
 import { PageTitleContext } from '../views/main/pageTitle';
 import { useShellPage } from '../views/main/shellPage';
 
-/** The top menu: each item a path. `end`: active only on the path itself, not under it. */
+/** The top menu, under the name: each item a path. `end`: active only on the path itself, not under it. */
 export const SITE_MENU: readonly { label: string; to: string; end?: boolean }[] = [
     { label: 'Player', to: '/', end: true },
     { label: 'Export GIF', to: '/export' },
     { label: 'Get the code', to: '/code' },
-    { label: 'Blog', to: '/blog' },
     { label: 'Publish a skill', to: '/publish-a-skill' },
 ];
+
+/** The blog's link: not one of the menu's actions, so in the top right corner, beside the colour-scheme switch. */
+export const BLOG_LINK = { label: 'Blog', to: '/blog' } as const;
+
+/** A link of the header, menu item or the blog's: quiet, the current page's marked. */
+const headerLinkSx = {
+    color: 'text.secondary',
+    fontWeight: 500,
+    fontSize: 15,
+    px: 1.25,
+    '&.active': { color: 'text.primary', bgcolor: 'action.selected' },
+} as const;
 
 /** The views' addresses before they were paths: `/#export` is `/export` now. */
 const HASH_PATHS: Readonly<Record<string, string>> = { '#export': '/export', '#code': '/code', '#react': '/code' };
 
 /**
  * **The site's frame** (CVJ-66, CVJ-70): the page's head (`<title>`, description, previews), the name and what it is,
- * the top menu, the colour-scheme switch, then the page (`<Outlet />`, in the one `main`, named by the page's title and
+ * the top menu, the blog's link and the colour-scheme switch (top right), then the page (`<Outlet />`, in the one `main`, named by the page's title and
  * headed by its `h1`: the page's own, else a hidden one; the boilerplate's `useShellPage`). Its `app` class carries `app.css`'s colours to the pages written before the MUI theme (Player,
  * Export GIF, Get the code), in the same scheme as the theme's.
  */
@@ -62,14 +73,19 @@ export const SiteLayout = () => {
                                 Claude Code session logs, replayed as a live terminal — a finished session, or one still being written.
                             </Typography>
                         </div>
-                        <Tooltip title={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
-                            <IconButton
-                                onClick={() => setMode(scheme === 'dark' ? 'light' : 'dark')}
-                                aria-label={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-                            >
-                                {scheme === 'dark' ? <LightModeRoundedIcon /> : <DarkModeRoundedIcon />}
-                            </IconButton>
-                        </Tooltip>
+                        <Stack direction="row" sx={{ alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                            <Button component={NavLink} to={BLOG_LINK.to} size="small" sx={headerLinkSx}>
+                                {BLOG_LINK.label}
+                            </Button>
+                            <Tooltip title={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}>
+                                <IconButton
+                                    onClick={() => setMode(scheme === 'dark' ? 'light' : 'dark')}
+                                    aria-label={scheme === 'dark' ? 'Switch to light' : 'Switch to dark'}
+                                >
+                                    {scheme === 'dark' ? <LightModeRoundedIcon /> : <DarkModeRoundedIcon />}
+                                </IconButton>
+                            </Tooltip>
+                        </Stack>
                     </Stack>
                     <Box component="nav" aria-label="Site" sx={{ mt: 2 }}>
                         <Stack component="ul" direction="row" sx={{ listStyle: 'none', m: 0, p: 0, flexWrap: 'wrap', gap: 0.5 }}>
@@ -80,13 +96,7 @@ export const SiteLayout = () => {
                                         to={item.to}
                                         end={item.end}
                                         size="small"
-                                        sx={{
-                                            color: 'text.secondary',
-                                            fontWeight: 500,
-                                            fontSize: 15,
-                                            px: 1.25,
-                                            '&.active': { color: 'text.primary', bgcolor: 'action.selected' },
-                                        }}
+                                        sx={headerLinkSx}
                                     >
                                         {item.label}
                                     </Button>
