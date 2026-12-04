@@ -16,6 +16,7 @@ import { useShellPage } from '../views/main/shellPage';
 export const SITE_MENU: readonly { label: string; to: string; end?: boolean }[] = [
     { label: 'Player', to: '/', end: true },
     { label: 'Export GIF', to: '/export' },
+    { label: 'Redact', to: '/redact' },
     { label: 'Get the code', to: '/code' },
     { label: 'Publish a skill', to: '/publish-a-skill' },
     { label: 'For agents', to: '/for-agents' },

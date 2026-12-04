@@ -410,7 +410,13 @@ export class StatsTracker {
             this.lastTs = Math.max(this.lastTs ?? ts, ts);
         }
         if (this.format === 'unknown') {
-            if (typeof record.session_id === 'string' || record.type === 'result' || record.type === 'rate_limit_event') this.format = 'stream';
+            // Session logs now carry `session_id` too, beside `sessionId`: stream-json's records have only the former.
+            if (
+                (typeof record.session_id === 'string' && typeof record.sessionId !== 'string') ||
+                record.type === 'result' ||
+                record.type === 'rate_limit_event'
+            )
+                this.format = 'stream';
             else if (typeof record.sessionId === 'string' && (record.type === 'user' || record.type === 'assistant')) this.format = 'session';
         }
         switch (record.type) {

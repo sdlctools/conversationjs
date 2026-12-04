@@ -518,6 +518,28 @@ export class Player {
         this.wall = wall;
     }
 
+    /**
+     * Where a record of the log shows, in ms of playback from the start (`seek` takes it): the start of the event it
+     * made, or for a tool's result, of the tool's call. Undefined when it shows nothing (harness records, a
+     * sub-agent's).
+     */
+    positionOf(record: RawRecord): number | undefined {
+        const content = record.message?.content;
+        const result = Array.isArray(content) ? content.find((block) => block.type === 'tool_result') : undefined;
+        const event = result
+            ? this.parser.events.find((item) => item.type === 'tool' && item.toolUseId === result.tool_use_id)
+            : record.uuid
+              ? this.parser.events.find((item) => item.id === record.uuid || item.id.startsWith(`${record.uuid}:`))
+              : undefined;
+        if (!event) return undefined;
+        let ms = 0;
+        for (const phase of this.phases) {
+            if (phase.event === event) return ms;
+            ms += phase.ms;
+        }
+        return undefined;
+    }
+
     /** Where the cursor is, in ms of playback from the start. */
     get position(): number {
         let ms = this.into;

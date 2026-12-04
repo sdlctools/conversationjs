@@ -11,6 +11,7 @@ const codeLayoutSource = fileURLToPath(new URL('./packages/core/src/code-layout.
 const elementSource = fileURLToPath(new URL('./packages/element/src/index.ts', import.meta.url));
 const elementCodeSource = fileURLToPath(new URL('./packages/element/src/code/index.ts', import.meta.url));
 const elementClassSource = fileURLToPath(new URL('./packages/element/src/class.ts', import.meta.url));
+const redactSource = fileURLToPath(new URL('./packages/redact/src/index.ts', import.meta.url));
 
 /** The libraries' sources, for every project (exact names, so a subpath never lands on an index). */
 const sources = [
@@ -22,6 +23,7 @@ const sources = [
     { find: /^@conversationjs\/element$/, replacement: elementSource },
     { find: /^@conversationjs\/element\/code$/, replacement: elementCodeSource },
     { find: /^@conversationjs\/element\/class$/, replacement: elementClassSource },
+    { find: /^@conversationjs\/redact$/, replacement: redactSource },
 ];
 
 export default defineConfig({

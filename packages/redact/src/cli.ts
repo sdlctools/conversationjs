@@ -2,10 +2,13 @@ import { createReadStream, createWriteStream, readFileSync, realpathSync, statSy
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { once } from 'node:events';
-import { createRedactor, type RuleCount } from './redactor';
+import { createRedactor, DROPS, type Drop, type RemovedCount, type RuleCount } from './redactor';
+import { EMAIL_RULE, HOME_RULE } from './rules';
 import { SECRET_RULES } from './rules';
 
-const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--mask <regex>]… [--mask-file <file>] [--quiet]
+const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--mask <regex>]… [--mask-file <file>]
+                             [--emails] [--home] [--viewable-only] [--drop <what>,…] [--keep <value>]…
+                             [--skip <rule>,…] [--quiet]
        conversationjs-redact --rules
 
   Writes a copy of a Claude Code session log with its secrets masked, as [redacted: <rule> N]:
@@ -13,6 +16,14 @@ const USAGE = `Usage: conversationjs-redact <log.jsonl | -> [-o <out.jsonl>] [--
 
   --mask <regex>     also mask what this pattern matches (JavaScript syntax), marked "custom"; repeatable
   --mask-file <file> one such pattern per line (blank lines and lines starting with # are skipped)
+  --emails           also mask email addresses
+  --home             show home folders (/home/<name>, /Users/<name>) as ~
+  --viewable-only    keep only what the player and its stats read: no account ids, API requests, file
+                     backups or attachments. Use it for a log you publish
+  --drop <what>,…    take out thinking, images, tool-results or tool-inputs (each leaves a marker or an
+                     empty block where it was)
+  --keep <value>     never mask this exact value (a false alarm); repeatable
+  --skip <rule>,…    don't use these built-in rules (see --rules)
   --quiet            no summary
   --rules            list the built-in rules
 
@@ -23,6 +34,12 @@ export interface CliIo {
     stdout: NodeJS.WritableStream;
     stderr: NodeJS.WritableStream;
 }
+
+const formatRemoved = (removed: RemovedCount[]): string => {
+    if (removed.length === 0) return '';
+    const width = Math.max(...removed.map((row) => String(row.count).length));
+    return `Took out:\n${removed.map((row) => `  ${String(row.count).padStart(width)} ${row.what}`).join('\n')}\n`;
+};
 
 const formatSummary = (summary: RuleCount[], lines: number): string => {
     if (summary.length === 0) return `Redacted ${lines} lines: nothing matched. Masking is best effort: read the result before you share it.\n`;
@@ -43,6 +60,12 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
     let input: string | undefined;
     let output: string | undefined;
     let quiet = false;
+    let viewableOnly = false;
+    let emails = false;
+    let home = false;
+    const keep: string[] = [];
+    const skip: string[] = [];
+    const drop: Drop[] = [];
     const masks: string[] = [];
     for (let i = 0; i < args.length; i += 1) {
         const arg = args[i]!;
@@ -57,8 +80,13 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
                 io.stdout.write(`${USAGE}\n`);
                 return 0;
             } else if (arg === '--rules') {
-                const width = Math.max(...SECRET_RULES.map((rule) => rule.id.length));
-                io.stdout.write(`${SECRET_RULES.map((rule) => `${rule.id.padEnd(width)}  ${rule.description}`).join('\n')}\n`);
+                const all = [
+                    ...SECRET_RULES,
+                    { ...EMAIL_RULE, description: `${EMAIL_RULE.description} (--emails)` },
+                    { ...HOME_RULE, description: `${HOME_RULE.description} (--home)` },
+                ];
+                const width = Math.max(...all.map((rule) => rule.id.length));
+                io.stdout.write(`${all.map((rule) => `${rule.id.padEnd(width)}  ${rule.description}`).join('\n')}\n`);
                 return 0;
             } else if (arg === '-o' || arg === '--output') output = value();
             else if (arg === '--mask') masks.push(value());
@@ -69,7 +97,25 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
                         .map((line) => line.trim())
                         .filter((line) => line && !line.startsWith('#')),
                 );
-            else if (arg === '--quiet') quiet = true;
+            else if (arg === '--viewable-only') viewableOnly = true;
+            else if (arg === '--emails') emails = true;
+            else if (arg === '--home') home = true;
+            else if (arg === '--keep') keep.push(value());
+            else if (arg === '--skip') {
+                for (const id of value()
+                    .split(',')
+                    .map((part) => part.trim())) {
+                    if (!SECRET_RULES.some((rule) => rule.id === id)) return fail(`--skip takes built-in rules (see --rules); got ${id || 'nothing'}`);
+                    skip.push(id);
+                }
+            } else if (arg === '--drop') {
+                for (const what of value()
+                    .split(',')
+                    .map((part) => part.trim())) {
+                    if (!DROPS.includes(what as Drop)) return fail(`--drop takes ${DROPS.join(', ')} (got ${what || 'nothing'})`);
+                    drop.push(what as Drop);
+                }
+            } else if (arg === '--quiet') quiet = true;
             else if (arg.startsWith('-') && arg !== '-') return fail(`Unknown option ${arg}`);
             else if (input === undefined) input = arg;
             else return fail(`One log at a time (got ${input} and ${arg})`);
@@ -98,7 +144,8 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
 
     let redactor;
     try {
-        redactor = createRedactor({ masks });
+        const rules = skip.length ? SECRET_RULES.filter((rule) => !skip.includes(rule.id)) : undefined;
+        redactor = createRedactor({ masks, emails, home, viewableOnly, drop, keep, ...(rules ? { rules } : {}) });
     } catch (error) {
         return fail(`Bad --mask: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -110,8 +157,13 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
         const reading = createInterface({ input: source, crlfDelay: Infinity });
         for await (const line of reading) {
             lines += 1;
-            if (!sink.write(`${redactor.line(line)}\n`)) await once(sink, 'drain');
+            const out = redactor.line(line);
+            // A record the options dropped leaves no line.
+            if (out === '' && line.trim() !== '') continue;
+            if (!sink.write(`${out}\n`)) await once(sink, 'drain');
         }
+        const last = redactor.end();
+        if (last) sink.write(`${last}\n`);
         if (output !== undefined) {
             (sink as NodeJS.WritableStream).end();
             await once(sink, 'finish');
@@ -120,6 +172,6 @@ export const run = async (args: readonly string[], io: CliIo): Promise<number> =
         io.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
         return 1;
     }
-    if (!quiet) io.stderr.write(formatSummary(redactor.summary(), lines));
+    if (!quiet) io.stderr.write(formatRemoved(redactor.removed()) + formatSummary(redactor.summary(), lines));
     return 0;
 };

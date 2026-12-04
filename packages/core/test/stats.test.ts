@@ -78,6 +78,9 @@ describe('a whole conversation’s figures', () => {
 
     it('counts prompts, turns, requests and tools', () => {
         expect(stats.format).toBe('session');
+        // Newer session logs carry stream-json's `session_id` beside `sessionId`, on records such as attachments.
+        const first = JSON.stringify({ type: 'attachment', session_id: 's', sessionId: 's', timestamp: '2026-11-20T09:11:00.000Z' });
+        expect(computeStats(`${first}\n${SAMPLE}`).format).toBe('session');
         expect(stats.counts).toMatchObject({ prompts: 2, turns: 2, requests: 13, subagentRequests: 0 });
         expect(stats.tools.calls).toBe(10);
         expect(stats.tools.byName[0]).toEqual({ name: 'Edit', calls: 3, errors: 0 });

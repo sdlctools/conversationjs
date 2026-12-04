@@ -8,17 +8,17 @@ design of the part you touch in [`docs/design/`](docs/design/).
 
 ## The repository
 
-| Where                   | What                                                                                                                                                             |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`         | `@conversationjs/core`: the parser, the player, stats, sources. No dependencies                                                                                  |
-| `packages/react`        | `@conversationjs/react`: hooks, `<Terminal>`, `<TranscriptPlayer>`                                                                                               |
-| `packages/element`      | `@conversationjs/element`: `<conversation-player>`, and the code generators (`/code`)                                                                            |
-| `packages/export`       | `@conversationjs/export`: a session as a GIF, browser and CLI                                                                                                    |
-| `packages/server`       | `@conversationjs/server`: sessions served live (Node), the Vite plugin, the `conversationjs` CLI                                                                 |
-| `packages/redact`       | `@conversationjs/redact`: secrets masked, library and CLI                                                                                                        |
-| `examples/react-demo`   | The site, conversationjs.dev: the player, Export GIF, Get the code, the blog (MDX), Publish a skill, For agents. Its own [README](examples/react-demo/README.md) |
-| `fixtures/`, `scripts/` | A made-up session in Claude Code's exact format (`npm run fixture`), a live-session simulator, the skill template's example                                      |
-| `docs/`                 | `DESIGN.md`, `design/` (one document per feature), `guides/arabic.md`                                                                                            |
+| Where                   | What                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/core`         | `@conversationjs/core`: the parser, the player, stats, sources. No dependencies                                                                                          |
+| `packages/react`        | `@conversationjs/react`: hooks, `<Terminal>`, `<TranscriptPlayer>`                                                                                                       |
+| `packages/element`      | `@conversationjs/element`: `<conversation-player>`, and the code generators (`/code`)                                                                                    |
+| `packages/export`       | `@conversationjs/export`: a session as a GIF, browser and CLI                                                                                                            |
+| `packages/server`       | `@conversationjs/server`: sessions served live (Node), the Vite plugin, the `conversationjs` CLI                                                                         |
+| `packages/redact`       | `@conversationjs/redact`: secrets masked, library and CLI                                                                                                                |
+| `examples/react-demo`   | The site, conversationjs.dev: the player, Export GIF, Redact, Get the code, the blog (MDX), Publish a skill, For agents. Its own [README](examples/react-demo/README.md) |
+| `fixtures/`, `scripts/` | A made-up session in Claude Code's exact format (`npm run fixture`), a live-session simulator, the skill template's example                                              |
+| `docs/`                 | `DESIGN.md`, `design/` (one document per feature), `guides/arabic.md`                                                                                                    |
 
 ## Commands
 

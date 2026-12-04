@@ -15,7 +15,7 @@ const loading = <p className="hint">Loading…</p>;
 /**
  * **The site's pages** (CVJ-66, docs/design/blog.md): one layout (the header and its menu) over a path per page.
  * Every page but the player is loaded when opened: the export brings its renderer, the code page a compiler and an
- * editor, the blog its articles' index and each article its own chunk.
+ * editor, Redact the redactor, the blog its articles' index and each article its own chunk.
  */
 export const siteRoutes: RouteObject[] = [
     {
@@ -26,6 +26,12 @@ export const siteRoutes: RouteObject[] = [
                 path: 'export',
                 handle: { title: 'pages.export', description: 'descriptions.export' } satisfies ShellHandle,
                 lazy: async () => ({ Component: (await import('./ExportPage')).ExportPage }),
+                hydrateFallbackElement: loading,
+            },
+            {
+                path: 'redact',
+                handle: { title: 'pages.redact', description: 'descriptions.redact' } satisfies ShellHandle,
+                lazy: async () => ({ Component: (await import('./redact/RedactPage')).RedactPage }),
                 hydrateFallbackElement: loading,
             },
             {

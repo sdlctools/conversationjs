@@ -1,6 +1,6 @@
 {
     "name": "@conversationjs/react",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "React hook and components that replay Claude Code session logs (JSONL) as a live terminal \u2014 a finished session, or one still being written.",
     "keywords": [
         "react",
@@ -52,11 +52,11 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@conversationjs/core": "0.1.2"
+        "@conversationjs/core": "0.1.3"
     },
     "peerDependencies": {
         "react": ">=18",
-        "@conversationjs/export": "0.1.2"
+        "@conversationjs/export": "0.1.3"
     },
     "peerDependenciesMeta": {
         "@conversationjs/export": {

@@ -65,7 +65,9 @@ and the workflow guards it: `scripts/check.mjs` runs the redactor again over the
 if anything would change** (masking is idempotent: a masked value doesn't match a rule again). It also checks that
 `page.json` parses and that `SKILL.md` has a `name` and a `description`, and warns (without failing) when the log
 shows a home directory, suggesting `--mask`. No change to `@conversationjs/redact` is needed. Tried 2026-12-04: a
-planted `sk-ant-…` key fails the check (`anthropic-key 1 match`), the masked copy passes.
+planted `sk-ant-…` key fails the check (`anthropic-key 1 match`), the masked copy passes. Since 0.1.3 (CVJ-78) the log is written with
+`--viewable-only --drop thinking`, and the check runs the redactor with `--viewable-only`: a raw log also holds the
+owner's account ids, the API requests and backups of edited files, and the check fails if any of it is left.
 
 The scripts need Node alone (a `package.json` with `"type": "module"` and no dependencies): `npm run preview` (a
 static server, `scripts/serve.mjs`: the page fetches its files, which `file://` forbids), `npm run check`,

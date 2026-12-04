@@ -1,6 +1,6 @@
 {
     "name": "@conversationjs/element",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "description": "<conversation-player>: Claude Code session logs replayed as a live terminal, as a Web Component for any framework or plain HTML.",
     "keywords": [
         "web-component",
@@ -56,7 +56,7 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@conversationjs/core": "0.1.2"
+        "@conversationjs/core": "0.1.3"
     },
     "publishConfig": {
         "access": "public"

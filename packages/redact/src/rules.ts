@@ -26,6 +26,8 @@ export interface SecretRule {
     context?: boolean;
     /** Group 1 holds a name (`API_KEY=`, `--token `), which must pass `looksSecretName`. */
     named?: boolean;
+    /** What replaces a match, instead of a numbered marker (`home`: `~`). */
+    replace?: (match: string) => string;
 }
 
 /** Shannon entropy in bits per character: how random a string looks. */
@@ -137,3 +139,22 @@ export const SECRET_RULES: readonly SecretRule[] = [
         named: true,
     },
 ];
+
+/** Optional (`--emails`): email addresses. `git@host`, an SSH remote, isn't one. */
+export const EMAIL_RULE: SecretRule = {
+    id: 'email',
+    description: 'email addresses',
+    pattern: /(?<![\w.%+-])(?!git@)[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,24}(?![\w-])/g,
+};
+
+/**
+ * Optional (`--home`): home folders, as `~`. `/home/<name>`, `/Users/<name>` and `C:\Users\<name>` in paths, and the
+ * dash-encoded form of Claude Code's own folder names (`-home-<name>-`, a name of letters and digits). macOS's
+ * `/Users/Shared` isn't anyone's home.
+ */
+export const HOME_RULE: SecretRule = {
+    id: 'home',
+    description: 'home folders (/home/<name>, /Users/<name>, C:\\Users\\<name>), shown as ~',
+    pattern: /(?:\/(?:home|Users)\/|\b[A-Za-z]:\\Users\\)(?!Shared(?![\w.-]))[\w.-]{1,64}(?![\w.-])|-(?:home|Users)-[A-Za-z0-9]{1,64}-/g,
+    replace: (match) => (match.startsWith('-') ? '-~-' : '~'),
+};

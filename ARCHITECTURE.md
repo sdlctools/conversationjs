@@ -49,15 +49,15 @@ flowchart LR
     LOGS -. "or: a file, a URL, a pasted log" .-> C
 ```
 
-| Package                   | Runs in        | Depends on                                     | What it is                                                                                                                                                                                                                                                          |
-| ------------------------- | -------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@conversationjs/core`    | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client                                                                                                                                        |
-| `@conversationjs/react`   | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                                                                                                                                                            |
-| `@conversationjs/server`  | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                                                                                                                             |
-| `@conversationjs/redact`  | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]` (library and `conversationjs-redact`); a step before uploading, used by nothing else                                                                                                             |
-| `@conversationjs/export`  | browser, Node  | core, bidi-js, opentype.js, harfbuzzjs, gifenc | A session as an animated GIF: layout on a grid of cells (Unicode, bidi, `dir`, Arabic), the glyph-atlas and canvas renderers, the encoder; `exportGif` in Web Workers and `conversationjs-export` in worker threads ([design](docs/design/export.md))               |
-| `@conversationjs/element` | browser        | core                                           | `<conversation-player>`, a Web Component for any framework or plain HTML: a plain-DOM terminal (`TerminalView`, held to the React `Terminal`'s DOM by a test) and `Playback`; `/code` writes HTML, Vue, Angular and Svelte ([design](docs/design/web-component.md)) |
-| `examples/react-demo`     | browser + Vite | core, react, element, server, export, redact   | The site (conversationjs.dev): the player (sample, files, URLs, your sessions live, opt-in), Export GIF, Get the code (HTML, React, Vue, Angular, Svelte), the blog (MDX) and Publish a skill; MUI, react-router, pre-rendered pages                                |
+| Package                   | Runs in        | Depends on                                     | What it is                                                                                                                                                                                                                                                                           |
+| ------------------------- | -------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@conversationjs/core`    | browser, Node  | nothing                                        | Everything that understands a log: parsing, playback, presentation, stats, prices, sources, the wire protocol and its client                                                                                                                                                         |
+| `@conversationjs/react`   | browser        | core, React ≥ 18 (peer)                        | Hooks and components that drive core and draw its frames                                                                                                                                                                                                                             |
+| `@conversationjs/server`  | Node ≥ 24      | core, [`ws`](https://github.com/websockets/ws) | Finds sessions on disk, knows what each is doing, and streams them live                                                                                                                                                                                                              |
+| `@conversationjs/redact`  | browser, Node  | nothing                                        | A log made safe to share: secrets masked as `[redacted: <rule> N]`, and optionally emails, home folders, what the player never reads, thinking, images and tool output taken out (library, `redactInWorker`, `conversationjs-redact`); a step before uploading, used by nothing else |
+| `@conversationjs/export`  | browser, Node  | core, bidi-js, opentype.js, harfbuzzjs, gifenc | A session as an animated GIF: layout on a grid of cells (Unicode, bidi, `dir`, Arabic), the glyph-atlas and canvas renderers, the encoder; `exportGif` in Web Workers and `conversationjs-export` in worker threads ([design](docs/design/export.md))                                |
+| `@conversationjs/element` | browser        | core                                           | `<conversation-player>`, a Web Component for any framework or plain HTML: a plain-DOM terminal (`TerminalView`, held to the React `Terminal`'s DOM by a test) and `Playback`; `/code` writes HTML, Vue, Angular and Svelte ([design](docs/design/web-component.md))                  |
+| `examples/react-demo`     | browser + Vite | core, react, element, server, export, redact   | The site (conversationjs.dev): the player (sample, files, URLs, your sessions live, opt-in), Export GIF, Redact, Get the code (HTML, React, Vue, Angular, Svelte), the blog (MDX) and Publish a skill; MUI, react-router, pre-rendered pages                                         |
 
 All the packages are ESM only, typed, built with tsdown, and checked with publint and are-the-types-wrong
 (section 9).
@@ -68,18 +68,20 @@ packages/
   react/src    useTranscriptPlayer.ts Terminal.tsx TranscriptPlayer.tsx useFollowOutput.ts useConversationStats.ts useLive.ts
                defaults.ts code/ (reactCode, the layout printer)
   server/src   claude-home.ts log-info.ts catalog.ts tail.ts turn-index.ts hub.ts flow.ts access.ts http.ts websocket.ts server.ts cli.ts
-  redact/src   rules.ts redactor.ts cli.ts bin.ts
+  redact/src   rules.ts redactor.ts viewable.ts drops.ts browser/ (redactInWorker, handler, worker) cli.ts bin.ts
   export/src   layout.ts frames.ts gif.ts fonts.ts text/ (clusters, bidi, arabic) render/ (atlas, canvas, raster, palette, shaper)
   element/src  element.ts playback.ts render/ (terminal-view, lines, follow, dom) code/ (elementCode) class.ts
                browser/ (export, handler, worker) node/cli.ts bin.ts; export/fonts: the bundled fonts and their licences
 examples/react-demo   routes.tsx main.tsx entry-server.tsx staticPages.ts shell/ (layout, theme) PlayerPage.tsx StatsPanel.tsx
-                      ExportPage.tsx CodePage.tsx react-code/ (runner, CodePreview, HtmlPreview, CodeEditor, PreviewTransport, bridge)
+                      ExportPage.tsx redact/ (RedactPage, FindingsTable, options) CodePage.tsx react-code/ (runner, CodePreview, HtmlPreview, CodeEditor, PreviewTransport, bridge)
                       views/blog/ (registry, screens, embeds; articles/*.mdx) views/main/ (head, page title) design-system/
                       plugins/ (the blog's manifest and MDX, the agent files) scripts/ (prerender, dist checks) public/ (the sample logs)
 scripts/              make-fixture.mjs (the sample), simulate-session.mjs (a live session, written line by line),
-                      make-skill-example.mjs (the skill page template's example conversation)
+                      make-skill-example.mjs (the skill page template's example conversation),
+                      make-redact-sample.mjs (the Redact page's sample, with planted fake secrets)
 fixtures/             sample-session.jsonl (made up, in Claude Code's exact format)
-docs/                 DESIGN.md, design/ (live-streaming, redaction, export, react-code, web-component, skill-page, blog),
+docs/                 DESIGN.md, design/ (live-streaming, redaction, redaction-page, export, react-code, web-component, skill-page,
+                      blog),
                       guides/arabic.md, images/ (the GIF export article is the blog's: views/blog/articles/inside-conversationjs)
 AGENTS.md, CLAUDE.md  instructions for coding agents working on this repository (CLAUDE.md imports AGENTS.md)
 KANBAN.jsonl          the project board, one card per line
