@@ -5,6 +5,21 @@ still being written, and it plays in the browser the way Claude Code drew it. Th
 whimsical verb runs while the agent works, its words stream in, and each tool call blinks until its result lands. The
 turn ends on "✻ Churned for 54s".
 
+## What it can do
+
+| You want to                                                                          | With                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Put a session on a web page, playing as a terminal, in plain HTML or any framework   | `<conversation-player>` ([`@conversationjs/element`](packages/element)) or `<TranscriptPlayer>` ([`@conversationjs/react`](packages/react)); [Get the code](https://conversationjs.dev/code) writes it for you |
+| Give your Claude Code skill a landing page, with a conversation where Claude uses it | The [skill page template](https://github.com/sdlctools/skill-page-template); the steps are on [Publish a skill](https://conversationjs.dev/publish-a-skill)                                                    |
+| Mask the secrets in a log before you share it                                        | `conversationjs-redact` ([`@conversationjs/redact`](packages/redact)), or the [Redact](https://conversationjs.dev/redact) page                                                                                 |
+| Make a GIF of a session, for a README, a pull request or a chat                      | `conversationjs-export` ([`@conversationjs/export`](packages/export)), or the [Export GIF](https://conversationjs.dev/export) page                                                                             |
+| See what a session cost: tokens, price, how full the context got                     | `computeStats` ([`@conversationjs/core`](packages/core)); the [player](https://conversationjs.dev) shows them as it plays                                                                                      |
+| Show a session live on your page while Claude Code is still writing it               | `conversationjs serve` or the Vite plugin ([`@conversationjs/server`](packages/server)), with `useLiveSession` from `@conversationjs/react`                                                                    |
+| Find which log file holds a session                                                  | `conversationjs list --project <folder>` ([`@conversationjs/server`](packages/server))                                                                                                                         |
+
+**Or ask your coding agent:** `npx skills add conversationjs.dev` installs the conversationjs skill, which does each of
+these for you. The same instructions are on [For agents](https://conversationjs.dev/for-agents).
+
 **Try it at [conversationjs.dev](https://conversationjs.dev):** the player, a GIF export and the code to embed a session
 in HTML, React, Vue, Angular or Svelte. Everything runs in your browser; a log you open there is never uploaded.
 
