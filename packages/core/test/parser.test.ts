@@ -113,6 +113,17 @@ describe('reading a session log', () => {
         withDuration.addRecords([prompt('a'), say('b', 'end_turn', 'm1'), rec({ type: 'system', subtype: 'turn_duration', durationMs: 4200 })]);
         expect(types(withDuration)).toEqual(['prompt', 'text', 'turn-end']);
         expect(withDuration.events[2]).toMatchObject({ durationMs: 4200 });
+        // It ends when its last message was written, whether turn_duration or another record comes next.
+        const message = withDuration.events[1]!;
+        expect(withDuration.events[2]!.ts).toBe(message.ts);
+        const withNoise = new TranscriptParser();
+        withNoise.addRecords([
+            prompt('a'),
+            say('b', 'end_turn', 'm1'),
+            { type: 'mode' } as RawRecord,
+            rec({ type: 'system', subtype: 'turn_duration', durationMs: 4200 }),
+        ]);
+        expect(withNoise.events[2]).toMatchObject({ type: 'turn-end', ts: withNoise.events[1]!.ts, durationMs: 4200 });
 
         const nextPrompt = new TranscriptParser();
         nextPrompt.addRecords([prompt('a'), say('b', 'tool_use'), prompt('c')]);
