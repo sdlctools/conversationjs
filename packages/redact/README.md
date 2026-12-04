@@ -2,7 +2,8 @@
 
 Makes a Claude Code session log safe to share. Every secret found in it becomes `[redacted: <rule> N]`, and the log
 stays a valid log, so it still plays in [conversationjs](https://github.com/sdlctools/conversationjs) or anywhere else.
-Use it before you upload or host a conversation. Watching your own sessions live on your own machine needs no
+Use it before you upload or host a conversation, or open the log in [Redact](https://conversationjs.dev/redact), the
+same redactor as a page: tick what to mask or take out, and inspect each finding before you download the result. Watching your own sessions live on your own machine needs no
 redaction, so the server doesn't use it. The design is in `docs/design/redaction.md`.
 
 ```sh

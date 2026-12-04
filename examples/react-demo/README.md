@@ -1,7 +1,7 @@
 # The site: conversationjs.dev
 
-The example app, deployed at [conversationjs.dev](https://conversationjs.dev): the player, Export GIF, Get the code, the
-blog and Publish a skill. React 19, MUI, react-router; the libraries from this repository's sources in development and
+The example app, deployed at [conversationjs.dev](https://conversationjs.dev): the player, Export GIF, Redact, Get the code,
+the blog, Publish a skill and For agents. React 19, MUI, react-router; the libraries from this repository's sources in development and
 from their built packages in a build.
 
 ```sh
@@ -16,6 +16,7 @@ npm run check:static-build && npm run check:blog-build
 | `src/routes.tsx`                                         | The pages, each a path, and what each tells the layout (`handle`: its title, description, the blog's meta)                            |
 | `src/shell/`                                             | The layout (header, menu, the one `main`), the theme, the not-found page                                                              |
 | `src/PlayerPage.tsx`, `ExportPage.tsx`, `CodePage.tsx`   | The player, Export GIF, Get the code                                                                                                  |
+| `src/redact/`                                            | Redact (`/redact`): the page, its findings table, its choices as options and as a command                                             |
 | `src/views/blog/`                                        | The blog: its registry, screens and embeds; `articles/` holds the articles as MDX, `articles/app-pages/` pages at their own addresses |
 | `src/views/main/`                                        | Each page's head and title (`DocumentHead`, `useShellPage`)                                                                           |
 | `src/design-system/`                                     | The boilerplate's design system, the parts the blog uses                                                                              |

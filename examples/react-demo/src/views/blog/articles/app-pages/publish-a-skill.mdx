@@ -59,7 +59,7 @@ npx --yes -p @conversationjs/redact@0.1 conversationjs-redact ~/.claude/projects
     -o conversation/session.jsonl --mask "$HOME" --viewable-only --drop thinking
 ```
 
-[`@conversationjs/redact`](https://www.npmjs.com/package/@conversationjs/redact) masks keys, tokens and passwords; `--mask` adds your own patterns (here, your home folder). A log also holds what you never see in the conversation: your account and organisation ids, the raw API requests, backups of the files Claude edited. `--viewable-only` keeps only what the player shows, and `--drop thinking` empties Claude's thinking. Masking is best effort, so **read the result before you push**: the repository is public, and a file pushed once stays in its history even after you delete it.
+[`@conversationjs/redact`](https://www.npmjs.com/package/@conversationjs/redact) masks keys, tokens and passwords; `--mask` adds your own patterns (here, your home folder). A log also holds what you never see in the conversation: your account and organisation ids, the raw API requests, backups of the files Claude edited. `--viewable-only` keeps only what the player shows, and `--drop thinking` empties Claude's thinking. Masking is best effort, so **read the result before you push**: the repository is public, and a file pushed once stays in its history even after you delete it. The site's [Redact](/redact) page does the same with checkboxes, and lists every value it masked.
 
 The template's workflow checks this too. Before every deploy it runs the redactor over the committed log again and **refuses to publish** if anything would still be masked or taken out.
 
