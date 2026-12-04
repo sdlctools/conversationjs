@@ -1,11 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { conversationsVitePlugin, sessionsOptedIn } from '../../packages/server/src/index.ts';
+import { agentFilesPlugin } from './plugins/agentFiles.ts';
 import { blogPlugins } from './plugins/blogPlugins.ts';
 
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-
 
 export default defineConfig(({ command, mode }) => {
     // Reading your Claude Code sessions is opt-in: `npm run dev:sessions` (or CONVERSATIONJS_SESSIONS=1).
@@ -17,6 +17,8 @@ export default defineConfig(({ command, mode }) => {
             // The blog first (its manifest, then MDX before React: plugins/blogPlugins.ts), then React, over `.mdx` too.
             ...blogPlugins(src('src/views/blog/articles')),
             react({ include: /\.(mdx|js|jsx|ts|tsx)$/ }),
+            // For agents: /for-agents.md, the conversationjs skill and /llms.txt, from the For agents page.
+            agentFilesPlugin({ articlesDir: src('src/views/blog/articles'), siteUrl: loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL }),
             conversationsVitePlugin({ base: '/__conversationjs', enabled: sessions, projectsDir: process.env.CONVERSATIONJS_PROJECTS_DIR || undefined }),
         ],
         define: { __SESSIONS_ENABLED__: JSON.stringify(sessions) },

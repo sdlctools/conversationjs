@@ -391,7 +391,9 @@ export const readArticleFiles = (
     }
 
     // A page is a draft when its own English file says so, or a folder it sits in (the Blog's root too) does.
-    const draftFolders = new Set(read.filter((entry) => entry.kind === 'folder' && entry.language === 'en' && entry.meta.draft === true).map((entry) => entry.path));
+    const draftFolders = new Set(
+        read.filter((entry) => entry.kind === 'folder' && entry.language === 'en' && entry.meta.draft === true).map((entry) => entry.path),
+    );
     const inDraftFolder = (path: string): boolean => {
         const parts = path === '' ? [] : path.split('/');
         for (let depth = 0; depth <= parts.length; depth += 1) if (draftFolders.has(parts.slice(0, depth).join('/'))) return true;

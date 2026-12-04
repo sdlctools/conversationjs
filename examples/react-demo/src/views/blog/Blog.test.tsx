@@ -231,3 +231,18 @@ describe('a page of the site written in MDX', () => {
         expect(within(screen.getByRole('navigation', { name: 'Site' })).getByRole('link', { name: 'Publish a skill' })).toHaveAttribute('aria-current', 'page');
     });
 });
+
+describe('For agents', () => {
+    it("is a page of recipes, its links to the site's files plain links rather than routes", async () => {
+        renderApp('/for-agents');
+        const page = await screen.findByTestId('app-page-for-agents', {}, { timeout: 10_000 });
+        expect(screen.getByRole('heading', { level: 1, name: 'For agents' })).toBeInTheDocument();
+        expect(await within(page).findByRole('heading', { level: 2, name: '1. A player on a web page' })).toBeInTheDocument();
+        // A file the site serves (no route): a plain link, which the router would have marked data-discover.
+        const markdown = within(page).getByRole('link', { name: '/for-agents.md' });
+        expect(markdown).toHaveAttribute('href', '/for-agents.md');
+        expect(markdown).not.toHaveAttribute('data-discover');
+        // A page of the site: through the router.
+        expect(within(page).getByRole('link', { name: 'Get the code' })).toHaveAttribute('data-discover', 'true');
+    });
+});

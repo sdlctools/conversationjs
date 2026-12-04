@@ -49,6 +49,7 @@ describe('the site shell', () => {
             ['Export GIF', '/export'],
             ['Get the code', '/code'],
             ['Publish a skill', '/publish-a-skill'],
+            ['For agents', '/for-agents'],
         ]);
         expect(within(menu).getByRole('link', { name: 'Player' })).toHaveAttribute('aria-current', 'page');
         const blog = within(screen.getByRole('banner')).getByRole('link', { name: 'Blog' });
@@ -65,7 +66,8 @@ describe('the site shell', () => {
         ['/#react', '/code'],
     ])('sends the old address %s to %s', async (from, to) => {
         const router = renderAt(from);
-        await waitFor(() => expect(router.state.location.pathname).toBe(to));
+        // Under the whole suite's load, the first render can take more than waitFor's default second.
+        await waitFor(() => expect(router.state.location.pathname).toBe(to), { timeout: 10_000 });
     });
 
     it('marks the Blog link under /blog/…', async () => {

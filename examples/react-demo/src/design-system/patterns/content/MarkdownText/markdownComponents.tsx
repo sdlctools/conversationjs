@@ -17,7 +17,9 @@ import { MermaidDiagram, type MermaidDiagramLabels } from '../MermaidDiagram';
  *   title is its one `h1`, so a `#` in the text is an `h2`, a `##` an `h3`.
  * - **Links**: an address starting with `/` goes through `internalLink`
  *   (the screen passes react-router's `Link`; the design system knows no
- *   route); `http(s):`, `mailto:` and relative addresses are plain links;
+ *   route), unless it names a file (`/llms.txt`, `/guide.md`: a last part
+ *   with an extension), which the site serves rather than a route renders;
+ *   `http(s):`, `mailto:` and relative addresses are plain links;
  *   any other scheme (`javascript:`, `data:`) is drawn as its text, not a
  *   link. A web link opens in the same tab, unless `newTabLabel` is given:
  *   then it opens a new one and says so, in words read but not seen.
@@ -62,6 +64,9 @@ const VARIANT: Record<Level, 'h4' | 'h5' | 'h6' | 'subtitle1' | 'subtitle2'> = {
 };
 
 /** Whether an address may be a link: in-app, a fragment, a relative path, the web or mail. */
+/** A site path whose last part has an extension (`/llms.txt`, `/a/b.md?x`): a file, not a route. */
+export const isFilePath = (href: string): boolean => /\/[^/?#]+\.[a-z0-9]+(?:[?#]|$)/i.test(href);
+
 export const isSafeHref = (href: string): boolean => {
     const address = href.trim();
     // `//host` is another site with the page's scheme: not a relative path.
@@ -116,7 +121,7 @@ export const markdownComponents = ({
         ),
         a: ({ href = '', children }: ComponentPropsWithoutRef<'a'>) => {
             if (!isSafeHref(href)) return <>{children}</>;
-            if (href.startsWith('/') && internalLink !== undefined) {
+            if (href.startsWith('/') && !isFilePath(href) && internalLink !== undefined) {
                 return (
                     <Link component={internalLink} to={href}>
                         {children}

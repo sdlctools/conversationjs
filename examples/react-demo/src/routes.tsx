@@ -6,6 +6,9 @@ import { PlayerPage } from './PlayerPage';
 import { NotFoundPage } from './shell/NotFoundPage';
 import { SiteLayout } from './shell/SiteLayout';
 
+/** The pages written in MDX (`articles/app-pages/<page>.mdx`), each at `/<page>`. */
+export const APP_PAGES = ['publish-a-skill', 'for-agents'] as const;
+
 /** What a lazy page shows while its chunk loads. */
 const loading = <p className="hint">Loading…</p>;
 
@@ -40,16 +43,16 @@ export const siteRoutes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import('./views/blog/BlogPage')).default }),
                 hydrateFallbackElement: loading,
             },
-            {
-                // A page of the site written in MDX: articles/app-pages/publish-a-skill.mdx.
-                path: 'publish-a-skill',
-                handle: { meta: () => appPageMeta('publish-a-skill') } satisfies ShellHandle,
+            // Pages of the site written in MDX (articles/app-pages/<page>.mdx), at their own addresses.
+            ...APP_PAGES.map((page): RouteObject => ({
+                path: page,
+                handle: { meta: () => appPageMeta(page) } satisfies ShellHandle,
                 lazy: async () => {
                     const { default: AppPage } = await import('./views/blog/AppPage');
-                    return { Component: () => <AppPage page="publish-a-skill" /> };
+                    return { Component: () => <AppPage page={page} /> };
                 },
                 hydrateFallbackElement: loading,
-            },
+            })),
             { path: '*', Component: NotFoundPage, handle: { title: 'pages.notFound', meta: () => ({ index: false }) } satisfies ShellHandle },
         ],
     },
