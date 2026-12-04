@@ -155,7 +155,7 @@ export const PlayerPage = () => {
 
     return (
         <>
-            <main className="app-main">
+            <div className="app-main">
                 <section
                     className="stage"
                     onDragOver={(event) => (event.preventDefault(), setDragging(true))}
@@ -369,7 +369,7 @@ export const PlayerPage = () => {
                         </label>
                     </div>
                 </aside>
-            </main>
+            </div>
 
             <section className="dropin">
                 <div>

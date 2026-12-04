@@ -7,3 +7,5 @@ export { MONOSPACE_FONT_FAMILY, monospaceOf } from './typography';
 export { MIN_TARGET_PX } from './accessibility';
 export { progressFillOf, progressSecondaryFillOf } from './progressFill';
 export { paletteVar, seriesColor } from './paletteVar';
+export { ltrCache } from './rtlCache';
+export { ForceLTR } from './ForceLTR';
