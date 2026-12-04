@@ -61,3 +61,4 @@ jobs:
           npm pack --dry-run -w @conversationjs/server
           npm pack --dry-run -w @conversationjs/redact
           npm pack --dry-run -w @conversationjs/export
+          npm pack --dry-run -w @conversationjs/element
