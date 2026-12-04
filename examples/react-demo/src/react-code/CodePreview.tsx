@@ -28,30 +28,28 @@ const ErrorNote = ({ error, stale }: { error: CodeError; stale?: boolean }) => (
 
 export interface CodePreviewProps {
     code: string;
+    /** The page's files; new ones (by identity) run the code again with them. */
     files: VirtualFiles;
-    /** Bump it when the files change, to run the code again with them. */
-    filesRevision?: number;
     /** How long to wait after the last change (ms); the first run doesn't wait. */
     delay?: number;
     /** The page's link to the preview's player. */
     bridge?: PreviewBridge;
 }
 
-export const CodePreview = ({ code, files, filesRevision = 0, delay = 300, bridge }: CodePreviewProps) => {
+export const CodePreview = ({ code, files, delay = 300, bridge }: CodePreviewProps) => {
     const [shown, setShown] = useState<{ Component: ComponentType; run: number } | null>(null);
     const [error, setError] = useState<CodeError | null>(null);
-    const last = useRef<string | null>(null);
+    const last = useRef<{ js: string; files: VirtualFiles } | null>(null);
     const runs = useRef(0);
 
     useEffect(() => {
         const run = () => {
             const compiled = compile(code);
             if (!compiled.ok) return setError(compiled.error);
-            const key = `${filesRevision}\n${compiled.js}`;
-            if (key === last.current) return setError(null);
+            if (last.current?.js === compiled.js && last.current.files === files) return setError(null);
             const evaluated = evaluate(compiled.js, files, bridge);
             if (!evaluated.ok) return setError(evaluated.error);
-            last.current = key;
+            last.current = { js: compiled.js, files };
             runs.current += 1;
             setError(null);
             setShown({ Component: evaluated.Component, run: runs.current });
@@ -62,7 +60,7 @@ export const CodePreview = ({ code, files, filesRevision = 0, delay = 300, bridg
         }
         const timer = setTimeout(run, delay);
         return () => clearTimeout(timer);
-    }, [code, files, filesRevision, delay, bridge]);
+    }, [code, files, delay, bridge]);
 
     const Shown = shown?.Component;
     return (

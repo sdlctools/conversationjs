@@ -109,19 +109,24 @@ export const CodePage = () => {
     const bridge = useMemo(() => new PreviewBridge(), []);
     useEffect(() => bridge.forget(), [bridge, log]);
 
-    // The page's files: the log, under the path the code names.
-    const files = useMemo(() => new VirtualFiles(), []);
-    const [filesRevision, setFilesRevision] = useState(0);
-    useEffect(() => {
-        if (!log) return;
-        for (const path of files.paths) files.delete(path);
-        files.set(logPath, log.text);
-        setFilesRevision((n) => n + 1);
-    }, [files, log, logPath]);
+    // The page's files: the log, under the path the code names. Made while rendering, not in an effect: a preview's
+    // effects run before this page's, so its first run must already find the log (or its player fetches the path).
+    const files = useMemo(() => {
+        const made = new VirtualFiles();
+        if (log) made.set(logPath, log.text);
+        return made;
+    }, [log, logPath]);
 
-    // The editor's code: the generated code until the reader edits it; an option change regenerates it.
+    // The editor's code: the generated code until the reader edits it; an option change regenerates it. Followed while
+    // rendering (React's "adjusting state when a prop changes"), not in an effect: the preview must never run the code
+    // from before the change (with the log just read, that code names the placeholder path, which a static host 404s).
     const editor = useRef<CodeEditorHandle>(null);
     const [code, setCode] = useState(generated.code);
+    const [codeFor, setCodeFor] = useState(generated.code);
+    if (codeFor !== generated.code) {
+        setCodeFor(generated.code);
+        setCode(generated.code);
+    }
     useEffect(() => editor.current?.replace(generated.code), [generated.code]);
     const edited = runs && code !== generated.code;
 
@@ -202,9 +207,9 @@ export const CodePage = () => {
                     </div>
                 ) : log ? (
                     react ? (
-                        <CodePreview code={code} files={files} filesRevision={filesRevision} bridge={bridge} />
+                        <CodePreview code={code} files={files} bridge={bridge} />
                     ) : (
-                        <HtmlPreview html={previewHtml ?? code} files={files} filesRevision={filesRevision} bridge={bridge} />
+                        <HtmlPreview html={previewHtml ?? code} files={files} bridge={bridge} />
                     )
                 ) : (
                     <p className="hint">Reading the log…</p>
