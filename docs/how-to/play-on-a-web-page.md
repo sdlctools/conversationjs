@@ -22,7 +22,14 @@ With a bundler, `npm install @conversationjs/element` and `import '@conversation
 `CUSTOM_ELEMENTS_SCHEMA`. Attributes: `src`, `theme` (`dark` or `light`), `rows` (18), `speed` (1), `loop`,
 `autoplay="false"`, `window-title`.
 
-**React:** `npm install @conversationjs/react` ([`@conversationjs/react`](../../packages/react)), then:
+**React** has two ways in. Which React versions each supports:
+
+|                                                     | React 17 and lower | React 18      | React 19 and later |
+| --------------------------------------------------- | ------------------ | ------------- | ------------------ |
+| `@conversationjs/react` (`<TranscriptPlayer>`)      | no                 | yes           | yes                |
+| `@conversationjs/element` (`<conversation-player>`) | no                 | through a ref | yes, as is         |
+
+The React component: `npm install @conversationjs/react` ([`@conversationjs/react`](../../packages/react)), then:
 
 ```tsx
 import { useMemo } from 'react';
@@ -37,11 +44,26 @@ export const SessionReplay = () => {
 
 For your own controls, `useTranscriptPlayer` and `<Terminal>` are the hook and the view apart (the package's README).
 
+The Web Component, on React 19 and later: `npm install @conversationjs/element`, then:
+
+```tsx
+import '@conversationjs/element/react';
+
+export default function SessionReplay() {
+    return <conversation-player src="/conversations/session.jsonl" window-title="~/app — claude" rows={16} loop theme="light" />;
+}
+```
+
+`@conversationjs/element/react` defines the element and declares its tag for React's JSX. An attribute that is on by
+default takes the string `"false"` (`chrome="false"`); the element's events are `onended`, `ontimeupdate`, `onplay`,
+`onpause`.
+
 ## Online, on conversationjs.dev
 
 [Get the code](https://conversationjs.dev/code) writes the code for you:
 
 1. Open your log, or drop it on the page (or keep the bundled sample). It stays in your browser: nothing is uploaded.
-2. Pick the framework: HTML, React, Vue, Angular or Svelte.
+2. Pick the framework: HTML, React, Vue, Angular or Svelte. On React, pick the React component (React 18+) or the
+   Web Component (React 19+); the tab shows which React versions each supports.
 3. Choose what to show (the history, speed, loop) and how it looks (theme, rows, direction).
 4. The preview plays your session with that code, and runs your edits as you type. Copy the code into your page.
