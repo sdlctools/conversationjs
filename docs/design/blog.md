@@ -87,6 +87,28 @@ found".
 6. **The content:** "Publish a skill", the GIF export article, the README link.
 7. **The docs:** `ARCHITECTURE.md`, `docs/DESIGN.md` ("The site"), the example app's README.
 
+## Built (2026-12-04)
+
+All seven sub-tasks, merged into `feature/CVJ-65-blog`:
+
+- **CVJ-66, the shell:** MUI and the theme (WCAG AA text colours checked), react-router, the five paths, the hash
+  redirects; the header's scheme switch is the Player's.
+- **CVJ-67, the design system:** the components the blog uses, with their tests (axe's WCAG A/AA checks).
+- **CVJ-68, the pipeline:** the manifest plugin and the frontmatter schema; the languages a file may be in are a
+  parameter, so the translation rules stay tested while the site ships English alone.
+- **CVJ-69, the screens:** with `src/i18n.ts`, a stand-in with react-i18next's surface over one English catalog; the
+  `Conversation` embed; `AppPage`; the guides and the draft fixture.
+- **CVJ-70, the head and static pages:** all ten pages render in Node, Get the code and Export GIF included (the code
+  preview's store got a server snapshot). Found by checking the built pages with JavaScript off and with a light
+  reader: the theme defaults to dark (MUI's `:root` variables were light), and `app.css` follows MUI's scheme
+  attribute.
+- **CVJ-71, the content:** Publish a skill, the GIF export article (from `docs/articles/`, with a cover of its own), the
+  README's links.
+- **CVJ-72, the docs:** `docs/DESIGN.md` ("The site"), `ARCHITECTURE.md`, the site's README.
+
+The blog's tests are the boilerplate's, rewritten for these articles: 550 tests in all. `npm run build:static`,
+`check:static-build` and `check:blog-build` pass with `VITE_SITE_URL=https://conversationjs.dev DEPLOY_TARGET=gh`.
+
 ## Later
 
 - The MDX editor (dev-only, ~4,000 lines in the boilerplate).
