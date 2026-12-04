@@ -24,6 +24,21 @@ responsive and the log never leaves the browser. The options are the command's: 
 `player: { speed }`, `title`, `chrome`, `maxBytes`. In React, `useGifExport()` from `@conversationjs/react` wraps it:
 `{ state, start, cancel, reset }`, with an object URL for the finished GIF.
 
+**In Vite**, build workers as ES modules (the shaper, HarfBuzz, loads with a top-level `await`, which Vite's default
+worker format can't hold), and keep the package out of dependency pre-bundling, so its font and WebAssembly files
+are found next to it:
+
+```ts
+// vite.config.ts
+export default defineConfig({
+    worker: { format: 'es' },
+    optimizeDeps: { exclude: ['@conversationjs/export', 'harfbuzzjs'] },
+});
+```
+
+This applies as soon as the package is installed beside `@conversationjs/react`, which loads it on demand for
+`useGifExport()`.
+
 ## On the command line
 
 ```bash
@@ -66,6 +81,3 @@ DejaVu Sans Mono (the default, and the symbols fallback), JetBrains Mono, Noto S
 bundled in `fonts/` (licences there). `BUNDLED_FONTS` and `FALLBACK_FONTS` give their URLs; `loadBundledFonts(name,
 read)` loads a family and the fallbacks with the platform's reader. A user's own font is any TTF or OTF, one file
 per style.
-
-In Vite, keep the package out of dependency pre-bundling, so its font and WebAssembly files are found next to it:
-`optimizeDeps: { exclude: ['@conversationjs/export', 'harfbuzzjs'] }`.
