@@ -220,11 +220,15 @@ export interface JsxElement {
     children?: readonly (JsxElement | string)[];
 }
 
-/** A JSX element. With children, it breaks when it holds elements or has more than one attribute (as Prettier does). */
+/**
+ * A JSX element. With children, it breaks when it holds elements or has more than one attribute (as Prettier does).
+ * A tag whose only attribute is a one-line string stays on one line, however long (Prettier's rule too).
+ */
 export const jsx = (element: JsxElement): Doc => {
     const attributes = element.attributes.map((attribute) => [line, attribute]);
-    if (!element.children?.length) return group(['<', element.name, indent(attributes), line, '/>']);
-    const open = group(['<', element.name, indent(attributes), softline, '>']);
+    const only = element.attributes.length === 1 && /^[\w-]+=(?:"[^"\n]*"|'[^'\n]*')$/.test(element.attributes[0]!) ? element.attributes[0] : undefined;
+    if (!element.children?.length) return only ? ['<', element.name, ' ', only, ' />'] : group(['<', element.name, indent(attributes), line, '/>']);
+    const open = only ? ['<', element.name, ' ', only, '>'] : group(['<', element.name, indent(attributes), softline, '>']);
     const children = element.children.map((child) => (typeof child === 'string' ? child : jsx(child)));
     const forced = element.attributes.length > 1 || element.children.some((child) => typeof child !== 'string');
     return group([open, indent([forced ? hardline : softline, join(hardline, children)]), forced ? hardline : softline, '</', element.name, '>']);
