@@ -21,6 +21,7 @@ const PROPS: ElementCodeProps[] = [
     {},
     { theme: 'light', speed: 2 },
     { loop: true, showRestart: true, startAt: 28_000 },
+    { showControls: true },
     {
         title: '~/projects/app — claude',
         theme: 'light',
@@ -39,6 +40,7 @@ const PROPS: ElementCodeProps[] = [
         reducedMotion: 'ignore',
         startAt: 12_300,
         showRestart: true,
+        showControls: true,
     },
     { title: AWKWARD, history: 3 },
     { title: 'جلسة — كلود 🚀', dir: 'rtl' },
@@ -94,7 +96,15 @@ describe('the element code generator', () => {
             reducedMotion: TRANSCRIPT_PLAYER_HOOK_DEFAULTS.reducedMotion,
             startAt: TRANSCRIPT_PLAYER_HOOK_DEFAULTS.startAt,
             showRestart: TRANSCRIPT_PLAYER_DEFAULTS.showRestart,
+            showControls: TRANSCRIPT_PLAYER_DEFAULTS.showControls,
         });
+    });
+
+    it('writes show-controls only when it is on, in every framework', () => {
+        for (const framework of FRAMEWORKS) {
+            expect(elementCode({ framework, props: { showControls: true } }).code).toContain('show-controls');
+            expect(elementCode({ framework, props: { showControls: false } }).code).not.toContain('show-controls');
+        }
     });
 
     it("asks the CDN for this package's release line", () => {
