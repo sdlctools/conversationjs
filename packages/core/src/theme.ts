@@ -34,6 +34,11 @@ export interface ThemeColors {
     delBg: string;
     /** Inline code. */
     code: string;
+    /** Behind a search match (translucent, over `bg`). */
+    matchBg: string;
+    /** Behind the search match the reader is on, and its text. */
+    matchCurrentBg: string;
+    matchCurrentFg: string;
 }
 
 export interface Theme {
@@ -61,6 +66,9 @@ export const THEMES = {
             addBg: 'rgba(78, 186, 101, 0.16)',
             delBg: 'rgba(255, 107, 128, 0.16)',
             code: '#b1b9f9',
+            matchBg: 'rgba(240, 180, 76, 0.3)',
+            matchCurrentBg: '#f0b44c',
+            matchCurrentFg: '#1a1a1f',
         },
         shadow: '0 18px 50px -12px rgba(0, 0, 0, 0.55)',
         colorScheme: 'dark',
@@ -81,6 +89,9 @@ export const THEMES = {
             addBg: 'rgba(44, 138, 67, 0.12)',
             delBg: 'rgba(196, 40, 63, 0.1)',
             code: '#5a4fcf',
+            matchBg: 'rgba(240, 170, 40, 0.3)',
+            matchCurrentBg: '#e8932a',
+            matchCurrentFg: '#1f1e1c',
         },
         shadow: '0 18px 40px -16px rgba(30, 25, 20, 0.25)',
         colorScheme: 'light',
