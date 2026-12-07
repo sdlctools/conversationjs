@@ -203,6 +203,15 @@ interface Turn {
 
 export type PlayerListener = () => void;
 
+/** A line the replay settles, and where (`Player.settledLines`). */
+export interface SettledLine {
+    line: Line;
+    /** Its index in `frame.committed`. */
+    index: number;
+    /** The playback position (ms) at which it's committed: `seek(at)` shows it. */
+    at: number;
+}
+
 export class Player {
     readonly parser = new TranscriptParser();
     /** The conversation's figures, when the `stats` option is on. */
@@ -625,20 +634,61 @@ export class Player {
         if ('outputTokens' in event && event.outputTokens && this.turn) this.turn.tokens += event.outputTokens;
     }
 
-    private push(lines: readonly Line[]) {
-        this.committed.push(...lines, BLANK);
+    /**
+     * The lines a phase settles when it's committed, without the blank line after them; undefined when it settles
+     * none. `commit()` and `settledLines()` both read it, so what search finds is what the replay shows.
+     */
+    private phaseLines(phase: Phase): readonly Line[] | undefined {
+        const event = phase.event;
+        if (!event) return undefined;
+        switch (phase.kind) {
+            case 'type':
+                return event.type === 'prompt' ? this.promptLines(event) : undefined;
+            case 'stream':
+                return phase.lines ?? [];
+            case 'run':
+                return event.type === 'tool' ? presentTool(event, this.options.tools, this.ctx(), false) : undefined;
+            case 'commit':
+                return this.eventLines(event);
+            default:
+                return undefined;
+        }
+    }
+
+    /** What a `commit` phase's event settles: an interruption, a slash command and its output, a compaction, an error. */
+    private eventLines(event: TranscriptEvent): Line[] | undefined {
+        switch (event.type) {
+            case 'interrupt':
+                return [{ kind: 'result', first: true, error: true, spans: [{ text: 'Interrupted · What should Claude do instead?' }] }];
+            case 'command': {
+                const label =
+                    event.name === '!' ? `! ${event.args}` : `${event.name.startsWith('/') ? '' : '/'}${event.name}${event.args ? ` ${event.args}` : ''}`;
+                const output = event.output ? event.output.split('\n') : [];
+                const shown = output.slice(0, this.options.limits.resultLines);
+                return [
+                    { kind: 'prompt', first: true, spans: [{ text: label }] },
+                    ...shown.map((text, index): Line => ({ kind: 'result', first: index === 0, spans: [{ text, style: 'dim' }] })),
+                    ...(output.length > shown.length ? [moreLine(output.length - shown.length)] : []),
+                ];
+            }
+            case 'compact':
+                return [{ kind: 'notice', first: true, spans: [{ text: '✻ Conversation compacted · ctrl+o for history' }] }];
+            case 'error':
+                return [{ kind: 'error', first: true, spans: [{ text: truncate(event.text.split('\n')[0] ?? '', 200) }] }];
+            default:
+                return undefined;
+        }
     }
 
     private commit(phase: Phase) {
         const event = phase.event;
         if (!event) return;
         if ('totalTokens' in event && event.totalTokens !== undefined) this.tokens = event.totalTokens;
+        const lines = this.phaseLines(phase);
+        if (lines) this.committed.push(...lines, BLANK);
         switch (phase.kind) {
             case 'type':
-                if (event.type === 'prompt') {
-                    this.push(this.promptLines(event));
-                    this.startTurn(event);
-                }
+                if (event.type === 'prompt') this.startTurn(event);
                 return;
             case 'mark':
                 if (event.type === 'thinking' || event.type === 'tool') {
@@ -647,54 +697,67 @@ export class Player {
                 }
                 return;
             case 'stream':
+            case 'run':
                 this.ensureTurn(event);
                 this.addTokens(event);
-                this.push(phase.lines ?? []);
-                return;
-            case 'run':
-                if (event.type === 'tool') {
-                    this.ensureTurn(event);
-                    this.addTokens(event);
-                    this.push(presentTool(event, this.options.tools, this.ctx(), false));
-                }
                 return;
             case 'commit':
-                this.commitEvent(event);
+                this.endTurn(event);
                 return;
         }
     }
 
-    private commitEvent(event: TranscriptEvent) {
+    /** How a `commit` phase's event ends the turn, if it does. */
+    private endTurn(event: TranscriptEvent) {
         switch (event.type) {
             case 'turn-end':
                 if (this.turn && !this.turn.end) this.turn.end = event;
                 return;
             case 'interrupt':
-                this.push([{ kind: 'result', first: true, error: true, spans: [{ text: 'Interrupted · What should Claude do instead?' }] }]);
                 if (this.turn) this.turn.end = 'quiet';
                 return;
-            case 'command': {
-                const label =
-                    event.name === '!' ? `! ${event.args}` : `${event.name.startsWith('/') ? '' : '/'}${event.name}${event.args ? ` ${event.args}` : ''}`;
-                const output = event.output ? event.output.split('\n') : [];
-                const shown = output.slice(0, this.options.limits.resultLines);
-                this.push([
-                    { kind: 'prompt', first: true, spans: [{ text: label }] },
-                    ...shown.map((text, index): Line => ({ kind: 'result', first: index === 0, spans: [{ text, style: 'dim' }] })),
-                    ...(output.length > shown.length ? [moreLine(output.length - shown.length)] : []),
-                ]);
-                if (this.turn) this.turn.end ??= 'quiet';
-                return;
-            }
+            case 'command':
             case 'compact':
-                this.push([{ kind: 'notice', first: true, spans: [{ text: '✻ Conversation compacted · ctrl+o for history' }] }]);
                 if (this.turn) this.turn.end ??= 'quiet';
                 return;
             case 'error':
                 this.ensureTurn(event);
-                this.push([{ kind: 'error', first: true, spans: [{ text: truncate(event.text.split('\n')[0] ?? '', 200) }] }]);
                 return;
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // The settled lines, all of them: what search reads
+    // -----------------------------------------------------------------------
+
+    private settled: SettledLine[] = [];
+    /** How many phases `settled` has read, and the playback position and committed count after them. */
+    private settledPhases = 0;
+    private settledMs = 0;
+    private settledCount = 0;
+
+    /**
+     * Every line the replay settles, as far as the log has been read, in order: each with its index in
+     * `frame.committed` and `at`, the playback position at which it's committed (`seek(at)` shows it). Blank lines are
+     * left out. It stops before a tool call still waiting for its result: that block's lines aren't final yet. Grows
+     * as the log is read (`subscribe`); what it has already given never changes.
+     */
+    settledLines(): readonly SettledLine[] {
+        while (this.settledPhases < this.phases.length) {
+            const phase = this.phases[this.settledPhases]!;
+            if (phase.kind === 'run' && this.blocked(phase)) break;
+            this.settledMs += phase.ms;
+            const lines = this.phaseLines(phase);
+            if (lines) {
+                for (const line of lines) {
+                    if (line.kind !== 'blank') this.settled.push({ line, index: this.settledCount, at: this.settledMs });
+                    this.settledCount += 1;
+                }
+                this.settledCount += 1; // the blank line after them
+            }
+            this.settledPhases += 1;
+        }
+        return this.settled;
     }
 
     // -----------------------------------------------------------------------

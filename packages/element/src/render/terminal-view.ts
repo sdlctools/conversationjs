@@ -1,4 +1,4 @@
-import type { Frame, Line } from '@conversationjs/core';
+import { markKey, type Frame, type Line, type MarkRange } from '@conversationjs/core';
 import { cx, h } from './dom';
 import { FollowOutput } from './follow';
 import { lineElement, readableItems, statusElement, type LineToggle } from './lines';
@@ -51,12 +51,22 @@ export const TERMINAL_VIEW_DEFAULTS = {
 
 type Resolved = Required<Omit<TerminalViewOptions, 'title'>> & { title: string | undefined };
 
+/** Search matches to draw, and one to bring into view (its block opened, its line scrolled to); a new `seq` asks again. */
+export interface ViewSearch {
+    marks(key: string): readonly MarkRange[] | undefined;
+    reveal?: { line: number; sub?: number; seq: number };
+}
+
 interface Shown {
     node: HTMLElement;
     line: Line;
     toggle: LineToggle;
     blinkOn: boolean;
+    marks: readonly MarkRange[] | undefined;
 }
+
+/** A settled line's key: `c<index>`, and `c<index>x<n>` for a block's full lines; search's `markKey` without the `c`. */
+const SETTLED_KEY = /^c(\d+)(?:x(\d+))?$/;
 
 export class TerminalView {
     /** The terminal: a `<figure class="cvj-terminal">`. */
@@ -66,6 +76,11 @@ export class TerminalView {
     // The parts render() updates.
     private actionsSlot: HTMLElement | null = null;
     private actions: Node[] = [];
+    private toolbar: Node | null = null;
+    private screen!: HTMLElement;
+    private search: ViewSearch | undefined;
+    /** The last reveal done (its `seq`). */
+    private revealed = 0;
     private scroller!: HTMLElement;
     private lines!: HTMLElement;
     private below!: HTMLElement;
@@ -102,6 +117,27 @@ export class TerminalView {
         this.actionsSlot?.replaceChildren(...this.actions);
     }
 
+    /** A bar under the title bar (the player's controls), or none. */
+    setToolbar(node: Node | null): void {
+        if (this.toolbar === node) return;
+        if (this.toolbar?.parentNode === this.element) this.element.removeChild(this.toolbar);
+        this.toolbar = node;
+        if (node) this.element.insertBefore(node, this.screen);
+    }
+
+    /** Search matches to highlight, and one to reveal; undefined for none. */
+    setSearch(search: ViewSearch | undefined): void {
+        this.search = search;
+        if (this.frame) this.render(this.frame);
+    }
+
+    /** Whether a settled line (its index in `frame.committed`) is drawn: settled, and within the lines kept. */
+    isDrawn(line: number): boolean {
+        const frame = this.frame;
+        if (!frame) return false;
+        return line >= this.fromCommitted(frame) && line < frame.committedCount;
+    }
+
     render(frame: Frame): void {
         const { options, doc } = this;
         const restarted = frame.committedCount < this.lastCount;
@@ -109,17 +145,29 @@ export class TerminalView {
         this.frame = frame;
         this.element.setAttribute('data-cvj-status', frame.status.kind);
 
+        // A match to reveal inside a collapsed block: open the block first.
+        const reveal = this.search?.reveal;
+        if (reveal && reveal.seq !== this.revealed && reveal.sub !== undefined && options.expandable) {
+            const block = frame.committed[reveal.line]?.block;
+            if (block !== undefined && this.expandAll === this.expanded.has(block)) {
+                if (this.expandAll) this.expanded.delete(block);
+                else this.expanded.add(block);
+            }
+        }
+
         // The lines: settled ones kept by key, moving ones redrawn when they change.
         const visible = this.visible(frame);
         const keep = new Map<string, Shown>();
         let previous: Node | null = null;
         for (const { line, key, toggle } of visible) {
             const blinkOn = line.tool?.state === 'running' ? frame.blinkOn : true;
+            const settled = this.search ? SETTLED_KEY.exec(key) : null;
+            const marks = settled ? this.search!.marks(markKey(Number(settled[1]), settled[2] === undefined ? undefined : Number(settled[2]))) : undefined;
             const old = this.shown.get(key);
             const item =
-                old && old.line === line && old.toggle === toggle && old.blinkOn === blinkOn
+                old && old.line === line && old.toggle === toggle && old.blinkOn === blinkOn && old.marks === marks
                     ? old
-                    : { node: lineElement(doc, line, blinkOn, toggle, options.dir === 'auto' ? 'auto' : undefined), line, toggle, blinkOn };
+                    : { node: lineElement(doc, line, blinkOn, toggle, options.dir === 'auto' ? 'auto' : undefined, marks), line, toggle, blinkOn, marks };
             if (old && old !== item) old.node.remove();
             const at: ChildNode | null = previous ? previous.nextSibling : this.lines.firstChild;
             if (item.node !== at) this.lines.insertBefore(item.node, at);
@@ -155,6 +203,20 @@ export class TerminalView {
         this.renderReadable(frame);
         if (restarted) this.follow?.reset();
         else this.follow?.update();
+        if (reveal && reveal.seq !== this.revealed) this.scrollToCurrent(reveal.seq);
+    }
+
+    /** Scrolls the transcript (not the page) so the current match is in its middle, and stops following. */
+    private scrollToCurrent(seq: number): void {
+        const mark = this.lines.querySelector<HTMLElement>('.cvj-mark-current');
+        if (!mark) return;
+        this.revealed = seq;
+        if (!this.options.scrollback) return;
+        const element = this.scroller;
+        const box = element.getBoundingClientRect();
+        const at = mark.getBoundingClientRect();
+        element.scrollTop += at.top - box.top - (element.clientHeight - at.height) / 2;
+        this.follow?.leave();
     }
 
     destroy(): void {
@@ -209,7 +271,9 @@ export class TerminalView {
         );
         this.below = h(doc, 'div', { 'aria-hidden': true });
         this.prompt = h(doc, 'div', { class: 'cvj-prompt', 'aria-hidden': true, dir: options.dir === 'auto' ? 'auto' : undefined });
-        figure.appendChild(h(doc, 'div', { class: 'cvj-screen', dir: options.dir === 'rtl' ? 'rtl' : 'ltr' }, this.scroller, this.below, this.prompt));
+        if (this.toolbar) figure.appendChild(this.toolbar);
+        this.screen = h(doc, 'div', { class: 'cvj-screen', dir: options.dir === 'rtl' ? 'rtl' : 'ltr' }, this.scroller, this.below, this.prompt);
+        figure.appendChild(this.screen);
 
         this.readable = options.transcriptForScreenReaders ? h(doc, 'ol', { class: 'cvj-visually-hidden', lang: 'en' }) : null;
         if (this.readable) figure.appendChild(this.readable);
@@ -232,12 +296,16 @@ export class TerminalView {
     // --- what is shown --------------------------------------------------------------------------------------------
 
     /** The lines to draw, with their keys and toggles: the React Terminal's algorithm. */
+    /** The first settled line drawn: without scrollback only the last `rows` lines can be visible (each is at least a row). */
+    private fromCommitted(frame: Frame): number {
+        const keep = this.options.scrollback ? this.options.maxScrollback : this.options.rows;
+        return Math.max(0, frame.committedCount - Math.max(0, keep - frame.transient.length));
+    }
+
     private visible(frame: Frame): { line: Line; key: string; toggle?: LineToggle }[] {
         const { options } = this;
         const committedCount = frame.committedCount;
-        // Without scrollback only the last `rows` lines can be visible (each is at least a row).
-        const keep = options.scrollback ? options.maxScrollback : options.rows;
-        const fromCommitted = Math.max(0, committedCount - Math.max(0, keep - frame.transient.length));
+        const fromCommitted = this.fromCommitted(frame);
         const shown = (block: string) => this.expandAll !== this.expanded.has(block);
         const visible: { line: Line; key: string; toggle?: LineToggle }[] = [];
         // A block's lines come together: its first line says whether it can grow, the rest follow.

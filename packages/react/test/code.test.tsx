@@ -26,6 +26,7 @@ const PROPS: CodeProps[] = [
     { theme: 'light', speed: 2 },
     { loop: true },
     { showRestart: true },
+    { showControls: true },
     { startAt: 28_000 },
     { showRestart: true, startAt: 1500, theme: 'light' },
     {
@@ -45,6 +46,7 @@ const PROPS: CodeProps[] = [
         showThinking: true,
         reducedMotion: 'ignore',
         showRestart: true,
+        showControls: true,
         startAt: 12_300,
     },
     { title: 'say "hi" & it\'s \\ fine', history: 3 },
@@ -108,6 +110,13 @@ export default function SessionReplay() {
         expect(reactCode({ form: 'live', props: { history: 'animate' } }).code).toContain('<TranscriptPlayer source={source} />');
         expect(reactCode({ form: 'live', session: UUID }).code).toContain(`useLiveSession(client, "${UUID}")`);
         expect(reactCode({ form: 'live' }).logFile).toBeNull();
+    });
+
+    it("writes TranscriptPlayer's buttons only when they are on", () => {
+        expect(reactCode({ props: { showControls: true } }).code).toMatch(/<TranscriptPlayer[^>]*\bshowControls\b/s);
+        expect(reactCode({ form: 'live', props: { showControls: true, showRestart: true } }).code).toMatch(/showRestart\s+showControls/);
+        expect(reactCode({ props: { showControls: false } }).code).not.toContain('showControls');
+        expect(reactCode({}).code).not.toContain('showControls');
     });
 
     it('says where the log goes', () => {

@@ -39,6 +39,9 @@
     --cvj-add-bg: rgba(78, 186, 101, 0.16);
     --cvj-del-bg: rgba(255, 107, 128, 0.16);
     --cvj-code: #b1b9f9;
+    --cvj-match-bg: rgba(240, 180, 76, 0.3);
+    --cvj-match-current-bg: #f0b44c;
+    --cvj-match-current-fg: #1a1a1f;
     --cvj-shadow: 0 18px 50px -12px rgba(0, 0, 0, 0.55);
     color-scheme: dark;
 }
@@ -57,6 +60,9 @@
     --cvj-add-bg: rgba(44, 138, 67, 0.12);
     --cvj-del-bg: rgba(196, 40, 63, 0.1);
     --cvj-code: #5a4fcf;
+    --cvj-match-bg: rgba(240, 170, 40, 0.3);
+    --cvj-match-current-bg: #e8932a;
+    --cvj-match-current-fg: #1f1e1c;
     --cvj-shadow: 0 18px 40px -16px rgba(30, 25, 20, 0.25);
     color-scheme: light;
 }
@@ -329,6 +335,87 @@
 }
 .cvj-cursor {
     color: var(--cvj-dim);
+}
+
+/* The controls: a bar under the title bar (docs/design/player-controls.md) */
+.cvj-button[aria-expanded='true'] {
+    background: var(--cvj-prompt-bg);
+    color: var(--cvj-fg);
+}
+.cvj-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    background: var(--cvj-titlebar-bg);
+    border-bottom: 1px solid var(--cvj-border);
+    font:
+        12px/1.4 system-ui,
+        sans-serif;
+    color: var(--cvj-dim);
+}
+.cvj-controls-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+.cvj-controls-field {
+    flex: 1 1 12em;
+    min-width: 8em;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--cvj-border);
+    border-radius: 6px;
+    background: var(--cvj-bg);
+    color: var(--cvj-fg);
+    font: inherit;
+}
+.cvj-controls-field:focus-visible {
+    outline: 2px solid var(--cvj-accent);
+    outline-offset: 0;
+}
+.cvj-controls-field[aria-invalid='true'] {
+    border-color: var(--cvj-error);
+}
+.cvj-controls .cvj-button {
+    width: auto;
+    min-width: 26px;
+    padding: 0 6px;
+    font: inherit;
+}
+.cvj-controls .cvj-button[aria-pressed='true'] {
+    background: var(--cvj-prompt-bg);
+    color: var(--cvj-fg);
+    box-shadow: inset 0 0 0 1px var(--cvj-border);
+}
+.cvj-controls .cvj-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.cvj-toggle-word {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+.cvj-controls-count {
+    min-width: 5.5em;
+    text-align: center;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.cvj-controls-count-error {
+    color: var(--cvj-error);
+}
+.cvj-mark {
+    background: var(--cvj-match-bg);
+    color: inherit;
+    border-radius: 2px;
+}
+/* The current match: a solid band and an outline, so it doesn't rest on colour alone. */
+.cvj-mark-current {
+    background: var(--cvj-match-current-bg);
+    color: var(--cvj-match-current-fg);
+    outline: 1px solid var(--cvj-match-current-fg);
 }
 
 .cvj-visually-hidden {

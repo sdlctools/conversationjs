@@ -57,6 +57,8 @@ export interface CodeProps {
     startAt?: number;
     /** A restart button beside play/pause. */
     showRestart?: boolean;
+    /** A ⋯ button beside play/pause that opens the controls (search). */
+    showControls?: boolean;
 }
 
 export interface ReactCodeOptions {
@@ -202,9 +204,10 @@ export function reactCode(options: ReactCodeOptions = {}): ReactCode {
     const name = options.name ?? (form === 'live' ? 'LiveSession' : 'SessionReplay');
     const terminal = terminalProps(props);
     const player = playerProps(props, form);
-    const restart = props.showRestart !== undefined && props.showRestart !== TRANSCRIPT_PLAYER_DEFAULTS.showRestart;
-    /** TranscriptPlayer's own buttons. */
-    const flags = restart ? ['showRestart'] : [];
+    const on = (flag: 'showRestart' | 'showControls') => props[flag] !== undefined && props[flag] !== TRANSCRIPT_PLAYER_DEFAULTS[flag];
+    const restart = on('showRestart');
+    /** TranscriptPlayer's own buttons, when on (both are off by default). The hook form draws its own play and restart buttons, and no controls. */
+    const flags = (['showRestart', 'showControls'] as const).filter(on);
     const install = 'npm install @conversationjs/react';
 
     if (form === 'live') {

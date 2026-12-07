@@ -20,6 +20,15 @@ export { useFollowOutput, type FollowOutput } from './useFollowOutput';
 export { useConversationStats, type ConversationStatsState } from './useConversationStats';
 export { useTranscriptClient, useLiveSessions, useLiveSession } from './useLive';
 export { TranscriptPlayer, type TranscriptPlayerProps } from './TranscriptPlayer';
+export {
+    useTranscriptSearch,
+    searchCountText,
+    type UseTranscriptSearchOptions,
+    type TranscriptSearchControls,
+    type TerminalSearch,
+    type SearchReveal,
+} from './useTranscriptSearch';
+export { ControlsBar, type ControlsBarProps } from './ControlsBar';
 export { TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS } from './defaults';
 export { useGifExport, type GifExportState, type GifExportControls } from './useGifExport';
 export * from '@conversationjs/core';

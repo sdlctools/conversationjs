@@ -181,7 +181,7 @@ export const CodePage = () => {
 
     const set = <K extends keyof CodeProps>(key: K, value: CodeProps[K]) => setProps((current) => ({ ...current, [key]: value }));
     const check = (
-        key: 'loop' | 'chrome' | 'scrollback' | 'showTokens' | 'expandable' | 'autoPlay' | 'showThinking' | 'showRestart',
+        key: 'loop' | 'chrome' | 'scrollback' | 'showTokens' | 'expandable' | 'autoPlay' | 'showThinking' | 'showRestart' | 'showControls',
         label: string,
         initial: boolean,
     ) => (
@@ -429,6 +429,8 @@ export const CodePage = () => {
                     {check('autoPlay', 'Play at once', true)}
                     {check('showThinking', 'Thinking', false)}
                     {check('showRestart', 'Restart button', false)}
+                    {/* The hook form draws its own buttons: the controls are TranscriptPlayer's and the element's. */}
+                    {form !== 'hook' && check('showControls', 'Controls (search)', false)}
                 </div>
 
                 <h2>How it looks</h2>
