@@ -49,6 +49,8 @@ export interface ElementCodeProps {
     reducedMotion?: 'respect' | 'ignore';
     startAt?: number;
     showRestart?: boolean;
+    /** A ⋯ button beside play/pause that opens the controls (search). */
+    showControls?: boolean;
 }
 
 export interface ElementCodeOptions {
@@ -87,6 +89,7 @@ export const ELEMENT_DEFAULTS = {
     reducedMotion: 'respect',
     startAt: 0,
     showRestart: false,
+    showControls: false,
 } as const;
 
 /** The version a script tag asks jsDelivr for: this release line (a test keeps it equal to package.json's). */
@@ -163,6 +166,7 @@ function attributes(options: ElementCodeOptions, framework: ElementFramework): s
     if (differs('showThinking')) out.push(['show-thinking', true]);
     if (differs('reducedMotion')) out.push(['reduced-motion', 'ignore']);
     if (differs('showRestart')) out.push(['show-restart', true]);
+    if (differs('showControls')) out.push(['show-controls', true]);
     const markup = out.map(([name, value]) => attribute(name, value, framework));
     return framework === 'angular' ? markup.map(inTemplateLiteral) : markup;
 }
