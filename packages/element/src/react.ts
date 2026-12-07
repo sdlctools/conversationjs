@@ -50,6 +50,7 @@ export interface ConversationPlayerAttributes {
     'play-label'?: string;
     'pause-label'?: string;
     'restart-label'?: string;
+    'controls-label'?: string;
     // How it plays.
     speed?: number;
     history?: HistoryMode;
@@ -58,6 +59,8 @@ export interface ConversationPlayerAttributes {
     autoplay?: boolean;
     'show-thinking'?: Off;
     'show-restart'?: Off;
+    /** A ⋯ button beside play/pause that opens the controls: search through the session. */
+    'show-controls'?: Off;
     // Its events, under their own names.
     onplay?: Handler;
     onpause?: Handler;

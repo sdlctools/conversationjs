@@ -62,6 +62,11 @@ export class FollowOutput {
         return this.following;
     }
 
+    /** Stop following: something was scrolled into view above the bottom (a search match). */
+    leave(): void {
+        this.following = false;
+    }
+
     /** After new output: to the bottom, if following. */
     update(): void {
         if (this.following) this.toBottom();

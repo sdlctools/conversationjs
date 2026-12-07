@@ -42,9 +42,10 @@ const PauseIcon = () => (
 );
 const MoreIcon = () => (
     <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
-        <circle cx="3" cy="8" r="1.5" fill="currentColor" />
-        <circle cx="8" cy="8" r="1.5" fill="currentColor" />
-        <circle cx="13" cy="8" r="1.5" fill="currentColor" />
+        <path
+            d="M1.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M6.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M11.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"
+            fill="currentColor"
+        />
     </svg>
 );
 const RestartIcon = () => (
