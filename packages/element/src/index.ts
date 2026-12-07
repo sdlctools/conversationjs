@@ -7,7 +7,8 @@
 import { defineConversationPlayer } from './element';
 
 export { ConversationPlayerElement, defineConversationPlayer, ATTRIBUTES } from './element';
-export { TerminalView, TERMINAL_VIEW_DEFAULTS, type TerminalViewOptions } from './render/terminal-view';
+export { TerminalView, TERMINAL_VIEW_DEFAULTS, type TerminalViewOptions, type ViewSearch } from './render/terminal-view';
+export { ControlsBar, type ControlsHost } from './controls';
 export { FollowOutput } from './render/follow';
 export { Playback, EMPTY_FRAME, type PlaybackOptions, type PlaybackStatus, type PlaybackChange, type PlaybackEnvironment } from './playback';
 

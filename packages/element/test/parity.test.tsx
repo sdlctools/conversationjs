@@ -2,8 +2,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, fireEvent, render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { Player, scriptToJsonl, TERMINAL_DEFAULTS, Terminal, type Frame, type PlayerOptions, type TerminalProps } from '@conversationjs/react';
-import { TERMINAL_VIEW_DEFAULTS, TerminalView, type TerminalViewOptions } from '../src/index';
+import {
+    Player,
+    scriptToJsonl,
+    TERMINAL_DEFAULTS,
+    Terminal,
+    TranscriptPlayer,
+    TranscriptSearch,
+    type Frame,
+    type PlayerOptions,
+    type TerminalProps,
+    type TranscriptPlayerControls,
+} from '@conversationjs/react';
+import { ConversationPlayerElement, TERMINAL_VIEW_DEFAULTS, TerminalView, type TerminalViewOptions } from '../src/index';
 
 /*
   The two renderers draw the same DOM: the React Terminal and the element's TerminalView are given the same frames,
@@ -155,5 +166,48 @@ describe('TerminalView draws what the React Terminal draws', () => {
         const first = view.element.querySelector('.cvj-lines')!.firstElementChild;
         view.render(all[21]!);
         expect(view.element.querySelector('.cvj-lines')!.firstElementChild).toBe(first);
+    });
+});
+
+describe('search marks and the controls bar, as React draws them', () => {
+    it('marks the same matches, the current one too, and reveals a match inside a collapsed block', () => {
+        const end = frames(MIXED, 100_000, { showThinking: true }).at(-1)!;
+        const player = new Player({ showThinking: true, loop: false });
+        player.write(MIXED);
+        player.end();
+        const search = new TranscriptSearch(player);
+        search.set({ query: 'case 2' });
+        const match = search.step(1)!;
+        expect(match.sub).toBeDefined();
+        const reveal = { line: match.line, sub: match.sub, seq: 1 };
+        const view = new TerminalView(document, {});
+        document.body.appendChild(view.element);
+        view.setSearch({ marks: (key) => search.marks(key), reveal });
+        view.render(end);
+        const { container } = render(<Terminal frame={end} search={{ marks: (key) => search.marks(key), reveal, version: 1 }} />);
+        expect(view.element.querySelector('.cvj-mark-current')).toHaveTextContent('case 2');
+        expect(canonical(view.element)).toBe(canonical(container.querySelector('.cvj-terminal')!));
+    });
+
+    it('draws the same bar', async () => {
+        const controls = { current: null as TranscriptPlayerControls | null };
+        const { container } = render(<TranscriptPlayer ref={controls} source={MIXED} autoPlay={false} showControls />);
+        act(() => fireEvent.click(container.querySelector('[aria-label="Controls"]')!));
+        const element = document.createElement('conversation-player') as ConversationPlayerElement;
+        element.setAttribute('show-controls', '');
+        element.setAttribute('autoplay', 'false');
+        element.log = MIXED;
+        document.body.appendChild(element);
+        await new Promise((done) => setTimeout(done, 0));
+        element.shadowRoot!.querySelector<HTMLElement>('[aria-label="Controls"]')!.click();
+        // The ids differ by design (each made unique its own way), and React mirrors a controlled field's value into an
+        // attribute; the rest is one markup.
+        const bar = (root: ParentNode) =>
+            canonical(root.querySelector('.cvj-controls')!)
+                .replace(/ id="[^"]*"/, '')
+                .replace(/ value=""/, '');
+        const actions = (root: ParentNode) => canonical(root.querySelector('.cvj-actions')!).replace(/ aria-controls="[^"]*"/, '');
+        expect(bar(element.shadowRoot!)).toBe(bar(container));
+        expect(actions(element.shadowRoot!)).toBe(actions(container));
     });
 });

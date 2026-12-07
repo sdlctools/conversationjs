@@ -1,4 +1,4 @@
-import { formatDuration, formatTokens, lineText, type Frame, type Line, type Span } from '@conversationjs/core';
+import { formatDuration, formatTokens, lineText, markLine, type Frame, type Line, type MarkedSpan, type MarkRange } from '@conversationjs/core';
 import { cx, h, type Child } from './dom';
 
 /*
@@ -7,16 +7,25 @@ import { cx, h, type Child } from './dom';
   stylesheet serves both. A parity test holds them together.
 */
 
-const spans = (doc: Document, list: readonly Span[]): Child[] =>
-    list.map((span) => (span.style ? h(doc, 'span', { class: `cvj-s-${span.style}` }, span.text) : span.text));
+const spans = (doc: Document, list: readonly MarkedSpan[]): Child[] =>
+    list.map((span) => {
+        const text = span.style ? h(doc, 'span', { class: `cvj-s-${span.style}` }, span.text) : span.text;
+        return span.mark ? h(doc, 'mark', { class: cx('cvj-mark', span.mark === 'current' && 'cvj-mark-current') }, text) : text;
+    });
 
 const GUTTER: Partial<Record<Line['kind'], string>> = { prompt: '❯', text: '●', thinking: '∴', error: '●' };
 
 /** What a click on a line does: expand its block, collapse it, or nothing. */
 export type LineToggle = 'expand' | 'collapse' | undefined;
 
-const parts = (doc: Document, line: Line, blinkOn: boolean): { className: string; content: Child[]; state?: string } => {
+const parts = (
+    doc: Document,
+    line: Line,
+    blinkOn: boolean,
+    marks: readonly MarkRange[] | undefined,
+): { className: string; content: Child[]; state?: string } => {
     const kind = line.kind;
+    const marked = markLine(line, marks);
     if (kind === 'blank') return { className: 'cvj-line cvj-blank', content: [] };
     if (kind === 'tool' && line.tool) {
         const { state, name } = line.tool;
@@ -25,14 +34,20 @@ const parts = (doc: Document, line: Line, blinkOn: boolean): { className: string
             state,
             content: [
                 h(doc, 'span', { class: 'cvj-gutter cvj-bullet', style: state === 'running' && !blinkOn ? 'visibility: hidden;' : undefined }, '●'),
-                h(doc, 'span', null, h(doc, 'span', { class: 'cvj-tool-name' }, name), line.spans.length > 0 && ['(', spans(doc, line.spans), ')']),
+                h(
+                    doc,
+                    'span',
+                    null,
+                    h(doc, 'span', { class: 'cvj-tool-name' }, marked.name ? spans(doc, marked.name) : name),
+                    marked.spans.length > 0 && ['(', spans(doc, marked.spans), ')'],
+                ),
             ],
         };
     }
     if (kind === 'result') {
         return {
             className: cx('cvj-line', 'cvj-result', line.error && 'cvj-result-error'),
-            content: [h(doc, 'span', { class: 'cvj-gutter' }, line.first ? '⎿' : ''), h(doc, 'span', null, spans(doc, line.spans))],
+            content: [h(doc, 'span', { class: 'cvj-gutter' }, line.first ? '⎿' : ''), h(doc, 'span', null, spans(doc, marked.spans))],
         };
     }
     if (kind === 'diff-add' || kind === 'diff-del' || kind === 'diff-ctx') {
@@ -41,20 +56,27 @@ const parts = (doc: Document, line: Line, blinkOn: boolean): { className: string
             content: [
                 h(doc, 'span', { class: 'cvj-lineno' }, line.lineNo === undefined ? '' : String(line.lineNo)),
                 h(doc, 'span', { class: 'cvj-sign' }, kind === 'diff-add' ? '+' : kind === 'diff-del' ? '-' : ' '),
-                h(doc, 'span', null, spans(doc, line.spans)),
+                h(doc, 'span', null, spans(doc, marked.spans)),
             ],
         };
     }
-    if (kind === 'more' || kind === 'notice') return { className: cx('cvj-line', `cvj-${kind}`), content: spans(doc, line.spans) };
+    if (kind === 'more' || kind === 'notice') return { className: cx('cvj-line', `cvj-${kind}`), content: spans(doc, marked.spans) };
     return {
         className: cx('cvj-line', `cvj-${kind}`, line.first && 'cvj-first'),
-        content: [h(doc, 'span', { class: 'cvj-gutter' }, line.first ? (GUTTER[kind] ?? '') : ''), h(doc, 'span', null, spans(doc, line.spans))],
+        content: [h(doc, 'span', { class: 'cvj-gutter' }, line.first ? (GUTTER[kind] ?? '') : ''), h(doc, 'span', null, spans(doc, marked.spans))],
     };
 };
 
-/** One transcript line; a `toggle` line expands or collapses its block on a click. */
-export const lineElement = (doc: Document, line: Line, blinkOn: boolean, toggle: LineToggle, dir: 'auto' | undefined): HTMLElement => {
-    const { className, content, state } = parts(doc, line, blinkOn);
+/** One transcript line; a `toggle` line expands or collapses its block on a click. `marks`: its search matches. */
+export const lineElement = (
+    doc: Document,
+    line: Line,
+    blinkOn: boolean,
+    toggle: LineToggle,
+    dir: 'auto' | undefined,
+    marks?: readonly MarkRange[],
+): HTMLElement => {
+    const { className, content, state } = parts(doc, line, blinkOn, marks);
     return h(
         doc,
         'div',
