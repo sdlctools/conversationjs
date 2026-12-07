@@ -118,6 +118,24 @@ const jsonl = scriptToJsonl({
 
 It produces the same records Claude Code writes, so it plays exactly like a real log.
 
+## Search
+
+`TranscriptSearch` finds text in everything a player will show, not only what has played: each match has the
+playback position where its line appears (`seek(match.at)`). It reads `player.settledLines()`, every line the replay
+settles with its index in `frame.committed`, and grows with a live log.
+
+```ts
+import { TranscriptSearch, markKey, markLine } from '@conversationjs/core';
+
+const search = new TranscriptSearch(player); // { expandable: false } to search collapsed tool output as shown
+search.set({ query: 'npm test', scope: 'everything', matchCase: false, wholeWord: false, regex: false });
+const match = search.step(1); // the first match; step(-1) goes back, wrapping
+player.seek(match.at);
+markLine(line, search.marks(markKey(match.line, match.sub))); // a line's spans, its matches marked, to draw
+```
+
+Plain search skips Arabic vowel marks (`كتب` finds `كَتَبَ`), and Whole word knows every script's letters.
+
 ## Conversation stats
 
 A conversation's tokens, API-equivalent cost, context size against the model's window, cache behaviour, tools, timing,

@@ -1,6 +1,7 @@
 # The player's controls, with search (CVJ-93)
 
-Status: **designed** (2026-12-07), on `feature/CVJ-93-player-controls`. Not built yet.
+Status: **built** (2026-12-07), on `feature/CVJ-93-player-controls` (CVJ-94 to CVJ-98). What building found is under
+"Built".
 
 ## What it is
 
@@ -39,7 +40,7 @@ version, when we exporting the code, it could come as param to the player, like 
 8. **The exported code sets only `showControls` / `show-controls`**, off by default. The scope and the toggles are the
    reader's choices in the bar, not the page author's.
 
-## Decisions made while designing (for the user to confirm)
+## Decisions made while designing (confirmed by the user, 2026-12-07)
 
 9. **Typing highlights; Enter or an arrow goes.** Typing in the field updates the highlights and the count (debounced,
    150 ms) but doesn't move the playback: pausing on every keystroke would be jarring. The first Enter, or ↓, goes to
@@ -175,3 +176,21 @@ One row, wrapping to two on a narrow terminal:
   closed block's header can come later.
 - **Searching the parts of a long prompt the player cuts** (`limits.promptLines`): the player can't show them, so
   search doesn't find them.
+
+## Built
+
+- **The colours are theme data.** `matchBg`, `matchCurrentBg` and `matchCurrentFg` joined `ThemeColors`, which a test
+  keeps equal to `terminal.css` (`--cvj-match-bg`, `--cvj-match-current-bg`, `--cvj-match-current-fg`). The current
+  match is a solid band with dark text and an outline; the others a translucent band. The GIF export ignores them.
+- **A second search didn't reveal its first match.** Clearing the reveal on a new search restarted its counter at 1,
+  the value the terminal had already revealed, so the match was counted and announced but its block stayed closed and
+  nothing scrolled. Found on the site's player, not by the tests (each searched once); the counter now only grows,
+  and both renderers have a test that searches twice.
+- **The bar is one markup in both renderers**, compared by the parity test like the terminal. The one difference
+  allowed is React's: a controlled field mirrors its value into a `value` attribute. The ⋯ icon is one path in both.
+- **The hook form of Get the code doesn't write the controls.** It draws its own play and restart buttons; adding
+  search there would mean writing `useTranscriptSearch` and a bar into the reader's component. The site hides the
+  checkbox for that form. The site's own main player is that form (the hook and a `Terminal`), so it wires
+  `useTranscriptSearch` and `ControlsBar` by hand, showing how a page with its own controls does it.
+- **Without scrollback** the terminal shows only its last rows. A match is brought there by seeking, but a match high
+  in a long block can sit above them, where no scrolling reaches it.
