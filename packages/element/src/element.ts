@@ -1,5 +1,6 @@
 import { fromUrl, TranscriptClient, type HistoryMode, type Player, type SessionMeta, type TranscriptSource } from '@conversationjs/core';
 import terminalCss from '../../core/src/terminal.css?raw';
+import { ControlsBar } from './controls';
 import { Playback, type PlaybackOptions, type PlaybackStatus } from './playback';
 import { h } from './render/dom';
 import { TerminalView, type TerminalViewOptions } from './render/terminal-view';
@@ -9,7 +10,8 @@ import { TerminalView, type TerminalViewOptions } from './render/terminal-view';
   (docs/design/web-component.md). Options are attributes; it's controlled as a media element is, by methods
   (play, pause, seek…), properties (position, duration, playing…) and events (play, pause, timeupdate, ended,
   loadeddata, error). Inside a shadow root: the terminal (TerminalView, the React Terminal's DOM) with core's
-  stylesheet, driven by Playback, and a play/pause button in its title bar, as TranscriptPlayer has.
+  stylesheet, driven by Playback, and a play/pause button in its title bar, as TranscriptPlayer has. With
+  `show-controls`, a ⋯ button beside it opens the controls: for now, search (docs/design/player-controls.md).
 
     <conversation-player src="/conversations/0f3c….jsonl" theme="light" start-at="28000" loop></conversation-player>
 
@@ -38,23 +40,29 @@ export const ATTRIBUTES = [
     'loop',
     'show-thinking',
     'show-restart',
+    'show-controls',
     'autoplay',
     'reduced-motion',
     'play-label',
     'pause-label',
     'restart-label',
+    'controls-label',
 ] as const;
 
 /** On unless the attribute says "false". */
 const ON_BY_DEFAULT = ['chrome', 'scrollback', 'show-tokens', 'expandable', 'autoplay'] as const;
 /** Off unless present (and not "false"). */
-const OFF_BY_DEFAULT = ['follow', 'loop', 'show-thinking', 'show-restart'] as const;
+const OFF_BY_DEFAULT = ['follow', 'loop', 'show-thinking', 'show-restart', 'show-controls'] as const;
 
 const ICONS = {
     play: 'M4 2.5v11l9-5.5z',
     pause: 'M4 2.5h3v11H4zM9 2.5h3v11H9z',
     restart: 'M8 3a5 5 0 1 1-4.9 6h1.6A3.5 3.5 0 1 0 8 4.5V7L4.5 3.75 8 .5z',
+    more: 'M1.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M6.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M11.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
 };
+
+/** Ids for the controls bars, unique in the page (aria-controls points into the same shadow root). */
+let barCount = 0;
 
 const SVG = 'http://www.w3.org/2000/svg';
 const icon = (doc: Document, d: string): SVGElement => {
@@ -126,6 +134,9 @@ export class ConversationPlayerElement extends Base {
     private lastPlaying = false;
     private lastTimeUpdate = 0;
     private loaded = false;
+    private bar: ControlsBar | null = null;
+    private barOpen = false;
+    private moreButton: HTMLButtonElement | null = null;
 
     constructor() {
         super();
@@ -342,12 +353,61 @@ export class ConversationPlayerElement extends Base {
         this.playback = playback;
         this.unsubscribe = playback.subscribe((change) => {
             if (change === 'frame') view.render(playback.frame);
+            this.bar?.update();
             this.stateChanged();
         });
         view.render(playback.frame);
+        // Ctrl+F (Cmd+F) inside the player opens its search; outside it, the browser's own find works as usual.
+        view.element.addEventListener('keydown', (event) => {
+            if (!this.flag('show-controls') || !(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+            event.preventDefault();
+            this.openBar();
+        });
+    }
+
+    // --- the controls ----------------------------------------------------------------------------------------------
+
+    private controlsBar(): ControlsBar {
+        if (this.bar) return this.bar;
+        barCount += 1;
+        this.bar = new ControlsBar(this.ownerDocument, `cvj-controls-${barCount}`, {
+            player: () => this.playback?.player ?? null,
+            expandable: () => this.flag('expandable'),
+            isDrawn: (line) => this.view?.isDrawn(line) ?? false,
+            pause: () => this.pause(),
+            seek: (ms) => this.seek(ms),
+            show: (search) => this.view?.setSearch(this.barOpen ? search : undefined),
+            closed: () => {
+                this.closeBar();
+                this.moreButton?.focus();
+            },
+        });
+        return this.bar;
+    }
+
+    private openBar(): void {
+        const bar = this.controlsBar();
+        if (!this.barOpen) {
+            this.barOpen = true;
+            this.view?.setToolbar(bar.element);
+            this.updateButtons();
+        }
+        bar.update();
+        bar.focus();
+    }
+
+    private closeBar(): void {
+        if (!this.barOpen) return;
+        this.barOpen = false;
+        this.view?.setToolbar(null);
+        this.view?.setSearch(undefined);
+        this.updateButtons();
     }
 
     private tearDown(): void {
+        this.closeBar();
+        this.bar?.destroy();
+        this.bar = null;
         this.unsubscribe?.();
         this.playback?.destroy();
         this.view?.destroy();
@@ -491,6 +551,34 @@ export class ConversationPlayerElement extends Base {
         );
         toggle.addEventListener('click', () => this.toggle());
         buttons.push(toggle);
+        this.moreButton = null;
+        if (this.flag('show-controls')) {
+            const controlsLabel = this.getAttribute('controls-label') ?? 'Controls';
+            const more = h(
+                doc,
+                'button',
+                {
+                    type: 'button',
+                    class: 'cvj-button',
+                    'aria-label': controlsLabel,
+                    title: `${controlsLabel} (Ctrl+F)`,
+                    'aria-expanded': this.barOpen ? 'true' : 'false',
+                    'aria-controls': this.barOpen ? this.bar?.element.id : undefined,
+                    'aria-keyshortcuts': 'Control+F Meta+F',
+                },
+                icon(doc, ICONS.more),
+            ) as HTMLButtonElement;
+            more.addEventListener('click', () => {
+                if (!this.barOpen) return this.openBar();
+                // The buttons are redrawn: the focus moves to the new ⋯.
+                this.closeBar();
+                this.moreButton?.focus();
+            });
+            this.moreButton = more;
+            buttons.push(more);
+        } else {
+            this.closeBar();
+        }
         view.setActions(buttons);
     }
 

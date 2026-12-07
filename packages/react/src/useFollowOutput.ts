@@ -23,6 +23,8 @@ export interface FollowOutput {
     readonly following: () => boolean;
     /** Scroll to the bottom and follow again. */
     readonly follow: () => void;
+    /** Stop following: something was scrolled into view above the bottom (a search match). */
+    readonly leave: () => void;
 }
 
 /**
@@ -101,6 +103,9 @@ export const useFollowOutput = (
         follow: () => {
             following.current = true;
             if (ref.current) toBottom(ref.current);
+        },
+        leave: () => {
+            following.current = false;
         },
     };
 };

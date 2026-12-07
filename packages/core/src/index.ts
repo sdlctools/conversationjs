@@ -22,7 +22,22 @@ export {
     type PlayerOptions,
     type HistoryMode,
     type PlayerListener,
+    type SettledLine,
 } from './player';
+export {
+    TranscriptSearch,
+    searchPattern,
+    searchText,
+    markKey,
+    markLine,
+    type SearchScope,
+    type SearchQuery,
+    type SearchMatch,
+    type MarkRange,
+    type MarkedSpan,
+    type TranscriptSearchOptions,
+    type SettledLinesSource,
+} from './search';
 export {
     BUILTIN_TOOLS,
     DEFAULT_LIMITS,

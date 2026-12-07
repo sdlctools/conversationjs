@@ -96,17 +96,18 @@ The example app's **Get the code** page writes all of these for your session and
 
 ## Attributes
 
-| Attribute                                           | Meaning                                                                                                                            |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `src`                                               | The log's URL; with `follow`, it's read as it grows                                                                                |
-| `server`, `session`                                 | A live session from [`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/server) (`session` empty: the newest) |
-| `window-title`                                      | The window's title (`title` is HTML's own: a tooltip over the whole element)                                                       |
-| `theme`, `rows`, `dir`, `label`                     | `dark`/`light`, rows of transcript (18), `ltr`/`rtl`/`auto`, the accessible name                                                   |
-| `chrome`, `scrollback`, `show-tokens`, `expandable` | On by default; `="false"` turns one off                                                                                            |
-| `speed`, `history`, `start-at`                      | Playback speed (1), `animate`/`instant`/a number of turns, where to start (ms of playback)                                         |
-| `loop`, `show-thinking`, `show-restart`             | Off by default; present turns one on                                                                                               |
-| `autoplay`, `reduced-motion`                        | `autoplay="false"` starts paused; `reduced-motion="ignore"` plays under the reader's setting                                       |
-| `play-label`, `pause-label`, `restart-label`        | The title bar's buttons, for translation                                                                                           |
+| Attribute                                                      | Meaning                                                                                                                            |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `src`                                                          | The log's URL; with `follow`, it's read as it grows                                                                                |
+| `server`, `session`                                            | A live session from [`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/server) (`session` empty: the newest) |
+| `window-title`                                                 | The window's title (`title` is HTML's own: a tooltip over the whole element)                                                       |
+| `theme`, `rows`, `dir`, `label`                                | `dark`/`light`, rows of transcript (18), `ltr`/`rtl`/`auto`, the accessible name                                                   |
+| `chrome`, `scrollback`, `show-tokens`, `expandable`            | On by default; `="false"` turns one off                                                                                            |
+| `speed`, `history`, `start-at`                                 | Playback speed (1), `animate`/`instant`/a number of turns, where to start (ms of playback)                                         |
+| `loop`, `show-thinking`, `show-restart`                        | Off by default; present turns one on                                                                                               |
+| `show-controls`                                                | Off by default; a ⋯ button beside play/pause opens search through the session (Ctrl+F or Cmd+F inside the player)                  |
+| `autoplay`, `reduced-motion`                                   | `autoplay="false"` starts paused; `reduced-motion="ignore"` plays under the reader's setting                                       |
+| `play-label`, `pause-label`, `restart-label`, `controls-label` | The title bar's buttons, for translation                                                                                           |
 
 Under `prefers-reduced-motion` it starts paused on the finished session, settled, unless told to ignore it.
 

@@ -108,6 +108,22 @@ your own (`seek`, `position`, `duration`…).
 <TranscriptPlayer source={source} startAt={28_000} /> // starts 0:28 into the replay
 ```
 
+### Search: `showControls`
+
+`showControls` adds a ⋯ button beside play/pause. It opens a bar under the title bar that searches the whole session,
+including what hasn't played yet: Messages (the prompts and the assistant's text) or Everything the player can show
+(tool calls and their output, thinking when `showThinking` is on), with Match case, Whole word and Regular expression.
+Typing counts and highlights; Enter (Shift+Enter: back) or the arrows go to a match and pause there, seeking to it
+when it hasn't played yet and opening its tool call when it's collapsed. Escape closes the bar; Ctrl+F (Cmd+F) opens it
+while the focus is in the player, and the browser's own find works everywhere else.
+
+```tsx
+<TranscriptPlayer source={source} showControls />
+```
+
+With the hook and your own `Terminal`, `useTranscriptSearch(controls, { rows, scrollback })` gives the same: pass its
+`terminal` to the `Terminal`'s `search` prop, and draw `<ControlsBar>` (or a bar of your own) as its `toolbar`.
+
 ## Live sessions
 
 With [`@conversationjs/server`](https://www.npmjs.com/package/@conversationjs/server) serving your Claude Code sessions:

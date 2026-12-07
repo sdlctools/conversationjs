@@ -1,6 +1,6 @@
 {
     "name": "@conversationjs/export",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "description": "Export a Claude Code session as an animated GIF, in the browser or on the command line: the same frames as the conversationjs Terminal, Unicode and right-to-left text included.",
     "keywords": [
         "claude",
@@ -51,7 +51,7 @@
         "prepublishOnly": "npm run build"
     },
     "dependencies": {
-        "@conversationjs/core": "0.1.4",
+        "@conversationjs/core": "0.1.5",
         "bidi-js": "^1.1.0",
         "get-east-asian-width": "^1.7.0",
         "gifenc": "^1.0.3",

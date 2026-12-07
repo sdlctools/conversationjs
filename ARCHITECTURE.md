@@ -173,6 +173,13 @@ The same player replays a finished log or follows a growing one:
 It also keeps Claude Code's **token counter** (`frame.tokens`, updated as each message finishes playing),
 `playbackTs` (the moment on screen) and, optionally, a `StatsTracker` (`stats: true`).
 
+**Search** (`core/src/search.ts`) can't read the frame, which holds only what has played. The lines a phase commits
+come from one pure function, `phaseLines()`, which both `commit()` and `player.settledLines()` read: every line the
+replay settles, with its index in `frame.committed` and the position where it settles. It stops at a tool still
+waiting for its result. `TranscriptSearch` matches over it (Messages or Everything, collapsed blocks searched in full
+when they can expand), and `markLine()` splits a line's spans at the matches for both renderers. Design:
+[`docs/design/player-controls.md`](docs/design/player-controls.md).
+
 ### 2.3 Presentation (`tools.ts`, `text.ts`)
 
 **Tool presenters** draw each tool the way Claude Code does: `Update(file)` with a numbered diff, `Bash(cmd)` with
@@ -255,6 +262,10 @@ flowchart TB
   memoised. The moving screen is `aria-hidden`; screen readers get the settled transcript as a list.
 - **Expanding:** a click on a tool call (or its "… +N lines") swaps in its `expand()` lines. Ctrl+O toggles all of
   them; the browser's own Ctrl+O is taken over only while the terminal has focus.
+- **The controls** (`showControls`): a ⋯ button beside play/pause opens `ControlsBar` as the `Terminal`'s `toolbar`,
+  for now search. `useTranscriptSearch` holds its state over core's `TranscriptSearch`; going to a match pauses, and
+  seeks only when the match isn't drawn. The `Terminal`'s `search` prop draws the marks and reveals a match (its block
+  opened, the transcript scrolled to it without moving the page, `useFollowOutput` told to `leave()`).
 - **Theming** is a stylesheet (`@conversationjs/react/styles.css`) with `--cvj-*` custom properties, dark and light.
   Its source is core's `terminal.css` (`@conversationjs/core/terminal.css`), shared with the Web Component; react's
   build copies it.
@@ -293,6 +304,8 @@ played frames and compares their DOM. Options are attributes (`window-title`, `t
 events); `src` is read through `sourceForUrl()`, a subclass's extension point. `/class` exports it without defining
 the tag; `/react` defines it and declares the tag for React 19's JSX; `/code` writes HTML, React 19, Vue, Angular and
 Svelte with the shared printer `@conversationjs/core/code-layout` (its JSX helpers shared with `@conversationjs/react/code`).
+`show-controls` adds the same ⋯ button and search bar as React's (`controls.ts`, the same markup, compared by the parity
+test).
 Design: [`docs/design/web-component.md`](docs/design/web-component.md), React 19:
 [`docs/design/react-element.md`](docs/design/react-element.md).
 
