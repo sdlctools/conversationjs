@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TranscriptSearch, type MarkRange, type SearchMatch, type SearchScope } from '@conversationjs/core';
 import { TERMINAL_DEFAULTS } from './defaults';
 import type { TranscriptPlayerControls } from './useTranscriptPlayer';
@@ -97,6 +97,8 @@ export const useTranscriptSearch = (controls: TranscriptPlayerControls, options:
     const [reveal, setReveal] = useState<SearchReveal | undefined>(undefined);
     const [announcement, setAnnouncement] = useState('');
     const bump = useCallback(() => setVersion((value) => value + 1), []);
+    // Only ever grows: a new search clears the reveal, and its first match must not look like one already revealed.
+    const revealSeq = useRef(0);
 
     // A new query (after a pause in the typing), new options, or a new player: search again.
     useEffect(() => {
@@ -133,7 +135,8 @@ export const useTranscriptSearch = (controls: TranscriptPlayerControls, options:
             const keep = scrollback ? maxScrollback : rows;
             const from = Math.max(0, frame.committedCount - Math.max(0, keep - frame.transient.length));
             if (match.line < from || match.line >= frame.committedCount) seek(match.at);
-            setReveal((before) => ({ line: match.line, sub: match.sub, seq: (before?.seq ?? 0) + 1 }));
+            revealSeq.current += 1;
+            setReveal({ line: match.line, sub: match.sub, seq: revealSeq.current });
             bump();
             const text = search.lineText(match);
             setAnnouncement(`${searchCountText(search, query)}: ${text}`);

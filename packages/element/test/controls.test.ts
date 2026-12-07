@@ -96,6 +96,19 @@ describe('<conversation-player show-controls>', () => {
         expect(status()).toMatch(/^3 of 3: /);
     });
 
+    it('reveals the first match of a second search too', async () => {
+        const { root, more, type, enter, current, count } = await make();
+        more()!.click();
+        await type('Run the');
+        expect(count()).toBe('1 match');
+        enter();
+        expect(current()).toHaveTextContent('Run the');
+        await type('the error is');
+        enter();
+        expect(current()).toHaveTextContent('the error is');
+        expect(root.querySelector('.cvj-expanded')).toHaveTextContent('Bash(npm test)');
+    });
+
     it('Messages leaves the tools out; an invalid pattern shows its error', async () => {
         const { root, more, type, count, field } = await make();
         more()!.click();

@@ -64,6 +64,8 @@ export class ControlsBar {
     private options = { matchCase: false, wholeWord: false, regex: false };
     private timer: ReturnType<typeof setTimeout> | undefined;
     private reveal: ViewSearch['reveal'];
+    /** Only ever grows: a new search clears the reveal, and its first match must not look like one already revealed. */
+    private revealSeq = 0;
 
     constructor(
         private readonly doc: Document,
@@ -191,7 +193,8 @@ export class ControlsBar {
         if (!search || !match) return;
         this.host.pause();
         if (!this.host.isDrawn(match.line)) this.host.seek(match.at);
-        this.reveal = { line: match.line, sub: match.sub, seq: (this.reveal?.seq ?? 0) + 1 };
+        this.revealSeq += 1;
+        this.reveal = { line: match.line, sub: match.sub, seq: this.revealSeq };
         this.draw();
         this.status.textContent = `${countText(search, this.query)}: ${search.lineText(match)}`;
     }

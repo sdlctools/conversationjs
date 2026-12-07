@@ -89,6 +89,18 @@ describe("the player's controls", () => {
         expect(screen.getByRole('status')).toHaveTextContent(/^3 of 3: /);
     });
 
+    it('reveals the first match of a second search too', async () => {
+        const { container, more, type, enter, current } = setup();
+        fireEvent.click(more());
+        await type('Run the', '1 match');
+        act(() => enter());
+        expect(current()).toHaveTextContent('Run the');
+        await type('the error is', '1 match');
+        act(() => enter());
+        await waitFor(() => expect(current()).toHaveTextContent('the error is'));
+        expect(container.querySelector('.cvj-expanded')).toHaveTextContent('Bash(npm test)');
+    });
+
     it('Messages leaves the tools out; an invalid pattern shows its error', async () => {
         const { more, type } = setup();
         fireEvent.click(more());
