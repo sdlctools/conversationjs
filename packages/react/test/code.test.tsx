@@ -6,6 +6,17 @@ import ts from 'typescript';
 import { afterAll, describe, expect, it } from 'vitest';
 import { jsString, reactCode, type CodeProps, type ReactCodeOptions } from '../src/code/index';
 
+/**
+ * The value of `source`, which must be one string literal and nothing else: read by TypeScript's parser, not run.
+ * Undefined when it's anything else or doesn't parse.
+ */
+const stringLiteralValue = (source: string): string | undefined => {
+    if (ts.transpileModule(source, { reportDiagnostics: true }).diagnostics?.length) return undefined;
+    const [statement, ...rest] = ts.createSourceFile('literal.ts', source, ts.ScriptTarget.Latest).statements;
+    if (rest.length || !statement || !ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) return undefined;
+    return statement.expression.text;
+};
+
 const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
 
 /** A spread of options: every form and loading, no props, a few, all of them, long and awkward strings. */
@@ -107,7 +118,7 @@ export default function SessionReplay() {
 
     it('writes strings that read back as typed', () => {
         for (const text of ['plain', 'say "hi"', "it's", `both ' and "`, 'back\\slash', 'new\nline', 'جلسة 🚀', '\u2028', '\u0001']) {
-            expect(new Function(`return ${jsString(text)}`)()).toBe(text);
+            expect(stringLiteralValue(jsString(text))).toBe(text);
         }
     });
 
