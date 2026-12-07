@@ -1,7 +1,8 @@
-import { memo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
-import { formatDuration, formatTokens, lineText, type Frame, type Line, type Span } from '@conversationjs/core';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { formatDuration, formatTokens, lineText, markKey, markLine, type Frame, type Line, type MarkedSpan, type MarkRange } from '@conversationjs/core';
 import { useFollowOutput } from './useFollowOutput';
 import { TERMINAL_DEFAULTS } from './defaults';
+import type { TerminalSearch } from './useTranscriptSearch';
 
 /*
   A frame drawn as Claude Code's terminal: the transcript, then, pinned
@@ -39,6 +40,12 @@ export interface TerminalProps {
     theme?: 'dark' | 'light';
     /** Buttons for the title bar. */
     actions?: ReactNode;
+    /** A bar drawn under the title bar (the player's controls). */
+    toolbar?: ReactNode;
+    /** Search matches to highlight, and one to bring into view (`useTranscriptSearch`'s `terminal`). */
+    search?: TerminalSearch;
+    /** Keys pressed anywhere inside the terminal (the player's Ctrl+F). */
+    onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
     /** Draw the window's title bar (default true). */
     chrome?: boolean;
     /** The accessible name of the terminal (default "Claude Code session"). */
@@ -66,9 +73,12 @@ export interface TerminalProps {
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ');
 
-const SpanView = ({ span }: { span: Span }) => (span.style ? <span className={`cvj-s-${span.style}`}>{span.text}</span> : <>{span.text}</>);
+const SpanView = ({ span }: { span: MarkedSpan }) => {
+    const text = span.style ? <span className={`cvj-s-${span.style}`}>{span.text}</span> : <>{span.text}</>;
+    return span.mark ? <mark className={cx('cvj-mark', span.mark === 'current' && 'cvj-mark-current')}>{text}</mark> : text;
+};
 
-const Spans = ({ spans }: { spans: readonly Span[] }) => (
+const Spans = ({ spans }: { spans: readonly MarkedSpan[] }) => (
     <>
         {spans.map((span, index) => (
             <SpanView key={index} span={span} />
@@ -81,8 +91,10 @@ const GUTTER: Partial<Record<Line['kind'], string>> = { prompt: '❯', text: '�
 /** What a click on a line does: expand its block, collapse it, or nothing. */
 export type LineToggle = 'expand' | 'collapse' | undefined;
 
-const lineParts = (line: Line, blinkOn: boolean): { className: string; content: ReactNode; state?: string } => {
+const lineParts = (line: Line, blinkOn: boolean, marks: readonly MarkRange[] | undefined): { className: string; content: ReactNode; state?: string } => {
     const kind = line.kind;
+    const marked = markLine(line, marks);
+    const spans = marked.spans;
     if (kind === 'blank') return { className: 'cvj-line cvj-blank', content: null };
     if (kind === 'tool' && line.tool) {
         const { state, name } = line.tool;
@@ -95,10 +107,10 @@ const lineParts = (line: Line, blinkOn: boolean): { className: string; content: 
                         ●
                     </span>
                     <span>
-                        <span className="cvj-tool-name">{name}</span>
-                        {line.spans.length > 0 && (
+                        <span className="cvj-tool-name">{marked.name ? <Spans spans={marked.name} /> : name}</span>
+                        {spans.length > 0 && (
                             <>
-                                (<Spans spans={line.spans} />)
+                                (<Spans spans={spans} />)
                             </>
                         )}
                     </span>
@@ -113,7 +125,7 @@ const lineParts = (line: Line, blinkOn: boolean): { className: string; content: 
                 <>
                     <span className="cvj-gutter">{line.first ? '⎿' : ''}</span>
                     <span>
-                        <Spans spans={line.spans} />
+                        <Spans spans={spans} />
                     </span>
                 </>
             ),
@@ -127,20 +139,20 @@ const lineParts = (line: Line, blinkOn: boolean): { className: string; content: 
                     <span className="cvj-lineno">{line.lineNo ?? ''}</span>
                     <span className="cvj-sign">{kind === 'diff-add' ? '+' : kind === 'diff-del' ? '-' : ' '}</span>
                     <span>
-                        <Spans spans={line.spans} />
+                        <Spans spans={spans} />
                     </span>
                 </>
             ),
         };
     }
-    if (kind === 'more' || kind === 'notice') return { className: cx('cvj-line', `cvj-${kind}`), content: <Spans spans={line.spans} /> };
+    if (kind === 'more' || kind === 'notice') return { className: cx('cvj-line', `cvj-${kind}`), content: <Spans spans={spans} /> };
     return {
         className: cx('cvj-line', `cvj-${kind}`, line.first && 'cvj-first'),
         content: (
             <>
                 <span className="cvj-gutter">{line.first ? (GUTTER[kind] ?? '') : ''}</span>
                 <span>
-                    <Spans spans={line.spans} />
+                    <Spans spans={spans} />
                 </span>
             </>
         ),
@@ -148,8 +160,21 @@ const lineParts = (line: Line, blinkOn: boolean): { className: string; content: 
 };
 
 /** One transcript line. Memoised: settled lines never change. A `toggle` line expands or collapses its block on a click. */
-export const LineView = memo(function LineView({ line, blinkOn, toggle, dir }: { line: Line; blinkOn: boolean; toggle?: LineToggle; dir?: 'auto' }) {
-    const { className, content, state } = lineParts(line, blinkOn);
+export const LineView = memo(function LineView({
+    line,
+    blinkOn,
+    toggle,
+    dir,
+    marks,
+}: {
+    line: Line;
+    blinkOn: boolean;
+    toggle?: LineToggle;
+    dir?: 'auto';
+    /** Search matches in this line. */
+    marks?: readonly MarkRange[];
+}) {
+    const { className, content, state } = lineParts(line, blinkOn, marks);
     return (
         <div
             className={cx(className, toggle && 'cvj-toggle', toggle === 'collapse' && 'cvj-expanded')}
@@ -214,6 +239,9 @@ export const Terminal = ({
     maxScrollback = TERMINAL_DEFAULTS.maxScrollback,
     theme = TERMINAL_DEFAULTS.theme,
     actions,
+    toolbar,
+    search,
+    onKeyDown,
     chrome = TERMINAL_DEFAULTS.chrome,
     label = TERMINAL_DEFAULTS.label,
     transcriptForScreenReaders = TERMINAL_DEFAULTS.transcriptForScreenReaders,
@@ -231,7 +259,7 @@ export const Terminal = ({
     const lastCount = useRef(0);
     if (committedCount < lastCount.current) generation.current += 1;
     lastCount.current = committedCount;
-    useFollowOutput(scroller, frame.key, { enabled: scrollback, resetKey: generation.current });
+    const follow = useFollowOutput(scroller, frame.key, { enabled: scrollback, resetKey: generation.current });
 
     // Without scrollback only the last `rows` lines can be visible (each is at least a row).
     const keep = scrollback ? maxScrollback : rows;
@@ -240,7 +268,36 @@ export const Terminal = ({
     const [expandAll, setExpandAll] = useState(false);
     const shown = (block: string) => expandAll !== expanded.has(block);
 
-    const visible: { line: Line; key: string; toggle?: LineToggle }[] = [];
+    // A search match to bring into view: its block opened (once per reveal), then its line scrolled to (below).
+    const reveal = search?.reveal;
+    const revealed = useRef(0);
+    useEffect(() => {
+        if (!reveal || revealed.current === reveal.seq) return;
+        if (reveal.sub === undefined || !expandable) return;
+        const block = frame.committed[reveal.line]?.block;
+        if (block === undefined || expandAll !== expanded.has(block)) return;
+        setExpanded((before) => {
+            const next = new Set(before);
+            if (expandAll) next.delete(block);
+            else next.add(block);
+            return next;
+        });
+    }, [reveal, expandable, frame.committed, expandAll, expanded]);
+    useLayoutEffect(() => {
+        const element = scroller.current;
+        if (!reveal || revealed.current === reveal.seq || !element) return;
+        const mark = element.querySelector<HTMLElement>('.cvj-mark-current');
+        if (!mark) return;
+        revealed.current = reveal.seq;
+        if (!scrollback) return;
+        // Scroll the transcript only (scrollIntoView would move the page too), the match in its middle.
+        const box = element.getBoundingClientRect();
+        const at = mark.getBoundingClientRect();
+        element.scrollTop += at.top - box.top - (element.clientHeight - at.height) / 2;
+        follow.leave();
+    });
+
+    const visible: { line: Line; key: string; toggle?: LineToggle; marks?: readonly MarkRange[] }[] = [];
     // A block's lines come together: its first line says whether it can grow, the rest follow.
     let block: { id: string; state: LineToggle } | undefined;
     const add = (line: Line, key: string) => {
@@ -264,6 +321,13 @@ export const Terminal = ({
         visible.push({ line, key, toggle: block.state === 'expand' && line.kind === 'more' ? 'expand' : undefined });
     };
     for (let index = fromCommitted; index < committedCount; index += 1) add(frame.committed[index]!, `c${index}`);
+    if (search) {
+        // The keys of settled lines are `c<index>`, and `c<index>x<n>` for a block's full lines: search's `markKey`.
+        for (const item of visible) {
+            const key = /^c(\d+)(?:x(\d+))?$/.exec(item.key);
+            if (key) item.marks = search.marks(markKey(Number(key[1]), key[2] === undefined ? undefined : Number(key[2])));
+        }
+    }
     frame.transient.forEach((line, index) => add(line, `t${index}`));
 
     const toggleBlock = (event: MouseEvent<HTMLElement>) => {
@@ -285,6 +349,7 @@ export const Terminal = ({
             style={{ ...style, ['--cvj-rows' as string]: rows }}
             aria-label={label}
             data-cvj-status={frame.status.kind}
+            onKeyDown={onKeyDown}
         >
             {chrome && (
                 <div className="cvj-titlebar">
@@ -299,6 +364,7 @@ export const Terminal = ({
                     <span className="cvj-actions">{actions}</span>
                 </div>
             )}
+            {toolbar}
             <div className="cvj-screen" dir={dir === 'rtl' ? 'rtl' : 'ltr'}>
                 {/* Focusable when it scrolls, so a keyboard can scroll it; what it shows is hidden from screen readers, which read the list below. */}
                 <div
@@ -321,11 +387,12 @@ export const Terminal = ({
                     }}
                 >
                     <div className="cvj-lines" aria-hidden onClick={expandable ? toggleBlock : undefined}>
-                        {visible.map(({ line, key, toggle }) => (
+                        {visible.map(({ line, key, toggle, marks }) => (
                             <LineView
                                 key={key}
                                 line={line}
                                 toggle={toggle}
+                                marks={marks}
                                 dir={dir === 'auto' ? 'auto' : undefined}
                                 blinkOn={line.tool?.state === 'running' ? frame.blinkOn : true}
                             />
