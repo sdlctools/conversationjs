@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from 'react';
+import { useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useColorScheme } from '@mui/material/styles';
 import { Link } from 'react-router';
 import { StatsPanel } from './StatsPanel';
@@ -12,9 +12,11 @@ import {
     fromFile,
     fromFileHandle,
     fromUrl,
+    ControlsBar,
     Terminal,
     TranscriptPlayer,
     useTranscriptPlayer,
+    useTranscriptSearch,
     type HistoryMode,
     type TranscriptSource,
 } from '@conversationjs/react';
@@ -24,7 +26,8 @@ import {
   of your own sessions (followed live through the dev server's tail
   endpoint), a file (read once, or followed as it grows), or a URL — and
   watch it play. The left column is `useTranscriptPlayer` + `Terminal` with
-  custom controls; further down, the drop-in `<TranscriptPlayer>`.
+  custom controls, and search from `useTranscriptSearch` behind a ⋯ button;
+  further down, the drop-in `<TranscriptPlayer>`, with `showControls`.
 */
 
 type Choice =
@@ -129,6 +132,25 @@ export const PlayerPage = () => {
 
     const sample = useMemo(() => fromUrl(`${import.meta.env.BASE_URL}sample-session.jsonl`), []);
 
+    // Search, as TranscriptPlayer's showControls does it, with the published pieces.
+    const search = useTranscriptSearch(controls, { rows, scrollback });
+    const barId = useId();
+    const moreButton = useRef<HTMLButtonElement>(null);
+    const [focusKey, setFocusKey] = useState(0);
+    const openSearch = () => {
+        search.setOpen(true);
+        setFocusKey((key) => key + 1);
+    };
+    const closeSearch = () => {
+        search.setOpen(false);
+        moreButton.current?.focus();
+    };
+    const onTerminalKey = (event: KeyboardEvent<HTMLElement>) => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'f') return;
+        event.preventDefault();
+        openSearch();
+    };
+
     const pick = (next: Choice, nextHistory?: number) => {
         if (nextHistory !== undefined) setHistoryIndex(nextHistory);
         setChoice(next);
@@ -170,6 +192,28 @@ export const PlayerPage = () => {
                         theme={theme}
                         dir={dir}
                         className={dragging ? 'is-dragging' : undefined}
+                        search={search.open ? search.terminal : undefined}
+                        onKeyDown={onTerminalKey}
+                        toolbar={search.open ? <ControlsBar id={barId} search={search} onClose={closeSearch} focusKey={focusKey} /> : undefined}
+                        actions={
+                            <button
+                                ref={moreButton}
+                                type="button"
+                                className="cvj-button"
+                                aria-label="Controls"
+                                title="Controls (Ctrl+F)"
+                                aria-expanded={search.open}
+                                aria-controls={search.open ? barId : undefined}
+                                onClick={() => (search.open ? closeSearch() : openSearch())}
+                            >
+                                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden>
+                                    <path
+                                        d="M1.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M6.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M11.5 8a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0"
+                                        fill="currentColor"
+                                    />
+                                </svg>
+                            </button>
+                        }
                     />
 
                     <div className="transport">
@@ -399,7 +443,7 @@ const live = useMemo(() =>
 const { frame } = useTranscriptPlayer(live, { history: 1 });
 return <Terminal frame={frame} />;`}</pre>
                 </div>
-                <TranscriptPlayer source={sample} title="~/stepline — claude" rows={14} loop theme="light" showRestart />
+                <TranscriptPlayer source={sample} title="~/stepline — claude" rows={14} loop theme="light" showRestart showControls />
             </section>
         </>
     );
