@@ -1,5 +1,6 @@
 import { PLAYER_DEFAULTS, type HistoryMode } from '@conversationjs/core';
 import {
+    commentText,
     functionComponent,
     group,
     hardline,
@@ -193,7 +194,7 @@ export function elementCode(options: ElementCodeOptions = {}): ElementCode {
     const logFile = live ? null : { path: log.replace(/^\//, ''), relativeTo: 'public' as const };
     const note = live
         ? 'Sessions come from @conversationjs/server: npx conversationjs serve, or conversationsVitePlugin() in development.'
-        : `${log.startsWith('/') ? `public${log}` : log} on your site; ${REDACT_NOTE}`;
+        : `${commentText(log.startsWith('/') ? `public${log}` : log)} on your site; ${REDACT_NOTE}`;
     const player = element(TAG, attributes(options, framework), framework);
     const importLine = 'import "@conversationjs/element";';
     const install = 'npm install @conversationjs/element';

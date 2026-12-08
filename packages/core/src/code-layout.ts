@@ -205,6 +205,17 @@ export const jsString = (text: string): string => {
     return `${quote}${body}${quote}`;
 };
 
+/**
+ * Text for a one-line comment in any generated file, `// …` in a script or `<!-- … -->` in markup, so that it stays
+ * one: a line break (which ends a `//` comment) is written as its escape, `-->` and `--!>` (which end a markup comment)
+ * and `</script` (which ends the script around a comment) are broken apart. Other text is unchanged.
+ */
+export const commentText = (text: string): string =>
+    text
+        .replace(/[\r\n\u2028\u2029]/g, (char) => ESCAPES[char]!)
+        .replace(/--(!?)>/g, '--$1 >')
+        .replace(/<\/(script)/gi, '<\\/$1');
+
 /** A JSX attribute: `name`, `name="text"` or `name={value}`. */
 export const jsxAttribute = (name: string, value: string | number | boolean): string => {
     if (value === true) return name;
