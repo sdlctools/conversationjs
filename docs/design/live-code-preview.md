@@ -166,6 +166,13 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
   nothing needs it), beside `src/code/liveLink.ts`. The Live preview link sits where the preview was, opening a new tab;
   Start at (seconds) is under What to show. `sucrase` left the site's dependencies. The page's description says
   "a link to a live preview that runs it". `git grep "new Function"` finds only the docs.
+- **CVJ-104, the site's preview from the options** (decisions 10 to 12): `src/code/OptionsPreview.tsx` makes
+  `<conversation-player>` with `document.createElement`, sets `elementAttributes()` on it (without `src`) and the log
+  as its `source`, or renders `TranscriptPlayer` with the props; a change of the options is a new player, keyed by
+  them. `bridge.ts` and `PreviewTransport.tsx` came back from before CVJ-101, unchanged, and the Start at field went.
+  `elementAttributes()` is new in `@conversationjs/element/code` (next release), and `elementCode()` builds on the same
+  list; a test holds the two equal over every generator case. The page's tests check the preview plays the page's log
+  with nothing else fetched, has exactly the code's attributes, and resumes after an option change.
 - **CVJ-102, the docs:** the earlier designs (`react-code.md`, `web-component.md`, `react-element.md`) say at the top
   where the preview went and keep their history; `ARCHITECTURE.md`, `DESIGN.md` (the subdomain), the element's README,
   the how-to and the site's README follow the split.
