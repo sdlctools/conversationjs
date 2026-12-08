@@ -1,0 +1,122 @@
+# The live code preview, as its own app (CVJ-99)
+
+Status: **proposed** (2026-12-08).
+
+## Why
+
+A repository scanner ([scanrepo.dev](https://www.scanrepo.dev/scan/github/sdlctools/conversationjs)) rates this
+repository critical for one line: `new Function(...)` in `examples/react-demo/src/react-code/runner.ts`, the Get the
+code page's preview, which compiles the editor's TSX and runs it (`react-code.md`, decision 1, "Safety"). It is a
+playground's eval, and it was never reachable from a link: the page runs only what its editor holds. But the
+repository is the library's, and a reader (or a tool) deciding whether to install `@conversationjs/*` sees a critical
+finding first.
+
+The user (2026-12-08): "We will keep this page get the code, but without the live preview. and we will give a link to
+constructor which will be a separate application just for getting the conversationjs code. So we will get rid of this
+critical finding."
+
+## Decisions
+
+The user's (2026-12-08):
+
+1. **The site's Get the code has no preview at all**: neither the React preview (which runs the code) nor the HTML one
+   (which puts the editor's markup into the page). It keeps the framework switcher, the options, the editor, Copy,
+   Download, the install line and where the log goes, and gains a **Live preview** link. (Not chosen: a player drawn
+   by the site from the options, without the code.)
+2. **The playground is a separate app in its own repository**, `conversationjs-live-code-preview` (a folder beside
+   this repository, `../conversationjs-live-code-preview`, then `sdlctools/conversationjs-live-code-preview` on
+   GitHub), a one-page app with the same Get the code view and its running preview.
+3. **It is published at a subdomain, `play.conversationjs.dev`**, by its own GitHub Pages workflow. The DNS record
+   (a CNAME to `sdlctools.github.io`, on Cloudflare) and the repository's Pages custom domain are the user's to set.
+
+Proposed (agent, for the user's review):
+
+4. **The app is built on the published packages**, `@conversationjs/react` and `@conversationjs/element` from npm
+   (`^0.1.5`: the release with the player's controls and search), not on this repository's sources. It previews what a
+   developer installs; an option a release adds reaches the app when its dependency is bumped.
+5. **The link carries the options, never code.** The site opens `https://play.conversationjs.dev/?…` with the page's
+   options as query parameters (below); the app writes the code again from them with the same generators. A link can
+   still not run anything but generated code, and every value is checked on arrival: a parameter the app doesn't know,
+   or a value outside its set, is dropped, and the generators quote every string they write (`jsString`, the
+   attribute quoting). Hand edits on the site don't travel; the link's note says so.
+6. **The sidebar's player (transport, "Start here") stays with the preview, in the app.** The site, with no player to
+   scrub, gets a **Start at** field (seconds) under What to show.
+7. **The site's editor stays editable for every framework.** It was read-only for Vue, Angular and Svelte because their
+   preview couldn't follow the edits; with no preview, an edit only changes what Copy and Download take. The "Edited
+   by hand" note and "Reset to the options" stay.
+8. **The live form, in the app, shows its code and a note**: a static host has no `@conversationjs/server` to read
+   sessions from (`react-code.md`, decision 8). The note points to the site's repository for running it locally.
+9. **The sample session is copied into the app** (`public/sample-session.jsonl`, the made-up `fixtures/` session); a
+   dropped log stays in the browser, as on the site.
+
+## The link
+
+`https://play.conversationjs.dev/` with, each only when it differs from the page's default:
+
+| Parameter      | Values                                                                                                                            | Default             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `framework`    | `html`, `react`, `vue`, `angular`, `svelte`                                                                                       | `html`              |
+| `with`         | `element`, `component` (React's way in)                                                                                           | `element`           |
+| `form`         | `player`, `hook`, `live`                                                                                                          | `player`            |
+| `load`         | `url`, `import`                                                                                                                   | `url`               |
+| `cdn`          | `0`, `1`                                                                                                                          | `1`                 |
+| `folder`       | text                                                                                                                              | conversations       |
+| `name`         | an identifier, `^[A-Z][A-Za-z0-9_]*$`                                                                                             | by the form         |
+| `session`      | text                                                                                                                              | none                |
+| `title`        | text                                                                                                                              | none                |
+| `rows`         | an integer, 4 to 60                                                                                                               | 18                  |
+| `theme`        | `dark`, `light`                                                                                                                   | `dark`              |
+| `dir`          | `ltr`, `rtl`, `auto`                                                                                                              | `ltr`               |
+| `history`      | `animate`, `instant`, `1`, `3`                                                                                                    | by the form         |
+| `speed`        | `0.5`, `1`, `2`, `4`                                                                                                              | `1`                 |
+| `startAt`      | milliseconds, an integer ≥ 0                                                                                                      | 0                   |
+| the checkboxes | `loop`, `chrome`, `scrollback`, `showTokens`, `expandable`, `autoPlay`, `showThinking`, `showRestart`, `showControls`: `0` or `1` | the props' defaults |
+
+The same rules apply in both directions: the site writes only what differs, the app reads only what it knows. The
+encoding (`options ↔ URLSearchParams`) lives in each repository with a test against this table; the table is the
+contract. The app updates its own URL as the options change (`history.replaceState`), so its address is always a
+link to what it shows.
+
+## What moves, what goes
+
+| From the site (`examples/react-demo/src/`)  | In the app           | On the site                 |
+| ------------------------------------------- | -------------------- | --------------------------- |
+| `react-code/runner.ts` (the `new Function`) | moved                | deleted                     |
+| `react-code/CodePreview.tsx`                | moved                | deleted                     |
+| `react-code/HtmlPreview.tsx`                | moved                | deleted                     |
+| `react-code/pagePlayer.ts`                  | moved                | deleted                     |
+| `react-code/bridge.ts`                      | moved                | deleted                     |
+| `react-code/PreviewTransport.tsx`           | moved                | deleted                     |
+| `react-code/CodeEditor.tsx`                 | copied               | stays                       |
+| `CodePage.tsx`                              | copied, as `App.tsx` | stays, without the preview  |
+| the code page's CSS                         | copied               | the preview's rules deleted |
+| `test/runner`, `html-preview` tests         | moved                | deleted                     |
+| `sucrase`                                   | the app's dependency | removed from the site       |
+
+The site's static build and its checks are unchanged otherwise. After the split, `grep -rn "new Function\|eval("` over
+the repository finds nothing.
+
+## The app's repository
+
+- Vite, React 19, TypeScript (strict, `noUncheckedIndexedAccess`), Prettier with this repository's settings.
+- Vitest with jsdom, the tests moved from the site (the runner, both previews, the page) plus the link's encoding,
+  axe on the page.
+- CI on Node 24 and 26 (typecheck, test, build); a Pages workflow on every push to `main`.
+- A README that says what the app is and, plainly, that it runs the code in its editor with `new Function` by design,
+  why that is safe here (no code from the URL, no secrets on its origin), and where the library lives.
+- An `AGENTS.md`, short: what it is, the commands, the link's contract and where it is defined (this document).
+
+## Checks
+
+- Here: `npm run typecheck`, `npm test`, `npm run build:static && npm run check:static-build && npm run
+check:blog-build`; the code page's test checks the link (options in, no code) and axe; no `new Function` left.
+- The app: its tests, then a browser check: the site's link opens the app with the same code, the preview plays, a
+  hostile title in the URL is shown as text.
+
+## Split into issues
+
+1. **CVJ-100, the app:** the new repository with the page, the runner and both previews, the link's reader, tests, CI,
+   the Pages workflow. Local until the user asks for the GitHub repository.
+2. **CVJ-101, the site:** Get the code without the preview, the Live preview link, the Start at field, the tests.
+3. **CVJ-102, the docs:** this document's Built section, `react-code.md` and `web-component.md` say where the preview
+   went, `ARCHITECTURE.md`, the site's README.
