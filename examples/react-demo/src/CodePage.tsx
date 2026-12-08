@@ -2,20 +2,16 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { reactCode, type CodeForm, type CodeProps, type LogLoading } from '@conversationjs/react/code';
 import type { HistoryMode } from '@conversationjs/react';
 import { CDN_VERSION, elementCode, type ElementFramework } from '@conversationjs/element/code';
-import { CodeEditor, type CodeEditorHandle } from './react-code/CodeEditor';
-import { PreviewBridge } from './react-code/bridge';
-import { CodePreview } from './react-code/CodePreview';
-import { HtmlPreview } from './react-code/HtmlPreview';
-import { PreviewTransport } from './react-code/PreviewTransport';
-import { VirtualFiles } from './react-code/runner';
+import { CodeEditor, type CodeEditorHandle } from './code/CodeEditor';
+import { LIVE_PREVIEW_URL, liveLink } from './code/liveLink';
 
 /*
   Get the code: the code that shows a session as a terminal in your own app, in plain HTML (the <conversation-player>
-  element), React, Vue, Angular or Svelte, with its options, and a preview (docs/design/react-code.md and
-  web-component.md). HTML and React run what the editor holds, the reader's edits included; Vue, Angular and Svelte
-  would need their compilers in the page, so their code is shown, not run, and the preview shows the same player in
-  plain HTML. The log stays in this page: the preview reads it under the path the code names. React offers both of
-  its ways in: the React component, or <conversation-player> from React 19 (docs/design/react-element.md).
+  element), React, Vue, Angular or Svelte, with its options (docs/design/react-code.md and web-component.md). React
+  offers both of its ways in: the React component, or <conversation-player> from React 19
+  (docs/design/react-element.md). The page runs nothing: its Live preview link opens the live code preview, an app of
+  its own, with the same options (docs/design/live-code-preview.md). The log stays in this page; the code names it by
+  its session id.
 */
 
 type Framework = ElementFramework;
@@ -32,12 +28,6 @@ const FRAMEWORKS: { id: Framework; label: string }[] = [
     { id: 'angular', label: 'Angular' },
     { id: 'svelte', label: 'Svelte' },
 ];
-/** The frameworks whose code the page runs. */
-const RUNS = new Set<Framework>(['html', 'react']);
-
-declare const __SESSIONS_ENABLED__: boolean;
-const SESSIONS_ENABLED = typeof __SESSIONS_ENABLED__ !== 'undefined' && __SESSIONS_ENABLED__;
-
 type Source = { kind: 'sample' } | { kind: 'file'; file: File };
 
 /** The log's session id (its file name in ~/.claude/projects), from its records; else its file name. */
@@ -93,7 +83,7 @@ export const CodePage = () => {
     const [reactWith, setReactWith] = useState<ReactWith>('element');
     const [cdn, setCdn] = useState(true);
     const [source, setSource] = useState<Source>({ kind: 'sample' });
-    const [log, setLog] = useState<{ text: string; id: string } | null>(null);
+    const [log, setLog] = useState<{ id: string } | null>(null);
     const [form, setForm] = useState<CodeForm>('player');
     const [load, setLoad] = useState<LogLoading>('url');
     const [folder, setFolder] = useState('conversations');
@@ -102,12 +92,12 @@ export const CodePage = () => {
     const [props, setProps] = useState<CodeProps>({});
     const [dragging, setDragging] = useState(false);
 
-    // The log's text, and the session id the code names it by.
+    // The session id the code names the log by.
     useEffect(() => {
         let cancelled = false;
         const read = source.kind === 'sample' ? fetch(`${import.meta.env.BASE_URL}sample-session.jsonl`).then((r) => r.text()) : source.file.text();
         void read.then((text) => {
-            if (!cancelled) setLog({ text, id: sessionIdOf(text, source.kind === 'file' ? source.file.name : undefined) });
+            if (!cancelled) setLog({ id: sessionIdOf(text, source.kind === 'file' ? source.file.name : undefined) });
         });
         return () => {
             cancelled = true;
@@ -133,33 +123,11 @@ export const CodePage = () => {
             cdn,
         });
     }, [component, framework, form, load, logPath, props, componentName, sessionId, cdn]);
-    // Code the page can't run is previewed as the same player in plain HTML.
-    const previewHtml = useMemo(
-        () =>
-            framework === 'html' || react
-                ? null
-                : elementCode({ framework: 'html', cdn: false, log: logPath, ...(form === 'live' && { live: sessionId ? { session: sessionId } : {} }), props })
-                      .code,
-        [framework, react, logPath, form, sessionId, props],
-    );
-    const runs = RUNS.has(framework);
     const setup = 'setup' in generated ? generated.setup : null;
+    const previewLink = liveLink({ framework, reactWith, form, load, cdn, folder, name, session, props });
 
-    // The page's link to the preview's player; a new log starts the preview as its code says.
-    const bridge = useMemo(() => new PreviewBridge(), []);
-    useEffect(() => bridge.forget(), [bridge, log]);
-
-    // The page's files: the log, under the path the code names. Made while rendering, not in an effect: a preview's
-    // effects run before this page's, so its first run must already find the log (or its player fetches the path).
-    const files = useMemo(() => {
-        const made = new VirtualFiles();
-        if (log) made.set(logPath, log.text);
-        return made;
-    }, [log, logPath]);
-
-    // The editor's code: the generated code until the reader edits it; an option change regenerates it. Followed while
-    // rendering (React's "adjusting state when a prop changes"), not in an effect: the preview must never run the code
-    // from before the change (with the log just read, that code names the placeholder path, which a static host 404s).
+    // The editor's code: the generated code until the reader edits it; an option change regenerates it (Copy and
+    // Download take what the editor holds).
     const editor = useRef<CodeEditorHandle>(null);
     const [code, setCode] = useState(generated.code);
     const [codeFor, setCodeFor] = useState(generated.code);
@@ -168,7 +136,7 @@ export const CodePage = () => {
         setCode(generated.code);
     }
     useEffect(() => editor.current?.replace(generated.code), [generated.code]);
-    const edited = runs && code !== generated.code;
+    const edited = code !== generated.code;
 
     const [copied, setCopied] = useState(false);
     const copy = async () => {
@@ -237,28 +205,15 @@ export const CodePage = () => {
                         </button>
                     ))}
                 </div>
-                {!runs && (
-                    <p className="hint" role="note">
-                        The {FRAMEWORKS.find((f) => f.id === framework)!.label} code is shown, not run: the preview is the same player in plain HTML, with the
-                        same options.
-                    </p>
-                )}
-                {live && !SESSIONS_ENABLED ? (
-                    <div className="code-note" role="note">
-                        <strong>The live form reads sessions from @conversationjs/server,</strong> and this dev server isn't serving them. Start it with{' '}
-                        <code>npm run dev:sessions</code> to follow your own sessions (reading them is your choice), or try it on made-up ones:{' '}
-                        <code>node scripts/simulate-session.mjs --dir /tmp/cvj-projects</code> with{' '}
-                        <code>CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions</code>.
-                    </div>
-                ) : log ? (
-                    react ? (
-                        <CodePreview code={code} files={files} bridge={bridge} />
-                    ) : (
-                        <HtmlPreview html={previewHtml ?? code} files={files} bridge={bridge} />
-                    )
-                ) : (
-                    <p className="hint">Reading the log…</p>
-                )}
+                <div className="code-note code-live">
+                    <a className="button primary" href={previewLink} target="_blank" rel="noopener">
+                        Live preview
+                    </a>
+                    <span>
+                        See this code play, and change it as it plays, at <a href={LIVE_PREVIEW_URL}>{new URL(LIVE_PREVIEW_URL).host}</a>, with these options
+                        and the sample session. {edited ? 'Your hand edits stay here: paste them there.' : 'Your own log stays in this browser.'}
+                    </span>
+                </div>
 
                 {react && (
                     <>
@@ -303,7 +258,6 @@ export const CodePage = () => {
                     onChange={setCode}
                     label={`The code of ${generated.fileName}`}
                     language={framework === 'react' || framework === 'angular' ? 'tsx' : 'html'}
-                    readOnly={!runs}
                 />
                 <div className="code-steps">
                     {generated.install ? (
@@ -346,14 +300,6 @@ export const CodePage = () => {
                     </label>
                     <p className="hint">The log stays in this browser. The code names it by its session id{log ? `, ${log.id}` : ''}.</p>
                 </div>
-
-                <h2>Preview</h2>
-                <PreviewTransport
-                    bridge={bridge}
-                    startAt={props.startAt ?? 0}
-                    onStartAt={(ms) => set('startAt', ms || undefined)}
-                    {...(live && !SESSIONS_ENABLED && { idle: 'The live form has no preview without the dev server’s sessions (see the note).' })}
-                />
 
                 <h2>The code</h2>
                 <div className="settings">
@@ -424,6 +370,16 @@ export const CodePage = () => {
                                 </option>
                             ))}
                         </select>
+                    </label>
+                    <label>
+                        Start at (s)
+                        <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={(props.startAt ?? 0) / 1000}
+                            onChange={(e) => set('startAt', Math.max(0, Math.round(Number(e.target.value) * 1000)) || undefined)}
+                        />
                     </label>
                     {check('loop', 'Loop', false)}
                     {check('autoPlay', 'Play at once', true)}

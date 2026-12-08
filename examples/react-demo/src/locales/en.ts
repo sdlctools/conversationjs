@@ -25,7 +25,7 @@ export const en = {
     descriptions: {
         export: 'Turn a Claude Code session into an animated GIF in your browser: pick a log, the size and the speed, and download it.',
         redact: 'Mask the secrets in a Claude Code session log and take out what a reader never sees, in your browser: tick what to mask, inspect every finding, download the result.',
-        code: 'The code to embed a Claude Code session in your page, for HTML, React, Vue, Angular or Svelte, with a live preview you can edit.',
+        code: 'The code to embed a Claude Code session in your page, for HTML, React, Vue, Angular or Svelte, and a link to a live preview that runs it.',
     },
     blog: {
         title: 'Blog',
