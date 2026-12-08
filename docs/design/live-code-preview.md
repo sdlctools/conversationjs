@@ -173,6 +173,8 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
   `elementAttributes()` is new in `@conversationjs/element/code` (next release), and `elementCode()` builds on the same
   list; a test holds the two equal over every generator case. The page's tests check the preview plays the page's log
   with nothing else fetched, has exactly the code's attributes, and resumes after an option change.
+  The page's order (the user, 2026-12-08): the framework, React's way in, the code with its install and log notes,
+  then the player, then the Live preview link.
 - **CVJ-102, the docs:** the earlier designs (`react-code.md`, `web-component.md`, `react-element.md`) say at the top
   where the preview went and keep their history; `ARCHITECTURE.md`, `DESIGN.md` (the subdomain), the element's README,
   the how-to and the site's README follow the split.

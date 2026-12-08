@@ -217,35 +217,6 @@ export const CodePage = () => {
                         </button>
                     ))}
                 </div>
-                {live && !SESSIONS_ENABLED ? (
-                    <div className="code-note" role="note">
-                        <strong>The live form reads sessions from @conversationjs/server,</strong> and this site isn't serving them. Run the site with{' '}
-                        <code>npm run dev:sessions</code> to follow your own sessions (reading them is your choice), or try it on made-up ones:{' '}
-                        <code>node scripts/simulate-session.mjs --dir /tmp/cvj-projects</code> with{' '}
-                        <code>CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions</code>.
-                    </div>
-                ) : log ? (
-                    <OptionsPreview
-                        component={component}
-                        log={previewLog}
-                        {...(live && { live: sessionId ? { session: sessionId } : {} })}
-                        props={props}
-                        bridge={bridge}
-                    />
-                ) : (
-                    <p className="hint">Reading the log…</p>
-                )}
-                <div className="code-note code-live">
-                    <a className="button primary" href={previewLink} target="_blank" rel="noopener">
-                        Live preview
-                    </a>
-                    <span>
-                        {edited ? 'The preview plays the options, not your hand edits. ' : 'The preview plays the options. '}
-                        To run code you edit, as you edit it, open it at <a href={LIVE_PREVIEW_URL}>{new URL(LIVE_PREVIEW_URL).host}</a>, with these options and
-                        the sample session{edited ? ', and paste your edits there' : ''}.
-                    </span>
-                </div>
-
                 {react && (
                     <>
                         <div className="code-frameworks code-react-with" role="group" aria-label="React's way in">
@@ -312,6 +283,35 @@ export const CodePage = () => {
                             , and mask its secrets first: <code>npx conversationjs-redact</code>.
                         </span>
                     )}
+                </div>
+
+                {live && !SESSIONS_ENABLED ? (
+                    <div className="code-note" role="note">
+                        <strong>The live form reads sessions from @conversationjs/server,</strong> and this site isn't serving them. Run the site with{' '}
+                        <code>npm run dev:sessions</code> to follow your own sessions (reading them is your choice), or try it on made-up ones:{' '}
+                        <code>node scripts/simulate-session.mjs --dir /tmp/cvj-projects</code> with{' '}
+                        <code>CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions</code>.
+                    </div>
+                ) : log ? (
+                    <OptionsPreview
+                        component={component}
+                        log={previewLog}
+                        {...(live && { live: sessionId ? { session: sessionId } : {} })}
+                        props={props}
+                        bridge={bridge}
+                    />
+                ) : (
+                    <p className="hint">Reading the log…</p>
+                )}
+                <div className="code-note code-live">
+                    <a className="button primary" href={previewLink} target="_blank" rel="noopener">
+                        Live preview
+                    </a>
+                    <span>
+                        {edited ? 'The preview plays the options, not your hand edits. ' : 'The preview plays the options. '}
+                        To run code you edit, as you edit it, open it at <a href={LIVE_PREVIEW_URL}>{new URL(LIVE_PREVIEW_URL).host}</a>, with these options and
+                        the sample session{edited ? ', and paste your edits there' : ''}.
+                    </span>
                 </div>
             </section>
 
