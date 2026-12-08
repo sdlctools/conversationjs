@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
@@ -6,6 +7,8 @@ import { agentFilesPlugin } from './plugins/agentFiles.ts';
 import { blogPlugins } from './plugins/blogPlugins.ts';
 
 const src = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+/** The packages' version (all six share it): the header shows it (src/shell/version.ts). */
+const version: string = JSON.parse(readFileSync(src('../../packages/core/package.json'), 'utf8')).version;
 
 export default defineConfig(({ command, mode }) => {
     // Reading your Claude Code sessions is opt-in: `npm run dev:sessions` (or CONVERSATIONJS_SESSIONS=1).
@@ -21,7 +24,7 @@ export default defineConfig(({ command, mode }) => {
             agentFilesPlugin({ articlesDir: src('src/views/blog/articles'), siteUrl: loadEnv(mode, process.cwd(), 'VITE_').VITE_SITE_URL }),
             conversationsVitePlugin({ base: '/__conversationjs', enabled: sessions, projectsDir: process.env.CONVERSATIONJS_PROJECTS_DIR || undefined }),
         ],
-        define: { __SESSIONS_ENABLED__: JSON.stringify(sessions) },
+        define: { __SESSIONS_ENABLED__: JSON.stringify(sessions), __CONVERSATIONJS_VERSION__: JSON.stringify(version) },
         resolve: {
             // Develop against the libraries' sources; `npm run dev:dist` uses their built packages instead.
             alias: process.env.USE_DIST

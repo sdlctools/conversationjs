@@ -2,6 +2,13 @@
 
 Status: **done** (2026-11-30): CVJ-53 to CVJ-59, merged into `development` as PR #9. What building changed or found is under "Built".
 
+**The preview moved (2026-12-08, CVJ-99):** the site's Get the code no longer runs code. Its preview (the runner, the
+HTML preview, the page's player, the sidebar's transport) is an app of its own, the live code preview at
+[play.conversationjs.dev](https://play.conversationjs.dev), in the repository `sdlctools/sdlctools-conversationjs-live-code-preview`;
+the page links there with its options. What follows about running the code describes that app; the site's own preview
+is now the library's player drawn from the options (CVJ-104). See
+[`live-code-preview.md`](live-code-preview.md).
+
 ## What it is
 
 conversationjs is usable today only from React: `@conversationjs/core` has no dependencies and runs anywhere, but the

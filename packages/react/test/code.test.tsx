@@ -131,6 +131,18 @@ export default function SessionReplay() {
         }
     });
 
+    it('keeps the log path in its comment, whatever the path holds', () => {
+        const statements = (code: string) => ts.createSourceFile('x.tsx', code, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX).statements.length;
+        const plain = statements(reactCode({ log: '/conversations/a.jsonl' }).code);
+        for (const log of ['/a\nalert(1)//.jsonl', '/a\r\nalert(1)//.jsonl', '/a\u2028alert(1)//.jsonl', '/a-->x.jsonl', '/a</script>x.jsonl']) {
+            const { code } = reactCode({ log });
+            const transpiled = ts.transpileModule(code, { reportDiagnostics: true, fileName: 'x.tsx', compilerOptions: { jsx: ts.JsxEmit.Preserve } });
+            expect(transpiled.diagnostics ?? [], JSON.stringify(log)).toEqual([]);
+            expect(statements(code), JSON.stringify(log)).toBe(plain);
+            expect(code).toContain(jsString(log));
+        }
+    });
+
     it('lays its code out as Prettier does', async () => {
         for (const options of CASES) {
             const { code } = reactCode(options);

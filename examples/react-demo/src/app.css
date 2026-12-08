@@ -480,15 +480,6 @@ a.button {
     outline: 2px dashed var(--accent);
     outline-offset: 6px;
 }
-.code-preview {
-    display: grid;
-    gap: 10px;
-    min-width: 0;
-}
-.code-preview > button {
-    justify-self: start;
-}
-.code-error,
 .code-note {
     border: 1px solid var(--line);
     border-left: 3px solid var(--accent);
@@ -497,6 +488,55 @@ a.button {
     padding: 10px 12px;
     font-size: 13px;
     line-height: 1.5;
+}
+.code-preview {
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+}
+.preview-transport {
+    display: grid;
+    gap: 8px;
+}
+.preview-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.preview-buttons button {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 30px;
+    padding: 0;
+}
+.preview-buttons .time {
+    margin-left: auto;
+}
+.preview-transport input[type='range'] {
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: var(--accent);
+}
+.preview-start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+/* Get the code's Live preview link, under the preview. */
+.code-live {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+.code-live a:not(.button) {
+    color: var(--accent);
 }
 .code-toolbar {
     display: flex;
@@ -544,40 +584,6 @@ a.button {
 .settings input[aria-invalid='true'] {
     border-color: #d9534f;
 }
-.preview-transport {
-    display: grid;
-    gap: 8px;
-}
-.preview-buttons {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-.preview-buttons button {
-    display: inline-grid;
-    place-items: center;
-    width: 34px;
-    height: 30px;
-    padding: 0;
-}
-.preview-buttons .time {
-    margin-left: auto;
-}
-.preview-transport input[type='range'] {
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    accent-color: var(--accent);
-}
-.preview-start {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 10px;
-    font-size: 12px;
-    color: var(--muted);
-}
 .code-frameworks {
     display: flex;
     gap: 4px;
@@ -595,9 +601,6 @@ a.button {
     padding: 8px 10px;
     font-size: 12px;
     overflow-x: auto;
-}
-.html-preview conversation-player {
-    display: block;
 }
 /* The React tab: which React each way in supports, the one picked marked. */
 .react-versions th[scope='row'] {

@@ -11,6 +11,7 @@ import GitHubIcon from '@mui/icons-material/GitHub';
 import LightModeRoundedIcon from '@mui/icons-material/LightModeRounded';
 import { Link as RouterLink, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { PageTitleContext } from '../views/main/pageTitle';
+import { releaseUrl, VERSION } from './version';
 import { useShellPage } from '../views/main/shellPage';
 
 /** The top menu, under the name: each item a path. `end`: active only on the path itself, not under it. */
@@ -74,6 +75,30 @@ export const SiteLayout = () => {
                                         js
                                     </Box>
                                 </Box>
+                                {VERSION && (
+                                    <Box
+                                        component="a"
+                                        href={releaseUrl(VERSION)}
+                                        aria-label={`v${VERSION}: its release notes`}
+                                        sx={{
+                                            ml: 1.25,
+                                            px: 0.875,
+                                            py: 0.25,
+                                            fontSize: 12,
+                                            fontWeight: 500,
+                                            letterSpacing: 0,
+                                            verticalAlign: 'middle',
+                                            color: 'text.secondary',
+                                            border: 1,
+                                            borderColor: 'divider',
+                                            borderRadius: 99,
+                                            textDecoration: 'none',
+                                            '&:hover': { color: 'primary.main', borderColor: 'primary.main' },
+                                        }}
+                                    >
+                                        v{VERSION}
+                                    </Box>
+                                )}
                             </Typography>
                             <Typography sx={{ mt: 0.75, color: 'text.secondary' }}>
                                 Claude Code session logs, replayed as a live terminal — a finished session, or one still being written.

@@ -77,6 +77,14 @@ describe('the site shell', () => {
         await waitFor(() => expect(router.state.location.pathname).toBe(to), { timeout: 10_000 });
     });
 
+    it("shows the packages' version after the name, linking to its release notes", async () => {
+        renderAt('/');
+        const { version } = JSON.parse(readFileSync(resolve(__dirname, '../../../packages/core/package.json'), 'utf8')) as { version: string };
+        const tag = await within(screen.getByRole('banner')).findByRole('link', { name: `v${version}: its release notes` });
+        expect(tag).toHaveTextContent(`v${version}`);
+        expect(tag).toHaveAttribute('href', `https://github.com/sdlctools/conversationjs/releases/tag/v${version}`);
+    });
+
     it('marks the Blog link under /blog/…', async () => {
         renderAt('/blog/some/article');
         const header = await screen.findByRole('banner');

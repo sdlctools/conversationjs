@@ -3,6 +3,13 @@
 Status: **done** (2026-11-30): CVJ-47 to CVJ-51, merged into `development` as PR #8. What building changed is under
 "Built".
 
+**The preview moved (2026-12-08, CVJ-99):** the site's Get the code no longer runs code. Its preview (the runner, the
+HTML preview, the page's player, the sidebar's transport) is an app of its own, the live code preview at
+[play.conversationjs.dev](https://play.conversationjs.dev), in the repository `sdlctools/sdlctools-conversationjs-live-code-preview`;
+the page links there with its options. What follows about running the code describes that app; the site's own preview
+is now the library's player drawn from the options (CVJ-104). See
+[`live-code-preview.md`](live-code-preview.md).
+
 ## What it is
 
 The GIF export gives a picture of a session. This gives **the code**: what a developer pastes into their own React app to
@@ -176,6 +183,8 @@ In the example app, not published (see the open questions):
 - **Safety:** the code runs in the page (`new Function`), like any playground. It runs only what's in the editor: the
   page never loads code from its URL or from anywhere else, so a link can't run code in a visitor's page. A site with a
   Content Security Policy needs `'unsafe-eval'` for the preview; a sandboxed iframe is the way out if that matters later.
+  (2026-12-08: a repository scanner rated the library's repository critical for this line, and the preview moved to
+  an app of its own: [`live-code-preview.md`](live-code-preview.md).)
 
 ### The page: `#react` in the example app
 
