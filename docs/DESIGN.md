@@ -205,7 +205,7 @@ dev server's).
 - **Verify the domain** for the `sdlctools` organisation (organisation Settings → Pages → Add a domain: a TXT record),
   so no other GitHub Pages site can claim it.
 - **The live code preview** (Get the code's running preview, [`design/live-code-preview.md`](design/live-code-preview.md))
-  is its own repository, `sdlctools/conversationjs-live-code-preview`, deployed by its own Pages workflow at
+  is its own repository, `sdlctools/sdlctools-conversationjs-live-code-preview`, deployed by its own Pages workflow at
   `play.conversationjs.dev`: a CNAME record `play` → `sdlctools.github.io` (DNS only), and that repository's Pages
   custom domain.
 - **A static host answers an unknown path with 404,** where Vite's dev server answers with the app's HTML. That is how

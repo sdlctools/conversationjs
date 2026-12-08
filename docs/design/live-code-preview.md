@@ -1,7 +1,8 @@
 # The live code preview, as its own app (CVJ-99)
 
 Status: **built** (2026-12-08) on `feature/CVJ-99-live-code-preview` (CVJ-101, CVJ-102, CVJ-103 merged in), and the
-app in `../conversationjs-live-code-preview` (CVJ-100, local: no GitHub repository yet). The user approved decisions 4
+app in `../conversationjs-live-code-preview` (CVJ-100), pushed to `sdlctools/sdlctools-conversationjs-live-code-preview`
+(2026-12-08). The user approved decisions 4
 to 9 as proposed, and the sub-tasks' merge into the story branch without asking. What building found is under "Built".
 
 ## Why
@@ -26,7 +27,7 @@ The user's (2026-12-08):
    Download, the install line and where the log goes, and gains a **Live preview** link. (Not chosen: a player drawn
    by the site from the options, without the code.) **Changed the same day, decision 10.**
 2. **The playground is a separate app in its own repository**, `conversationjs-live-code-preview` (a folder beside
-   this repository, `../conversationjs-live-code-preview`, then `sdlctools/conversationjs-live-code-preview` on
+   this repository, `../conversationjs-live-code-preview`, then `sdlctools/sdlctools-conversationjs-live-code-preview` on
    GitHub), a one-page app with the same Get the code view and its running preview.
 3. **It is published at a subdomain, `play.conversationjs.dev`**, by its own GitHub Pages workflow. The DNS record
    (a CNAME to `sdlctools.github.io`, on Cloudflare) and the repository's Pages custom domain are the user's to set.
@@ -146,7 +147,8 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
 
 ## Built
 
-- **CVJ-100, the app** (`../conversationjs-live-code-preview`, two commits on `main`, not pushed): Vite 8, React 19,
+- **CVJ-100, the app** (`../conversationjs-live-code-preview`, on `main`, pushed 2026-12-08; the user named the GitHub
+  repository `sdlctools-conversationjs-live-code-preview`): Vite 8, React 19,
   `@conversationjs/react` and `/element` `^0.1.5` from npm. `src/options.ts` holds the options, the code they make
   (the generators' choice between `reactCode` and `elementCode`, moved from the page) and the address both ways; the
   page keeps one options object and writes the address on every change (`history.replaceState`). The reader is
@@ -181,7 +183,6 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
 
 ### Left to the user
 
-- Create the GitHub repository `sdlctools/conversationjs-live-code-preview` (public) and push the app's `main`; set its
-  Pages source to GitHub Actions and its custom domain to `play.conversationjs.dev`.
+- ~~Create the GitHub repository and push the app's `main`~~ (done 2026-12-08). Set its Pages source to GitHub Actions and its custom domain to `play.conversationjs.dev`.
 - On Cloudflare: a CNAME record `play` → `sdlctools.github.io`, DNS only, so GitHub can issue the certificate.
 - Until both exist, the site's Live preview link (once released) leads nowhere: release the site after the app is up.
