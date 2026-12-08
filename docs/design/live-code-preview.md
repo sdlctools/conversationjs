@@ -181,8 +181,11 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
   where the preview went and keep their history; `ARCHITECTURE.md`, `DESIGN.md` (the subdomain), the element's README,
   the how-to and the site's README follow the split.
 
-### Left to the user
+### Deployed (2026-12-08)
 
-- ~~Create the GitHub repository and push the app's `main`~~ (done 2026-12-08). Set its Pages source to GitHub Actions and its custom domain to `play.conversationjs.dev`.
-- On Cloudflare: a CNAME record `play` → `sdlctools.github.io`, DNS only, so GitHub can issue the certificate.
-- Until both exist, the site's Live preview link (once released) leads nowhere: release the site after the app is up.
+- The app is live at <https://play.conversationjs.dev>, from `sdlctools/sdlctools-conversationjs-live-code-preview`
+  (Pages from GitHub Actions, custom domain set, HTTPS enforced; Cloudflare CNAME `play` → `sdlctools.github.io`, DNS
+  only, by the user). Checked in Chrome there: the options from a link, hostile links shown as text.
+- The Pages custom domain didn't save from the settings page the first time; it was set through the API
+  (`PUT /repos/…/pages` with `cname`), after which GitHub issued the certificate in a few minutes.
+- The site's Live preview link works as soon as the site is released.
