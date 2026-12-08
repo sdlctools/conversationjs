@@ -2,6 +2,12 @@
 
 Status: **built** (2026-12-05), on `feature/CVJ-89-react-element`. What building found is under "Built".
 
+**The preview moved (2026-12-08, CVJ-99):** the site's Get the code no longer runs code. Its preview (the runner, the
+HTML preview, the page's player, the sidebar's transport) is an app of its own, the live code preview at
+[play.conversationjs.dev](https://play.conversationjs.dev), in the repository `sdlctools/conversationjs-live-code-preview`;
+the page links there with its options. What follows about the preview describes that app. See
+[`live-code-preview.md`](live-code-preview.md).
+
 ## What it is
 
 React apps had one way in: `@conversationjs/react`'s `<TranscriptPlayer>`. The Web Component, `<conversation-player>`,

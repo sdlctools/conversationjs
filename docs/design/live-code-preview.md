@@ -1,7 +1,8 @@
 # The live code preview, as its own app (CVJ-99)
 
-Status: **agreed** (2026-12-08): the user approved decisions 4 to 9 as proposed; CVJ-100 to CVJ-102 merge into
-`feature/CVJ-99-live-code-preview` without asking, each when done and checked.
+Status: **built** (2026-12-08) on `feature/CVJ-99-live-code-preview` (CVJ-101, CVJ-102, CVJ-103 merged in), and the
+app in `../conversationjs-live-code-preview` (CVJ-100, local: no GitHub repository yet). The user approved decisions 4
+to 9 as proposed, and the sub-tasks' merge into the story branch without asking. What building found is under "Built".
 
 ## Why
 
@@ -119,5 +120,39 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
 1. **CVJ-100, the app:** the new repository with the page, the runner and both previews, the link's reader, tests, CI,
    the Pages workflow. Local until the user asks for the GitHub repository.
 2. **CVJ-101, the site:** Get the code without the preview, the Live preview link, the Start at field, the tests.
-3. **CVJ-102, the docs:** this document's Built section, `react-code.md` and `web-component.md` say where the preview
+3. **CVJ-103, found while building:** the generators' comment (below, "Built").
+4. **CVJ-102, the docs:** this document's Built section, `react-code.md` and `web-component.md` say where the preview
    went, `ARCHITECTURE.md`, the site's README.
+
+## Built
+
+- **CVJ-100, the app** (`../conversationjs-live-code-preview`, two commits on `main`, not pushed): Vite 8, React 19,
+  `@conversationjs/react` and `/element` `^0.1.5` from npm. `src/options.ts` holds the options, the code they make
+  (the generators' choice between `reactCode` and `elementCode`, moved from the page) and the address both ways; the
+  page keeps one options object and writes the address on every change (`history.replaceState`). The reader is
+  stricter than the table first said: a `folder` must be a path (`[A-Za-z0-9._~@+/-]`), a `session` an id
+  (`[A-Za-z0-9._-]`), a `title` free of control characters, and the session id read from a dropped log the same, or
+  `session`. 43 tests: the moved runner and HTML preview tests, the contract (every parameter, both ways), hostile
+  addresses (a title that tries to close strings, comments, scripts and templates in every framework; a folder with a
+  line break), the page opened from a link, axe. Checked in Chrome on the build: hostile links show their text, open no
+  dialog, log no error.
+- **CVJ-103, the generators' comment:** the hostile tests found that `reactCode()` and `elementCode()` wrote the log
+  path into their note comment as it was (`// public/… on your site`, `<!-- … -->`), while quoting it everywhere else.
+  A line break ended a `//` comment and made the rest code; a `-->` or `</script>` ended the markup comment or the
+  script around it. `commentText()` in core's `code-layout` (beside `jsString()`) writes a line break as its escape
+  and breaks the closers apart; both generators use it. Normal paths are unchanged. The app's reader closes the same
+  door from its side, so it doesn't wait for the release.
+- **CVJ-101, the site:** `src/react-code/` is gone but the editor, now `src/code/CodeEditor.tsx` (no read-only mode:
+  nothing needs it), beside `src/code/liveLink.ts`. The Live preview link sits where the preview was, opening a new tab;
+  Start at (seconds) is under What to show. `sucrase` left the site's dependencies. The page's description says
+  "a link to a live preview that runs it". `git grep "new Function"` finds only the docs.
+- **CVJ-102, the docs:** the earlier designs (`react-code.md`, `web-component.md`, `react-element.md`) say at the top
+  where the preview went and keep their history; `ARCHITECTURE.md`, `DESIGN.md` (the subdomain), the element's README,
+  the how-to and the site's README follow the split.
+
+### Left to the user
+
+- Create the GitHub repository `sdlctools/conversationjs-live-code-preview` (public) and push the app's `main`; set its
+  Pages source to GitHub Actions and its custom domain to `play.conversationjs.dev`.
+- On Cloudflare: a CNAME record `play` → `sdlctools.github.io`, DNS only, so GitHub can issue the certificate.
+- Until both exist, the site's Live preview link (once released) leads nowhere: release the site after the app is up.

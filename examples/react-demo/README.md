@@ -16,6 +16,7 @@ npm run check:static-build && npm run check:blog-build
 | `src/routes.tsx`                                         | The pages, each a path, and what each tells the layout (`handle`: its title, description, the blog's meta)                            |
 | `src/shell/`                                             | The layout (header, menu, the one `main`), the theme, the not-found page                                                              |
 | `src/PlayerPage.tsx`, `ExportPage.tsx`, `CodePage.tsx`   | The player, Export GIF, Get the code                                                                                                  |
+| `src/code/`                                              | Get the code's editor (CodeMirror) and its Live preview link (`liveLink.ts`, the link's contract with play.conversationjs.dev)        |
 | `src/redact/`                                            | Redact (`/redact`): the page, its findings table, its choices as options and as a command                                             |
 | `src/views/blog/`                                        | The blog: its registry, screens and embeds; `articles/` holds the articles as MDX, `articles/app-pages/` pages at their own addresses |
 | `src/views/main/`                                        | Each page's head and title (`DocumentHead`, `useShellPage`)                                                                           |
