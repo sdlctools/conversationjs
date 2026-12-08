@@ -1,6 +1,7 @@
 # The live code preview, as its own app (CVJ-99)
 
-Status: **proposed** (2026-12-08).
+Status: **agreed** (2026-12-08): the user approved decisions 4 to 9 as proposed; CVJ-100 to CVJ-102 merge into
+`feature/CVJ-99-live-code-preview` without asking, each when done and checked.
 
 ## Why
 
@@ -29,7 +30,7 @@ The user's (2026-12-08):
 3. **It is published at a subdomain, `play.conversationjs.dev`**, by its own GitHub Pages workflow. The DNS record
    (a CNAME to `sdlctools.github.io`, on Cloudflare) and the repository's Pages custom domain are the user's to set.
 
-Proposed (agent, for the user's review):
+Proposed by the agent, approved by the user (2026-12-08):
 
 4. **The app is built on the published packages**, `@conversationjs/react` and `@conversationjs/element` from npm
    (`^0.1.5`: the release with the player's controls and search), not on this repository's sources. It previews what a
