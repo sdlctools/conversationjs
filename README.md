@@ -1,5 +1,9 @@
 # conversationjs
 
+[![npm](https://img.shields.io/npm/v/@conversationjs/element?label=npm&color=d77757)](https://www.npmjs.com/org/conversationjs)
+[![tests](https://img.shields.io/github/actions/workflow/status/sdlctools/conversationjs/ci.yml?branch=main&event=push&label=tests)](https://github.com/sdlctools/conversationjs/actions/workflows/ci.yml?query=branch%3Amain+event%3Apush)
+[![release](https://img.shields.io/github/v/release/sdlctools/conversationjs?label=release)](https://github.com/sdlctools/conversationjs/releases/latest)
+
 **Claude Code session logs, replayed as a live terminal.** Load a session's JSONL file, from a finished session or from one
 still being written, and it plays in the browser the way Claude Code drew it. The prompt is typed, a spinner with a
 whimsical verb runs while the agent works, its words stream in, and each tool call blinks until its result lands. The
