@@ -9,7 +9,15 @@ import { compile as compileSvelte } from 'svelte/compiler';
 import ts from 'typescript';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { PLAYER_DEFAULTS, TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from '@conversationjs/react';
-import { CDN_VERSION, ELEMENT_DEFAULTS, elementCode, type ElementCodeOptions, type ElementCodeProps, type ElementFramework } from '../src/code/index';
+import {
+    CDN_VERSION,
+    ELEMENT_DEFAULTS,
+    elementAttributes,
+    elementCode,
+    type ElementCodeOptions,
+    type ElementCodeProps,
+    type ElementFramework,
+} from '../src/code/index';
 import '../src/index';
 
 const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
@@ -159,6 +167,20 @@ export default function SessionReplay() {
         expect(elementCode({ framework: 'angular', name: 'MySessionViewer' }).fileName).toBe('my-session-viewer.component.ts');
         expect(elementCode({ framework: 'svelte', live: {} })).toMatchObject({ fileName: 'LiveSession.svelte', logFile: null });
         expect(elementCode({ live: {} }).code).toContain('history="1"');
+    });
+
+    it('gives a preview the attributes its HTML writes, in the same order', () => {
+        for (const options of CASES) {
+            const html = new DOMParser().parseFromString(elementCode({ ...options, framework: 'html' }).code, 'text/html');
+            const written = [...html.querySelector('conversation-player')!.attributes].map((a) => [a.name, a.value]);
+            const given = elementAttributes(options).map(([n, v]) => [n, v === true ? '' : v]);
+            expect(given, name(options)).toEqual(written);
+        }
+        expect(elementAttributes({ log: '/a.jsonl', props: { loop: true, theme: 'light' } })).toEqual([
+            ['src', '/a.jsonl'],
+            ['theme', 'light'],
+            ['loop', true],
+        ]);
     });
 
     it('lays its code out as Prettier does', async () => {

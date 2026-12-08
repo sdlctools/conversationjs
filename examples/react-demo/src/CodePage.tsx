@@ -3,15 +3,19 @@ import { reactCode, type CodeForm, type CodeProps, type LogLoading } from '@conv
 import type { HistoryMode } from '@conversationjs/react';
 import { CDN_VERSION, elementCode, type ElementFramework } from '@conversationjs/element/code';
 import { CodeEditor, type CodeEditorHandle } from './code/CodeEditor';
+import { PreviewBridge } from './code/bridge';
 import { LIVE_PREVIEW_URL, liveLink } from './code/liveLink';
+import { OptionsPreview } from './code/OptionsPreview';
+import { PreviewTransport } from './code/PreviewTransport';
 
 /*
   Get the code: the code that shows a session as a terminal in your own app, in plain HTML (the <conversation-player>
   element), React, Vue, Angular or Svelte, with its options (docs/design/react-code.md and web-component.md). React
   offers both of its ways in: the React component, or <conversation-player> from React 19
-  (docs/design/react-element.md). The page runs nothing: its Live preview link opens the live code preview, an app of
-  its own, with the same options (docs/design/live-code-preview.md). The log stays in this page; the code names it by
-  its session id.
+  (docs/design/react-element.md). The preview is the library's player drawn from the options, as the Player tab draws
+  it (code/OptionsPreview.tsx): the page runs no code. To run hand edits, its Live preview link opens the live code
+  preview, an app of its own, with the same options (docs/design/live-code-preview.md). The log stays in this page:
+  the preview reads it as text, and the code names it by its session id.
 */
 
 type Framework = ElementFramework;
@@ -45,6 +49,9 @@ const HISTORY: { label: string; value: HistoryMode }[] = [
     { label: 'the last 3 turns', value: 3 },
     { label: 'show history at once', value: 'instant' },
 ];
+
+declare const __SESSIONS_ENABLED__: boolean;
+const SESSIONS_ENABLED = typeof __SESSIONS_ENABLED__ !== 'undefined' && __SESSIONS_ENABLED__;
 
 const IDENTIFIER = /^[A-Z][A-Za-z0-9_]*$/;
 
@@ -83,7 +90,7 @@ export const CodePage = () => {
     const [reactWith, setReactWith] = useState<ReactWith>('element');
     const [cdn, setCdn] = useState(true);
     const [source, setSource] = useState<Source>({ kind: 'sample' });
-    const [log, setLog] = useState<{ id: string } | null>(null);
+    const [log, setLog] = useState<{ text: string; id: string } | null>(null);
     const [form, setForm] = useState<CodeForm>('player');
     const [load, setLoad] = useState<LogLoading>('url');
     const [folder, setFolder] = useState('conversations');
@@ -92,12 +99,12 @@ export const CodePage = () => {
     const [props, setProps] = useState<CodeProps>({});
     const [dragging, setDragging] = useState(false);
 
-    // The session id the code names the log by.
+    // The log's text, and the session id the code names it by.
     useEffect(() => {
         let cancelled = false;
         const read = source.kind === 'sample' ? fetch(`${import.meta.env.BASE_URL}sample-session.jsonl`).then((r) => r.text()) : source.file.text();
         void read.then((text) => {
-            if (!cancelled) setLog({ id: sessionIdOf(text, source.kind === 'file' ? source.file.name : undefined) });
+            if (!cancelled) setLog({ text, id: sessionIdOf(text, source.kind === 'file' ? source.file.name : undefined) });
         });
         return () => {
             cancelled = true;
@@ -124,6 +131,11 @@ export const CodePage = () => {
         });
     }, [component, framework, form, load, logPath, props, componentName, sessionId, cdn]);
     const setup = 'setup' in generated ? generated.setup : null;
+
+    // The preview: the log under the path the code names; the sidebar's link to its player, which a new log starts over.
+    const previewLog = useMemo(() => (log ? { text: log.text, path: logPath } : null), [log, logPath]);
+    const bridge = useMemo(() => new PreviewBridge(), []);
+    useEffect(() => bridge.forget(), [bridge, log]);
     const previewLink = liveLink({ framework, reactWith, form, load, cdn, folder, name, session, props });
 
     // The editor's code: the generated code until the reader edits it; an option change regenerates it (Copy and
@@ -205,13 +217,32 @@ export const CodePage = () => {
                         </button>
                     ))}
                 </div>
+                {live && !SESSIONS_ENABLED ? (
+                    <div className="code-note" role="note">
+                        <strong>The live form reads sessions from @conversationjs/server,</strong> and this site isn't serving them. Run the site with{' '}
+                        <code>npm run dev:sessions</code> to follow your own sessions (reading them is your choice), or try it on made-up ones:{' '}
+                        <code>node scripts/simulate-session.mjs --dir /tmp/cvj-projects</code> with{' '}
+                        <code>CONVERSATIONJS_PROJECTS_DIR=/tmp/cvj-projects npm run dev:sessions</code>.
+                    </div>
+                ) : log ? (
+                    <OptionsPreview
+                        component={component}
+                        log={previewLog}
+                        {...(live && { live: sessionId ? { session: sessionId } : {} })}
+                        props={props}
+                        bridge={bridge}
+                    />
+                ) : (
+                    <p className="hint">Reading the log…</p>
+                )}
                 <div className="code-note code-live">
                     <a className="button primary" href={previewLink} target="_blank" rel="noopener">
                         Live preview
                     </a>
                     <span>
-                        See this code play, and change it as it plays, at <a href={LIVE_PREVIEW_URL}>{new URL(LIVE_PREVIEW_URL).host}</a>, with these options
-                        and the sample session. {edited ? 'Your hand edits stay here: paste them there.' : 'Your own log stays in this browser.'}
+                        {edited ? 'The preview plays the options, not your hand edits. ' : 'The preview plays the options. '}
+                        To run code you edit, as you edit it, open it at <a href={LIVE_PREVIEW_URL}>{new URL(LIVE_PREVIEW_URL).host}</a>, with these options and
+                        the sample session{edited ? ', and paste your edits there' : ''}.
                     </span>
                 </div>
 
@@ -301,6 +332,14 @@ export const CodePage = () => {
                     <p className="hint">The log stays in this browser. The code names it by its session id{log ? `, ${log.id}` : ''}.</p>
                 </div>
 
+                <h2>Preview</h2>
+                <PreviewTransport
+                    bridge={bridge}
+                    startAt={props.startAt ?? 0}
+                    onStartAt={(ms) => set('startAt', ms || undefined)}
+                    {...(live && !SESSIONS_ENABLED && { idle: 'The live form has no preview without the sessions (see the note).' })}
+                />
+
                 <h2>The code</h2>
                 <div className="settings">
                     <label>
@@ -370,16 +409,6 @@ export const CodePage = () => {
                                 </option>
                             ))}
                         </select>
-                    </label>
-                    <label>
-                        Start at (s)
-                        <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            value={(props.startAt ?? 0) / 1000}
-                            onChange={(e) => set('startAt', Math.max(0, Math.round(Number(e.target.value) * 1000)) || undefined)}
-                        />
                     </label>
                     {check('loop', 'Loop', false)}
                     {check('autoPlay', 'Play at once', true)}

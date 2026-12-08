@@ -90,10 +90,12 @@ React 18 passes a custom element only string attributes; its properties and even
 [`@conversationjs/react`](https://www.npmjs.com/package/@conversationjs/react)'s `<TranscriptPlayer>`, which draws
 the same terminal.
 
-The example app's **Get the code** page writes all of these for your session and options; its **Live preview** link
-opens them running, at [play.conversationjs.dev](https://play.conversationjs.dev).
-`@conversationjs/element/code` is that generator (`elementCode({ framework, log, props })`, `framework` one of `html`,
-`react`, `vue`, `angular`, `svelte`).
+The example app's **Get the code** page writes all of these for your session and options, with a player playing
+them; its **Live preview** link runs the code itself, your edits included, at
+[play.conversationjs.dev](https://play.conversationjs.dev). `@conversationjs/element/code` is that generator
+(`elementCode({ framework, log, props })`, `framework` one of `html`, `react`, `vue`, `angular`, `svelte`), and
+`elementAttributes({ log, props })` gives the attributes that code writes, as `[name, value]` pairs, for a page that
+draws its own player beside the code.
 
 ## Attributes
 

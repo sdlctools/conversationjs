@@ -24,7 +24,7 @@ The user's (2026-12-08):
 1. **The site's Get the code has no preview at all**: neither the React preview (which runs the code) nor the HTML one
    (which puts the editor's markup into the page). It keeps the framework switcher, the options, the editor, Copy,
    Download, the install line and where the log goes, and gains a **Live preview** link. (Not chosen: a player drawn
-   by the site from the options, without the code.)
+   by the site from the options, without the code.) **Changed the same day, decision 10.**
 2. **The playground is a separate app in its own repository**, `conversationjs-live-code-preview` (a folder beside
    this repository, `../conversationjs-live-code-preview`, then `sdlctools/conversationjs-live-code-preview` on
    GitHub), a one-page app with the same Get the code view and its running preview.
@@ -42,7 +42,8 @@ Proposed by the agent, approved by the user (2026-12-08):
    or a value outside its set, is dropped, and the generators quote every string they write (`jsString`, the
    attribute quoting). Hand edits on the site don't travel; the link's note says so.
 6. **The sidebar's player (transport, "Start here") stays with the preview, in the app.** The site, with no player to
-   scrub, gets a **Start at** field (seconds) under What to show.
+   scrub, gets a **Start at** field (seconds) under What to show. **Replaced by decision 10:** the site has a player
+   again, and its transport with it.
 7. **The site's editor stays editable for every framework.** It was read-only for Vue, Angular and Svelte because their
    preview couldn't follow the edits; with no preview, an edit only changes what Copy and Download take. The "Edited
    by hand" note and "Reset to the options" stay.
@@ -50,6 +51,25 @@ Proposed by the agent, approved by the user (2026-12-08):
    sessions from (`react-code.md`, decision 8). The note points to the site's repository for running it locally.
 9. **The sample session is copied into the app** (`public/sample-session.jsonl`, the made-up `fixtures/` session); a
    dropped log stays in the browser, as on the site.
+
+The user's, later the same day (2026-12-08), after asking whether the site couldn't show the player as the Player tab
+does: "let's keep the live editing version as we just did (for this, to whom it is important to see their code
+edits), but the main page will get the player just like you said."
+
+10. **Get the code on the site has a preview again, driven by the options, not by the code (CVJ-104).** The page draws
+    the library's player itself, as the Player tab does: `<conversation-player>` for the element's tabs (HTML, React
+    19, Vue, Angular, Svelte), `<TranscriptPlayer>` for React's component tab, each given the log as a source (no URL,
+    nothing fetched) and the options the code is written from. Nothing is compiled, evaluated or put into the page as
+    markup. An option changed is a new player that resumes where the reader left the last one (`react-code.md`,
+    decision 10), and the sidebar's transport ("Start here" included) drives it. Hand edits don't reach this preview;
+    the Live preview link, still beside it, is for them.
+11. **The element's attributes come from the generator.** `@conversationjs/element/code` exports
+    `elementAttributes(options)`, the attributes its code writes for these options (name and value, as plain HTML
+    writes them), which `elementCode()` now uses itself: the page sets exactly those on its player, so the preview
+    and the code can't drift. React's component tab passes the same `CodeProps` to `TranscriptPlayer`; the hook form
+    previews as `TranscriptPlayer` too (its code draws its own buttons beside a `Terminal`).
+12. **The live form** previews with the dev server's sessions only (`npm run dev:sessions`), and otherwise says so
+    and how, as before the split (`react-code.md`, decision 8).
 
 ## The link
 
@@ -146,6 +166,13 @@ check:blog-build`; the code page's test checks the link (options in, no code) an
   nothing needs it), beside `src/code/liveLink.ts`. The Live preview link sits where the preview was, opening a new tab;
   Start at (seconds) is under What to show. `sucrase` left the site's dependencies. The page's description says
   "a link to a live preview that runs it". `git grep "new Function"` finds only the docs.
+- **CVJ-104, the site's preview from the options** (decisions 10 to 12): `src/code/OptionsPreview.tsx` makes
+  `<conversation-player>` with `document.createElement`, sets `elementAttributes()` on it (without `src`) and the log
+  as its `source`, or renders `TranscriptPlayer` with the props; a change of the options is a new player, keyed by
+  them. `bridge.ts` and `PreviewTransport.tsx` came back from before CVJ-101, unchanged, and the Start at field went.
+  `elementAttributes()` is new in `@conversationjs/element/code` (next release), and `elementCode()` builds on the same
+  list; a test holds the two equal over every generator case. The page's tests check the preview plays the page's log
+  with nothing else fetched, has exactly the code's attributes, and resumes after an option change.
 - **CVJ-102, the docs:** the earlier designs (`react-code.md`, `web-component.md`, `react-element.md`) say at the top
   where the preview went and keep their history; `ARCHITECTURE.md`, `DESIGN.md` (the subdomain), the element's README,
   the how-to and the site's README follow the split.

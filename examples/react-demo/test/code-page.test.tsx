@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ConversationPlayerElement } from '@conversationjs/element/class';
 import { CodePage } from '../src/CodePage';
 import { expectNoAxeViolations } from '../src/test/axe';
 
@@ -26,6 +27,9 @@ const stubFetch = () => {
 /** The editor's text, as CodeMirror shows it. */
 const editorText = (container: HTMLElement) => container.querySelector('.cm-content')?.textContent ?? '';
 
+/** The preview's element, if it shows one. */
+const playerOf = (container: HTMLElement) => container.querySelector('.code-preview conversation-player') as ConversationPlayerElement | null;
+
 const liveLink = () => new URL(screen.getByRole('link', { name: 'Live preview' }).getAttribute('href')!);
 
 afterEach(() => {
@@ -33,13 +37,59 @@ afterEach(() => {
 });
 
 describe('Get the code', () => {
-    it('runs nothing: no player, no preview, only the sample read for its session id', async () => {
+    // A static host (GitHub Pages) answers the code's log path with a 404: the preview must play the page's log, not
+    // the network's.
+    it("plays the HTML tab's preview from the page's log, fetching nothing but the sample", async () => {
         const urls = stubFetch();
         const { container } = render(<CodePage />);
-        await waitFor(() => expect(editorText(container)).toContain(UUID));
-        expect(container.querySelector('conversation-player')).toBeNull();
-        expect(container.querySelector('.cvj-terminal')).toBeNull();
+        await waitFor(() => expect(playerOf(container)?.duration).toBeGreaterThan(30_000));
         expect(urls).toEqual(['/sample-session.jsonl']);
+    });
+
+    it("plays React's previews from the page's log: the Web Component first, then the component", async () => {
+        const urls = stubFetch();
+        const { container } = render(<CodePage />);
+        fireEvent.click(screen.getByRole('tab', { name: 'React' }));
+        await waitFor(() => expect(playerOf(container)?.duration).toBeGreaterThan(30_000));
+        fireEvent.click(screen.getByRole('button', { name: 'React component · React 18+' }));
+        await waitFor(() => expect(container.querySelector('.cvj-terminal')?.textContent).toContain('Add retries'), { timeout: 5000 });
+        expect(playerOf(container)).toBeNull();
+        expect(urls).toEqual(['/sample-session.jsonl']);
+    });
+
+    it('draws the element with the attributes the code writes, and follows the options', async () => {
+        stubFetch();
+        const { container } = render(<CodePage />);
+        await waitFor(() => expect(playerOf(container)?.duration).toBeGreaterThan(30_000));
+        fireEvent.change(screen.getByRole('combobox', { name: 'Theme' }), { target: { value: 'light' } });
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Loop' }));
+        fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: '~/app' } });
+        const code = new DOMParser().parseFromString(editorText(container), 'text/html').querySelector('conversation-player')!;
+        const written = [...code.attributes].map((a) => [a.name, a.value]).filter(([name]) => name !== 'src');
+        await waitFor(() => expect([...playerOf(container)!.attributes].map((a) => [a.name, a.value])).toEqual(written));
+        expect(written).toEqual([
+            ['window-title', '~/app'],
+            ['theme', 'light'],
+            ['loop', ''],
+        ]);
+    });
+
+    it('drives the preview from the sidebar, resumes it after an option, and writes Start here into the code', async () => {
+        stubFetch();
+        const { container } = render(<CodePage />);
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Play at once' }));
+        await waitFor(() => expect(playerOf(container)?.duration).toBeGreaterThan(30_000));
+        act(() => {
+            fireEvent.change(screen.getByRole('slider', { name: 'Position in the preview' }), { target: { value: '20000' } });
+        });
+        expect(playerOf(container)!.position).toBe(20_000);
+        fireEvent.change(screen.getByRole('combobox', { name: 'Theme' }), { target: { value: 'light' } });
+        await waitFor(() => expect(playerOf(container)!.getAttribute('theme')).toBe('light'));
+        await waitFor(() => expect(playerOf(container)!.position).toBe(20_000));
+        expect(playerOf(container)!.playing).toBe(false);
+        fireEvent.click(screen.getByRole('button', { name: 'Start here' }));
+        expect(editorText(container)).toContain('start-at="20000"');
+        expect(liveLink().searchParams.get('startAt')).toBe('20000');
     });
 
     it('links to the live code preview with the options, never the code', async () => {
@@ -63,15 +113,6 @@ describe('Get the code', () => {
         ]);
         // The code itself never travels.
         expect(liveLink().search).not.toContain('import');
-    });
-
-    it('writes the start position from its field, into the code and the link', async () => {
-        stubFetch();
-        const { container } = render(<CodePage />);
-        await waitFor(() => expect(editorText(container)).toContain(UUID));
-        fireEvent.change(screen.getByRole('spinbutton', { name: 'Start at (s)' }), { target: { value: '20' } });
-        expect(editorText(container)).toContain('start-at="20000"');
-        expect(liveLink().searchParams.get('startAt')).toBe('20000');
     });
 
     it('lets every framework be edited: the edits are what Copy and Download take', () => {
@@ -108,7 +149,7 @@ describe('Get the code', () => {
         fireEvent.click(element);
         expect(screen.getByRole('combobox', { name: 'Form' })).toHaveValue('player');
 
-        await waitFor(() => expect(editorText(container)).toContain(UUID));
+        await waitFor(() => expect(playerOf(container)?.duration).toBeGreaterThan(30_000));
         await expectNoAxeViolations(container);
     });
 
