@@ -1,5 +1,6 @@
 import { PLAYER_DEFAULTS, type HistoryMode } from '@conversationjs/core';
 import {
+    commentText,
     functionComponent,
     group,
     hardline,
@@ -130,11 +131,14 @@ const attribute = (name: string, value: string | number | boolean, framework: El
 /** Text inside a JavaScript template literal (Angular's `template: `…``): as written, once evaluated. */
 const inTemplateLiteral = (text: string): string => text.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${');
 
+/** The options a preview needs for `elementAttributes`: where the log is, or the live session, and the props. */
+export type ElementAttributesOptions = Pick<ElementCodeOptions, 'log' | 'live' | 'props'>;
+
 /**
  * The element's attributes for these options, in a fixed order, only what differs from the defaults. Numbers stay
  * numbers, and `autoplay`, a property, a boolean, for React; the markup writes them as text.
  */
-function attributes(options: ElementCodeOptions, framework: ElementFramework): string[] {
+function attributeValues(options: ElementAttributesOptions, framework: ElementFramework): [string, string | number | boolean][] {
     const props = options.props ?? {};
     const live = options.live;
     const out: [string, string | number | boolean][] = [];
@@ -167,7 +171,21 @@ function attributes(options: ElementCodeOptions, framework: ElementFramework): s
     if (differs('reducedMotion')) out.push(['reduced-motion', 'ignore']);
     if (differs('showRestart')) out.push(['show-restart', true]);
     if (differs('showControls')) out.push(['show-controls', true]);
-    const markup = out.map(([name, value]) => attribute(name, value, framework));
+    return out;
+}
+
+/**
+ * The attributes `<conversation-player>` gets for these options, as plain HTML writes them, only what differs from the
+ * defaults: what `elementCode()` writes. For a page that sets them on an element of its own, a preview beside the
+ * code, so the two can't drift. A value of `true` is an attribute present with no value.
+ */
+export function elementAttributes(options: ElementAttributesOptions = {}): [string, string | true][] {
+    return attributeValues(options, 'html').map(([name, value]) => [name, value === true ? true : String(value)]);
+}
+
+/** The element's attributes as the framework's markup writes them. */
+function attributes(options: ElementCodeOptions, framework: ElementFramework): string[] {
+    const markup = attributeValues(options, framework).map(([name, value]) => attribute(name, value, framework));
     return framework === 'angular' ? markup.map(inTemplateLiteral) : markup;
 }
 
@@ -193,7 +211,7 @@ export function elementCode(options: ElementCodeOptions = {}): ElementCode {
     const logFile = live ? null : { path: log.replace(/^\//, ''), relativeTo: 'public' as const };
     const note = live
         ? 'Sessions come from @conversationjs/server: npx conversationjs serve, or conversationsVitePlugin() in development.'
-        : `${log.startsWith('/') ? `public${log}` : log} on your site; ${REDACT_NOTE}`;
+        : `${commentText(log.startsWith('/') ? `public${log}` : log)} on your site; ${REDACT_NOTE}`;
     const player = element(TAG, attributes(options, framework), framework);
     const importLine = 'import "@conversationjs/element";';
     const install = 'npm install @conversationjs/element';

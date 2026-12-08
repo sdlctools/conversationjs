@@ -66,4 +66,7 @@ default takes the string `"false"` (`chrome="false"`); the element's events are 
 2. Pick the framework: HTML, React, Vue, Angular or Svelte. On React, pick the React component (React 18+) or the
    Web Component (React 19+); the tab shows which React versions each supports.
 3. Choose what to show (the history, speed, loop) and how it looks (theme, rows, direction).
-4. The preview plays your session with that code, and runs your edits as you type. Copy the code into your page.
+4. The preview plays your session with those options; the sidebar plays, pauses and seeks it, and **Start here**
+   writes the position into the code. Copy the code into your page, or edit it first. To run your edited code as you
+   type, open **Live preview**: [play.conversationjs.dev](https://play.conversationjs.dev) opens with the same options
+   (paste your edits there).

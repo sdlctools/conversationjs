@@ -1,6 +1,7 @@
 import { PLAYER_DEFAULTS, type HistoryMode } from '@conversationjs/core';
 import { TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from '../defaults';
 import {
+    commentText,
     conditionalGroup,
     functionComponent,
     group,
@@ -180,7 +181,10 @@ const logSource = (load: LogLoading, log: string): { named: string[]; preamble: 
     const fromSite = log.startsWith('/');
     return {
         named: ['fromUrl'],
-        preamble: [`// ${fromSite ? `public${log}` : log} on your site; ${REDACT_NOTE}`, ['const source = ', call('fromUrl', [jsString(log)]), ';']],
+        preamble: [
+            `// ${commentText(fromSite ? `public${log}` : log)} on your site; ${REDACT_NOTE}`,
+            ['const source = ', call('fromUrl', [jsString(log)]), ';'],
+        ],
         source: 'source',
         file: { path: fromSite ? log.slice(1) : log, relativeTo: 'public' },
     };

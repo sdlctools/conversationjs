@@ -9,7 +9,15 @@ import { compile as compileSvelte } from 'svelte/compiler';
 import ts from 'typescript';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { PLAYER_DEFAULTS, TERMINAL_DEFAULTS, TRANSCRIPT_PLAYER_DEFAULTS, TRANSCRIPT_PLAYER_HOOK_DEFAULTS } from '@conversationjs/react';
-import { CDN_VERSION, ELEMENT_DEFAULTS, elementCode, type ElementCodeOptions, type ElementCodeProps, type ElementFramework } from '../src/code/index';
+import {
+    CDN_VERSION,
+    ELEMENT_DEFAULTS,
+    elementAttributes,
+    elementCode,
+    type ElementCodeOptions,
+    type ElementCodeProps,
+    type ElementFramework,
+} from '../src/code/index';
 import '../src/index';
 
 const UUID = '0f3c5a2e-7b41-4c9d-9e2a-1d6f8b3c4e51';
@@ -161,10 +169,58 @@ export default function SessionReplay() {
         expect(elementCode({ live: {} }).code).toContain('history="1"');
     });
 
+    it('gives a preview the attributes its HTML writes, in the same order', () => {
+        for (const options of CASES) {
+            const html = new DOMParser().parseFromString(elementCode({ ...options, framework: 'html' }).code, 'text/html');
+            const written = [...html.querySelector('conversation-player')!.attributes].map((a) => [a.name, a.value]);
+            const given = elementAttributes(options).map(([n, v]) => [n, v === true ? '' : v]);
+            expect(given, name(options)).toEqual(written);
+        }
+        expect(elementAttributes({ log: '/a.jsonl', props: { loop: true, theme: 'light' } })).toEqual([
+            ['src', '/a.jsonl'],
+            ['theme', 'light'],
+            ['loop', true],
+        ]);
+    });
+
     it('lays its code out as Prettier does', async () => {
         for (const options of CASES) {
             const { code } = elementCode(options);
             expect(code, name(options)).toBe(await format(code, prettierOptions(options.framework ?? 'html')));
+        }
+    });
+
+    it('keeps the log path in its comment, whatever the path holds, in every framework', () => {
+        const HOSTILE = [
+            '/a\nalert(1)//.jsonl',
+            '/a\u2028alert(1)//.jsonl',
+            '/a--><img src=x onerror=alert(1)>.jsonl',
+            '/a--!>x.jsonl',
+            '/a</script><img src=x>.jsonl',
+        ];
+        for (const log of HOSTILE) {
+            const say = JSON.stringify(log);
+            // HTML: one comment, and no element the path put there.
+            const html = new DOMParser().parseFromString(elementCode({ log, cdn: false }).code, 'text/html');
+            const comments = html.createNodeIterator(html, NodeFilter.SHOW_COMMENT);
+            let count = 0;
+            while (comments.nextNode()) count += 1;
+            expect(count, say).toBe(1);
+            expect(html.querySelector('img'), say).toBeNull();
+            expect(html.querySelector('conversation-player')?.getAttribute('src'), say).toBe(log);
+            // The scripts: the comment is one line, the code compiles.
+            for (const framework of ['react', 'angular'] as const) {
+                const code = elementCode({ framework, log }).code;
+                const out = ts.transpileModule(code, { reportDiagnostics: true, fileName: 'x.tsx', compilerOptions: { jsx: ts.JsxEmit.Preserve } });
+                expect(out.diagnostics ?? [], `${framework} ${say}`).toEqual([]);
+                expect(out.outputText, `${framework} ${say}`).not.toMatch(/(^|\n)\s*alert/);
+            }
+            const vue = parseVue(elementCode({ framework: 'vue', log }).code, { filename: 'SessionReplay.vue' });
+            expect(vue.errors, `vue ${say}`).toEqual([]);
+            expect(vue.descriptor.scriptSetup?.content, `vue ${say}`).toContain('import "@conversationjs/element"');
+            const svelte = compileSvelte(elementCode({ framework: 'svelte', log }).code, { filename: 'SessionReplay.svelte' });
+            expect(svelte.js.code, `svelte ${say}`).toContain('@conversationjs/element');
+            expect(svelte.js.code, `svelte ${say}`).not.toMatch(/(^|\n)\s*alert/);
         }
     });
 
