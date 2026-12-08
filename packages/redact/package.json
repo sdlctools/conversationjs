@@ -1,6 +1,6 @@
 {
     "name": "@conversationjs/redact",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "description": "Make a Claude Code session log safe to share: secrets masked as [redacted: <rule> N], records kept valid so the log still plays. A library (browser or Node) and the conversationjs-redact command.",
     "keywords": [
         "claude",
