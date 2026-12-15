@@ -155,9 +155,9 @@ none.
 
 - No instance of today's stack exists on this machine (`~/.local/state/cvj/` is absent), so nothing has to be moved
   or torn down before the new ranges apply.
-- `.jst/STACK.md` is the earlier survey (jst-survey, 2026-11-29, at `8db28b6`). This document supersedes it as
-  `/stack:build`'s input. It still describes four libraries and a "demo"; the repo now has six (`export` and `element`
-  were added) and calls the app the site.
+- `.jst/STACK.md` was the earlier survey (jst-survey, 2026-11-29, at `8db28b6`). This document supersedes it as
+  `/stack:build`'s input, and it was removed on this branch. It described four libraries and a "demo"; the repo now
+  has six (`export` and `element` were added) and calls the app the site.
 - `stack.d/README.md` also still says "four libraries". `/stack:build` rewrites it.
 - `vite.config.ts` sets `port: 5180` without `strictPort`. When 5180 is taken, plain `npm run dev` in the main checkout
   quietly moves to 5181 or higher, where the human's live dev server usually runs.
