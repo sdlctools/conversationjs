@@ -44,8 +44,8 @@ Each cell: **shared**, **own copy**, **copied in**, or **absent**, and how, in a
 | -- | -- | -- | -- |
 | web's port | `5180` (`vite.config.ts`, `MAIN_WEB_PORT`). The human sometimes runs a second, live dev server on `5181` by hand | own copy: the instance's one port, passed as `--port <P> --strictPort` | two dev servers can't bind one port. Vite's HMR WebSocket shares the HTTP port, so one port is enough |
 | Bind address | `127.0.0.1` (`vite.config.ts`) | the same: `--host 127.0.0.1` | the server's access check (`packages/server/src/access.ts`) accepts only local Host and Origin headers |
-| Session-logs folder (`CONVERSATIONJS_PROJECTS_DIR`) | `CONVERSATIONJS_PROJECTS_DIR` when set, else `/tmp/cvj-projects` (the simulator's) | own copy: `/tmp/cvj-projects-<N>`, created on `start`, exported to web in both modes, removed by `teardown` | the consent rule (`AGENTS.md`, "Never"): never read `~/.claude/projects`. Exported even in plain mode, so an inherited `CONVERSATIONJS_SESSIONS=1` can still reach only the scratch folder. Own per instance because the simulator always writes session `simulated-1`, and two would collide |
-| Sessions mode | off unless the human runs `dev:sessions` | off by default. `./stack start --sessions` (or `STACK_SESSIONS=1`) runs `dev:sessions`. The stack unsets an inherited `CONVERSATIONJS_SESSIONS` and `USE_DIST` | the user's decision (2026-11-29). A QA run on a live-streaming issue fills the folder with the simulator by hand |
+| Session-logs folder (`CONVERSATIONJS_PROJECTS_DIR`) | `CONVERSATIONJS_PROJECTS_DIR` when set, else `/tmp/cvj-projects` (the simulator's) | own copy: `/tmp/cvj-projects-<N>`, created on `start`, exported to web in both modes, removed by `teardown` | the consent rule (`AGENTS.md`, "Never"): never read `~/.claude/projects`. Exported in both modes, so sessions mode, however it is turned on, can reach only the scratch folder. Own per instance because the simulator always writes session `simulated-1`, and two would collide |
+| Sessions mode | off unless the human runs `dev:sessions` | off by default. `CONVERSATIONJS_SESSIONS=1` (or `true`, `yes`, any case: the app's own switch, read as `sessionsOptedIn` reads it) in `start`'s environment runs `dev:sessions`; unset or anything else, plain `dev`. No flag: a host passes a variable, never a project's own flag. The stack decides the mode once and starts Vite with `CONVERSATIONJS_SESSIONS` and `USE_DIST` unset; `status` names the mode | the user's decisions (off by default, 2026-11-29; the app's variable as the switch, 2026-12-15, CVJ-106). A QA run on a live-streaming issue fills the folder with the simulator by hand |
 | `~/.claude/projects`, `~/.claude/sessions/` | never read by the stack | absent: never read, never passed to anything. The stack refuses a session-logs folder under `~/.claude` | the consent rule. `~/.claude/sessions/*.key` holds a credential |
 | `node_modules` (root and `examples/react-demo/node_modules`) | installed. The stack installs only when it's missing, and never reinstalls the human's | own copy: `npm ci` when it's missing or `package-lock.json` changed since the last install (a stamp in `node_modules`) | a branch can change the lockfile. The workspace links (`node_modules/@conversationjs/*`) must point into the worktree, not the main checkout |
 | `packages/core/dist` | built on every `start` | own copy: built on every `start` | the site's config needs it when it loads. Rebuilt each start so the plugin and the simulator see the branch's core |
@@ -69,7 +69,7 @@ flowchart LR
   subgraph inst["Another checkout (instance N)"]
     i_core["core build (dist)"]
     i_web["web (Vite) 127.0.0.1, the instance's port"] --> i_core
-    i_web -. "sessions flag only" .-> i_logs[("/tmp/cvj-projects-N")]
+    i_web -. "CONVERSATIONJS_SESSIONS=1 only" .-> i_logs[("/tmp/cvj-projects-N")]
     i_sim["simulator, by hand"] --> i_logs
   end
   chrome["Chrome (QA run)"] --> m_web
@@ -109,7 +109,8 @@ the survey's pull request. The ranges are `stack-resources.sh propose`'s default
   needs the network or a warm npm cache. No Docker.
 - **Shared services the main checkout must have running:** none.
 - **Environment for web:** `CONVERSATIONJS_PROJECTS_DIR` set to the instance's folder every time; `USE_DIST` and
-  `CONVERSATIONJS_SESSIONS` unset, so only the `--sessions` switch decides the mode.
+  `CONVERSATIONJS_SESSIONS` unset. The stack has already read `CONVERSATIONJS_SESSIONS` from `start`'s environment and
+  chosen the script (`dev` or `dev:sessions`), so the mode is decided once.
 
 ## What can be checked with nothing running
 
@@ -133,8 +134,9 @@ The repo has a `./stack` under `# controlfreak-stack-contract: 1` (written by js
 `.jst/bootstrap.sh` and `.jst/teardown.sh`. `/stack:build` regenerates the stack under contract 3. What the stack does
 today (above) carries over: the verbs `start`, `stop`, `teardown`, `status` and `bootstrap`; the steps of `start`
 (check the host, make the home, prepare `node_modules`, build core, make the session-logs folder, start web, wait for
-web); the `--sessions` switch; the refusals (an instance in the main checkout, a session-logs folder under
-`~/.claude`, `teardown` without `--instance` or while web runs); and the URLs line `{"urls": {"demo": …}}` on stdout.
+web); the sessions switch (then `--sessions`; since CVJ-106, `CONVERSATIONJS_SESSIONS` on `start`); the refusals (an
+instance in the main checkout, a session-logs folder under `~/.claude`, `teardown` without `--instance` or while web
+runs); and the URLs line `{"urls": {"demo": …}}` on stdout.
 
 | Today | Decided | Why |
 | -- | -- | -- |
@@ -170,3 +172,5 @@ none.
 
 - 2026-12-15 /stack:survey: written, from the earlier `.jst/STACK.md` and the contract-1 `./stack`. Six packages now, the
   static build and blog added. Contract 1's single instance range becomes contract 3's four kinds.
+- 2026-12-15 CVJ-106: the sessions switch is `CONVERSATIONJS_SESSIONS` in `start`'s environment (the contract's rule for
+  a stack's own switches: a variable with a default, never `STACK_*`); `--sessions` and `STACK_SESSIONS` are gone.
