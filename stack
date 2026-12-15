@@ -3,10 +3,11 @@
 # stack: conversationjs's stack (the site, examples/react-demo, on Vite), in the main checkout or as instance N, a
 # running copy of a checkout (an issue's worktree, a playground, a job's environment).
 #
-#   ./stack start     [--instance N|auto [--kind issue|job]] [--sessions]  prepare the checkout, build core, start the
-#                                      site's dev server, wait until it answers; an instance ends with
-#                                      {"instance": N, "urls": {…}} on stdout. --sessions (or STACK_SESSIONS=1) runs it
-#                                      in sessions mode, reading only the checkout's session-logs folder
+#   ./stack start     [--instance N|auto [--kind issue|job]]  prepare the checkout, build core, start the site's dev
+#                                      server, wait until it answers; an instance ends with {"instance": N, "urls": {…}}
+#                                      on stdout. CONVERSATIONJS_SESSIONS=1 (or true, yes, any case; the app's own
+#                                      switch) runs it in sessions mode, reading only the checkout's session-logs
+#                                      folder; unset or anything else, plain mode
 #   ./stack stop      [--instance N|auto]   stop the dev server (files stay)
 #   ./stack teardown  --instance N|auto     remove what instance N made (its logs stay) and free N; refuses while the
 #                                      dev server runs. stop and teardown also run in the main checkout, for an
@@ -41,34 +42,31 @@ read_conf "$HERE/stack.d/resources.conf"
 STATE_DIR=$HOME/.local/state/$NAME_PREFIX
 
 usage() {
-  log "usage: ./stack <start|stop|teardown|status|bootstrap> [--instance N|auto [--kind issue|job]] [--sessions] | <clone|discard> <name> | update"
+  log "usage: [CONVERSATIONJS_SESSIONS=1] ./stack <start|stop|teardown|status|bootstrap> [--instance N|auto [--kind issue|job]] | <clone|discard> <name> | update"
   exit 2
 }
 VERB=${1:-}
 [ -n "$VERB" ] || usage
 shift
-INSTANCE="" KIND="" ARGS=() IN_MAIN="" SESSIONS_FLAG=0
+INSTANCE="" KIND="" ARGS=() IN_MAIN=""
 while [ $# -gt 0 ]; do
   case $1 in
     --instance) [ $# -ge 2 ] || usage; INSTANCE=$2; shift 2 ;;
     --kind) [ $# -ge 2 ] || usage; KIND=$2; shift 2 ;;
-    --sessions) SESSIONS_FLAG=1; shift ;;
     *) ARGS+=("$1"); shift ;;
   esac
 done
 case $VERB in clone | discard | update) ;; *) [ ${#ARGS[@]} = 0 ] || usage ;; esac
 [ -z "$KIND" ] || [ "$INSTANCE" = auto ] || refuse "--kind goes with --instance auto"
-[ "$SESSIONS_FLAG" = 0 ] || [ "$VERB" = start ] || refuse "--sessions is for start"
 check_ranges
 
-# Sessions mode: the switch for start only (--sessions, or STACK_SESSIONS=1); every other verb ignores the variable.
+# Sessions mode, start's switch: CONVERSATIONJS_SESSIONS, the app's own, read as the app reads it (sessionsOptedIn in
+# packages/server/src/server.ts: 1, true or yes, any case), default off, so the stack and the app never disagree.
+# Every other verb ignores it: update restarts in the mode web.mode recorded.
 SESSIONS=0
 if [ "$VERB" = start ]; then
-  case ${STACK_SESSIONS:-0} in
-    0 | 1) SESSIONS=${STACK_SESSIONS:-0} ;;
-    *) refuse "STACK_SESSIONS must be 0 or 1 (got '$STACK_SESSIONS')" ;;
-  esac
-  [ "$SESSIONS_FLAG" = 0 ] || SESSIONS=1
+  sessions_value=${CONVERSATIONJS_SESSIONS:-}
+  if [[ ${sessions_value,,} =~ ^(1|true|yes)$ ]]; then SESSIONS=1; fi
 fi
 
 # Node and npm from fnm: a caller may run this with a small PATH (NODE_BIN overrides; else the node on PATH).
@@ -194,11 +192,14 @@ start_web() {
     log "port $WEB_PORT is taken by another process: ss -ltnp 'sport = :$WEB_PORT'"
     return 1
   fi
-  # The mode is the stack's: an inherited CONVERSATIONJS_SESSIONS or USE_DIST never decides it. The flags go through
-  # the workspace script (the root's npm run dev doesn't pass them on to Vite).
+  # The mode is decided once, above, from CONVERSATIONJS_SESSIONS: the script carries it (dev:sessions is vite --mode
+  # sessions), and the variable is unset for Vite so nothing reads it a second time. USE_DIST is unset too: the site
+  # runs against the sources. The flags go through the workspace script (the root's npm run dev doesn't pass them on
+  # to Vite).
   launch web "$HERE" env -u CONVERSATIONJS_SESSIONS -u USE_DIST CONVERSATIONJS_PROJECTS_DIR="$PROJECTS_DIR" \
     npm run "$script" -w @conversationjs/example-react -- --host 127.0.0.1 --port "$WEB_PORT" --strictPort
   echo "$mode" >"$RUN/web.mode"
+  log "web: $mode mode"
 }
 
 wait_web() { wait_http web "http://127.0.0.1:$WEB_PORT/" 200; }

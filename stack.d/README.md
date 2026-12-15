@@ -1,11 +1,13 @@
 # conversationjs's stack
 
-Pattern: vite-spa, plus a core build before the dev server, an opt-in sessions mode, and a session-logs scratch
-folder for each instance.
+Pattern: vite-spa, plus a core build before the dev server, an opt-in sessions mode (`CONVERSATIONJS_SESSIONS=1` on
+`start`), and a session-logs scratch folder for each instance.
 Written by /stack:build on 2026-12-15 from `stack.d/STACK.md` at `853a59c`, regenerating the contract-1 stack (jst-stack,
 2026-11-29) under the stack contract, version 3. The human's answers: run the trial (yes). The survey's decisions (in
 `STACK.md`): one service, the site, on its own port with no database; sessions mode is opt-in and reads only the
-instance's scratch folder; the default instance ranges.
+instance's scratch folder; the default instance ranges. CVJ-106 (2026-12-15) made the sessions switch the app's own
+`CONVERSATIONJS_SESSIONS`, read from the environment, in place of `--sessions` and `STACK_SESSIONS`: the contract's
+rule for a stack's own switches.
 
 | File | What it holds |
 |---|---|
@@ -20,14 +22,18 @@ instance's scratch folder; the default instance ranges.
 | Service | Runs | Main checkout | Instance N | Ready when |
 |---|---|---|---|---|
 | core build | `npm run build -w @conversationjs/core`, on every `start`, before the site | the same | the same | exit 0 |
-| web (the site) | `npm run dev -w @conversationjs/example-react -- --host 127.0.0.1 --port <port> --strictPort` (`dev:sessions` with `--sessions`) | `MAIN_WEB_PORT` (5180) | `PORT_BASE + (N - 1) × PORTS_PER_INSTANCE` (23136 + N − 1) | `GET /` → 200 |
+| web (the site) | `npm run dev -w @conversationjs/example-react -- --host 127.0.0.1 --port <port> --strictPort` (`dev:sessions` with `CONVERSATIONJS_SESSIONS=1`) | `MAIN_WEB_PORT` (5180) | `PORT_BASE + (N - 1) × PORTS_PER_INSTANCE` (23136 + N − 1) | `GET /` → 200 |
 
 The flags go through the workspace script: the root's `npm run dev -- --port` doesn't pass them on to Vite.
 `--strictPort` makes a taken port fail instead of moving to the next one, which `vite.config.ts` would otherwise allow.
 
-**Switch:** `--sessions` on `start`, or `STACK_SESSIONS=1` (read by `start` only), runs `dev:sessions`. The default is
-plain `dev`, which reads nothing. The stack unsets an inherited `CONVERSATIONJS_SESSIONS` and `USE_DIST`, so only the
-switch decides the mode. `status` reports the mode the server was started in. To switch modes, `stop`, then `start`.
+**Switch:** `CONVERSATIONJS_SESSIONS` in `start`'s environment, the app's own switch, read as the app reads it
+(`sessionsOptedIn` in `packages/server/src/server.ts`): `1`, `true` or `yes`, in any case, runs `dev:sessions`; unset or
+anything else runs plain `dev`, which reads nothing. The default is off. A host that starts an instance with the
+contract's verbs passes it as a variable (`CONVERSATIONJS_SESSIONS=1 ./stack start --instance auto --kind issue`); there
+is no flag. Only `start` reads it. The stack decides the mode once, then starts Vite with `CONVERSATIONJS_SESSIONS` and
+`USE_DIST` unset, so the script alone carries the mode. `start` logs the mode it chose, and `status` reports the mode
+the server was started in (`plain` or `sessions`). To switch modes, `stop`, then `start`.
 
 **`update`** (the main checkout): restarts the site only for a new `package.json` or `package-lock.json` (after
 `npm ci`) or a change under `packages/core/` (core is rebuilt: the server plugin loads it from `dist`). Vite reloads
@@ -64,8 +70,9 @@ None. In sessions mode a QA run fills the instance's folder by hand:
 
 ## Ignored files the app needs
 
-None. The app reads only `CONVERSATIONJS_SESSIONS`, `CONVERSATIONJS_PROJECTS_DIR` and `USE_DIST` (and `VITE_SITE_URL`,
-`DEPLOY_TARGET` for the deployed build), with no secrets. `.jst/jira-sdlc-tools.local.env` belongs to jira-sdlc and is
+None. The app reads only `CONVERSATIONJS_SESSIONS` (which `start` reads as its switch), `CONVERSATIONJS_PROJECTS_DIR`
+and `USE_DIST` (and `VITE_SITE_URL`, `DEPLOY_TARGET` for the deployed build), with no secrets.
+`.jst/jira-sdlc-tools.local.env` belongs to jira-sdlc and is
 never copied, and nothing under `examples/private/` (real logs) ever is.
 
 ## Shared services that must already run
