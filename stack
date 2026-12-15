@@ -1,54 +1,77 @@
 #!/usr/bin/env bash
-# controlfreak-stack-contract: 1
-# stack: conversationjs's stack (the demo app, examples/react-demo, on Vite), in the main checkout
-# or as instance N, a running copy of a checkout (an issue worktree).
+# stack-contract: 3
+# stack: conversationjs's stack (the site, examples/react-demo, on Vite), in the main checkout or as instance N, a
+# running copy of a checkout (an issue's worktree, a playground, a job's environment).
 #
-#   ./stack start     [--instance N] [--sessions]   prepare the checkout, build core, start the
-#                                      demo's dev server, wait until it answers; an instance ends
-#                                      with its URLs as JSON on stdout. --sessions (or
-#                                      STACK_SESSIONS=1) runs it in sessions mode, reading only
-#                                      the instance's scratch folder
-#   ./stack stop      [--instance N]   stop the dev server (files stay)
-#   ./stack teardown  --instance N     remove what instance N made (its logs stay); refuses while
-#                                      the dev server runs
-#   ./stack status    [--instance N]   whether it runs and answers, and in which mode
-#   ./stack bootstrap [--instance N]   prepare the checkout (node_modules) only
+#   ./stack start     [--instance N|auto [--kind issue|job]] [--sessions]  prepare the checkout, build core, start the
+#                                      site's dev server, wait until it answers; an instance ends with
+#                                      {"instance": N, "urls": {…}} on stdout. --sessions (or STACK_SESSIONS=1) runs it
+#                                      in sessions mode, reading only the checkout's session-logs folder
+#   ./stack stop      [--instance N|auto]   stop the dev server (files stay)
+#   ./stack teardown  --instance N|auto     remove what instance N made (its logs stay) and free N; refuses while the
+#                                      dev server runs. stop and teardown also run in the main checkout, for an
+#                                      orphan's N (its checkout gone), never for another existing checkout's
+#   ./stack status    [--instance N|auto]   its first line names the instance, then whether it runs, answers, its mode
+#   ./stack bootstrap [--instance N|auto [--kind issue|job]]  prepare the checkout (node_modules) only; an instance
+#                                      first records N as this checkout's (its owner file)
 #
-# The values: stack.d/resources.conf. The helpers: stack.d/lib.sh. Instance N's dev server listens
-# on 127.0.0.1:PORT_BASE + (N - INSTANCE_MIN) x PORTS_PER_INSTANCE and reads session logs only
-# from <PROJECTS_DIR_BASE>-N; the main checkout's on MAIN_WEB_PORT, from PROJECTS_DIR_BASE (or
-# CONVERSATIONJS_PROJECTS_DIR). Never ~/.claude/projects.
-# Instance N's home (PID files, logs) is CF_INSTANCE_HOME, else ~/.local/state/<NAME_PREFIX>/iN;
-# the main checkout's is ~/.local/state/<NAME_PREFIX>/main. CF_MAIN_CHECKOUT, else the repository's
-# main worktree, is the main checkout. Exit 0 done; 1 a step failed; 2 refused before touching
-# anything; 3 teardown while the dev server runs.
+# --instance auto: the N this checkout holds; in one that holds none, start and bootstrap take the lowest free N of
+# --kind's range (ISSUE_RANGE, JOB_RANGE) and record it. Stack contract 3: ./stack hands out its own numbers.
+#
+# The main checkout's verbs (stack.d/main.sh, generic: the hooks below are this app's part):
+#   ./stack clone <name> [--base <b>]  a playground: playground/<name>, its worktree, its instance bootstrapped
+#   ./stack discard <name> [--confirm] remove it; refused (exit 3) while it holds unpushed work
+#   ./stack update                     ff-only pull, install what changed, restart what needs it
+#
+# The values: stack.d/resources.conf; the members: stack.d/STACK.md's "Members:" line. The helpers: stack.d/lib.sh.
+# Instance N's dev server listens on 127.0.0.1:PORT_BASE + (N - 1) x PORTS_PER_INSTANCE and reads session logs only
+# from <PROJECTS_DIR_BASE>-N; the main checkout's on MAIN_WEB_PORT, from CONVERSATIONJS_PROJECTS_DIR, else
+# PROJECTS_DIR_BASE. Never ~/.claude/projects.
+# Instance N's home (PID files, logs, its owner file) is STACK_INSTANCE_HOME, else ~/.local/state/<NAME_PREFIX>/iN;
+# the main checkout's is ~/.local/state/<NAME_PREFIX>/main. STACK_MAIN_CHECKOUT, else the repository's main worktree,
+# is the main checkout.
+# Exit 0 done; 1 a step failed; 2 refused before touching anything (a full range too); 3 teardown while the dev server
+# runs, or a bootstrap's N is another checkout's.
 
 set -euo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 # shellcheck source=stack.d/lib.sh
 . "$HERE/stack.d/lib.sh"
 read_conf "$HERE/stack.d/resources.conf"
+STATE_DIR=$HOME/.local/state/$NAME_PREFIX
 
-usage() { log "usage: ./stack <start|stop|teardown|status|bootstrap> [--instance N] [--sessions]"; exit 2; }
+usage() {
+  log "usage: ./stack <start|stop|teardown|status|bootstrap> [--instance N|auto [--kind issue|job]] [--sessions] | <clone|discard> <name> | update"
+  exit 2
+}
 VERB=${1:-}
 [ -n "$VERB" ] || usage
 shift
-INSTANCE=""
-SESSIONS=${STACK_SESSIONS:-0}
+INSTANCE="" KIND="" ARGS=() IN_MAIN="" SESSIONS_FLAG=0
 while [ $# -gt 0 ]; do
   case $1 in
     --instance) [ $# -ge 2 ] || usage; INSTANCE=$2; shift 2 ;;
-    --sessions) SESSIONS=1; shift ;;
-    *) usage ;;
+    --kind) [ $# -ge 2 ] || usage; KIND=$2; shift 2 ;;
+    --sessions) SESSIONS_FLAG=1; shift ;;
+    *) ARGS+=("$1"); shift ;;
   esac
 done
-case $SESSIONS in
-  0 | 1) ;;
-  *) refuse "STACK_SESSIONS must be 0 or 1 (got '$SESSIONS')" ;;
-esac
-[ "$SESSIONS" = 0 ] || [ "$VERB" = start ] || refuse "--sessions is for start"
+case $VERB in clone | discard | update) ;; *) [ ${#ARGS[@]} = 0 ] || usage ;; esac
+[ -z "$KIND" ] || [ "$INSTANCE" = auto ] || refuse "--kind goes with --instance auto"
+[ "$SESSIONS_FLAG" = 0 ] || [ "$VERB" = start ] || refuse "--sessions is for start"
+check_ranges
 
-# Node and npm from fnm: a caller may run this with a small PATH (NODE_BIN overrides).
+# Sessions mode: the switch for start only (--sessions, or STACK_SESSIONS=1); every other verb ignores the variable.
+SESSIONS=0
+if [ "$VERB" = start ]; then
+  case ${STACK_SESSIONS:-0} in
+    0 | 1) SESSIONS=${STACK_SESSIONS:-0} ;;
+    *) refuse "STACK_SESSIONS must be 0 or 1 (got '$STACK_SESSIONS')" ;;
+  esac
+  [ "$SESSIONS_FLAG" = 0 ] || SESSIONS=1
+fi
+
+# Node and npm from fnm: a caller may run this with a small PATH (NODE_BIN overrides; else the node on PATH).
 if [ -z "${NODE_BIN:-}" ]; then
   NODE_BIN=$HOME/.local/share/fnm/aliases/default/bin
   [ -x "$NODE_BIN/node" ] || { NODE_BIN=$(command -v node 2>/dev/null || true); NODE_BIN=${NODE_BIN%/node}; }
@@ -57,23 +80,47 @@ export PATH="$NODE_BIN:$PATH"
 NODE_MAJOR_MIN=24   # .nvmrc and engines
 
 if [ -n "$INSTANCE" ]; then
-  [[ $INSTANCE =~ ^[1-9][0-9]*$ ]] && [ "$INSTANCE" -ge "$INSTANCE_MIN" ] && [ "$INSTANCE" -le "$INSTANCE_MAX" ] \
-    || refuse "--instance must be an integer $INSTANCE_MIN-$INSTANCE_MAX (got '$INSTANCE')"
-  if [ -n "${CF_INSTANCE_HOME+x}" ]; then
-    real_dir "$CF_INSTANCE_HOME" || refuse "CF_INSTANCE_HOME is set but missing, empty or a symlink"
-    HOME_DIR=$CF_INSTANCE_HOME
-  else
-    HOME_DIR=$HOME/.local/state/$NAME_PREFIX/i$INSTANCE
-  fi
-  MAIN=${CF_MAIN_CHECKOUT:-$(main_worktree "$HERE")}
+  MAIN=${STACK_MAIN_CHECKOUT:-$(main_worktree "$HERE")}
   real_dir "$MAIN" || refuse "the main checkout $MAIN is missing"
-  [ "$(readlink -f "$MAIN")" != "$HERE" ] || refuse "this is the main checkout: an instance runs from another checkout"
-  WEB_PORT=$((PORT_BASE + (INSTANCE - INSTANCE_MIN) * PORTS_PER_INSTANCE))
+  [ "$(readlink -f "$MAIN")" != "$HERE" ] || IN_MAIN=1
+  if [ "$INSTANCE" = auto ]; then
+    # This checkout's N: the one it holds; start and bootstrap take one when it holds none (never the main checkout).
+    [ -z "${STACK_INSTANCE_HOME+x}" ] || refuse "--instance auto with STACK_INSTANCE_HOME set: a caller that sets the home names its N"
+    INSTANCE=$(held_instance "$HERE") || exit $?
+    if [ -z "$INSTANCE" ]; then
+      case $VERB in
+        start | bootstrap)
+          [ -z "$IN_MAIN" ] || refuse "this is the main checkout: an instance runs from another checkout"
+          INSTANCE=$(auto_instance "$KIND" "$HERE") || exit $? ;;
+        status) printf 'instance: none\n'; exit 1 ;;
+        *) log "this checkout holds no instance: nothing to $VERB"; exit 0 ;;
+      esac
+    fi
+  fi
+  # An N outside the ranges whose home still has an owner is kept until its teardown.
+  [[ $INSTANCE =~ ^[1-9][0-9]{0,3}$ ]] \
+    && { in_ranges "$INSTANCE" || [ -f "${STACK_INSTANCE_HOME:-$STATE_DIR/i$INSTANCE}/owner" ]; } \
+    || refuse "--instance must be auto, or in ISSUE_RANGE $ISSUE_RANGE, PLAYGROUND_RANGE $PLAYGROUND_RANGE, JOB_RANGE $JOB_RANGE or TRIAL_RANGE $TRIAL_RANGE (got '$INSTANCE')"
+  if [ -n "${STACK_INSTANCE_HOME+x}" ]; then
+    real_dir "$STACK_INSTANCE_HOME" || refuse "STACK_INSTANCE_HOME is set but missing, empty or a symlink"
+    HOME_DIR=$STACK_INSTANCE_HOME
+  else
+    HOME_DIR=$STATE_DIR/i$INSTANCE
+  fi
+  # The main checkout runs no instance, but stops and tears down an orphan's (its checkout gone: discard's, or by
+  # hand), never another existing checkout's (refuse_others).
+  if [ -n "$IN_MAIN" ]; then
+    case $VERB in
+      stop | teardown) ;;
+      *) refuse "this is the main checkout: an instance runs from another checkout (stop and teardown of an orphan's excepted)" ;;
+    esac
+  fi
+  WEB_PORT=$((PORT_BASE + (INSTANCE - 1) * PORTS_PER_INSTANCE))
   # Always the instance's own folder, whatever the caller's environment says.
   PROJECTS_DIR=$PROJECTS_DIR_BASE-$INSTANCE
 else
-  [ "$VERB" != teardown ] || refuse "teardown is for an instance (--instance N); the main checkout keeps its files"
-  HOME_DIR=$HOME/.local/state/$NAME_PREFIX/main
+  [ "$VERB" != teardown ] || refuse "teardown is for an instance (--instance N|auto); the main checkout keeps its files"
+  HOME_DIR=$STATE_DIR/main
   MAIN=$HERE
   WEB_PORT=$MAIN_WEB_PORT
   PROJECTS_DIR=${CONVERSATIONJS_PROJECTS_DIR:-$PROJECTS_DIR_BASE}
@@ -104,24 +151,33 @@ check_host() {
 
 make_home() { mkdir -p "$RUN" "$LOGS"; chmod 700 "$HOME_DIR"; }
 
-# node_modules: the main checkout installs only when it has none (never reinstalls the human's);
-# an instance runs npm ci when it has none or its lockfile changed since its last install.
-node_modules() {
-  local stamp=$HERE/node_modules/.stack-lock.sha256 sum
-  sum=$(sha256sum "$HERE/package-lock.json" | cut -d' ' -f1)
-  if [ "$MAIN" = "$HERE" ]; then
-    [ -f "$HERE/node_modules/.package-lock.json" ] && return 0
-  else
-    [ -f "$HERE/node_modules/.package-lock.json" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$sum" ] && return 0
-  fi
+# npm ci, then the lockfile's hash as a stamp in node_modules.
+npm_ci() {
   ( cd "$HERE" && npm ci --no-audit --no-fund --loglevel=error ) >&2
-  echo "$sum" >"$stamp"
+  sha256sum "$HERE/package-lock.json" | cut -d' ' -f1 >"$HERE/node_modules/.stack-lock.sha256"
   log "node_modules: installed (npm ci)"
 }
 
+# node_modules: the main checkout installs only when it has none (never reinstalls the human's); another checkout
+# runs npm ci when it has none or its lockfile changed since its last install (the workspace links must point into
+# this checkout, so it is never copied from the main one).
+node_modules() {
+  local sum
+  if [ "$MAIN" = "$HERE" ]; then
+    [ -f "$HERE/node_modules/.package-lock.json" ] && return 0
+  else
+    sum=$(sha256sum "$HERE/package-lock.json" | cut -d' ' -f1)
+    [ -f "$HERE/node_modules/.package-lock.json" ] && [ "$(cat "$HERE/node_modules/.stack-lock.sha256" 2>/dev/null)" = "$sum" ] && return 0
+  fi
+  npm_ci
+}
+
 # packages/core/dist: vite.config.ts loads the server's sources, which import core from dist.
-build_core() { ( cd "$HERE" && npm run build -w @conversationjs/core --silent ) >"$LOGS/core-build.log" 2>&1 \
-  || { log "core build failed; see $LOGS/core-build.log"; return 1; }; log "core: built"; }
+build_core() {
+  ( cd "$HERE" && npm run build -w @conversationjs/core --silent ) >"$LOGS/core-build.log" 2>&1 \
+    || { log "core build failed; see $LOGS/core-build.log"; return 1; }
+  log "core: built"
+}
 
 make_projects_dir() { mkdir -p "$PROJECTS_DIR"; log "session logs: $PROJECTS_DIR"; }
 
@@ -130,7 +186,7 @@ start_web() {
   [ "$SESSIONS" = 0 ] || { script=dev:sessions; mode=sessions; }
   if alive web; then
     [ "$(cat "$RUN/web.mode" 2>/dev/null)" = "$mode" ] \
-      || log "web: already running in $(cat "$RUN/web.mode" 2>/dev/null || echo unknown) mode: stop it first to switch to $mode"
+      || log "web: running in $(cat "$RUN/web.mode" 2>/dev/null || echo unknown) mode: stop it first to switch to $mode"
     log "web: already running (pid $(pid_of web))"
     return 0
   fi
@@ -138,7 +194,8 @@ start_web() {
     log "port $WEB_PORT is taken by another process: ss -ltnp 'sport = :$WEB_PORT'"
     return 1
   fi
-  # The mode is the stack's: an inherited CONVERSATIONJS_SESSIONS or USE_DIST never decides it.
+  # The mode is the stack's: an inherited CONVERSATIONJS_SESSIONS or USE_DIST never decides it. The flags go through
+  # the workspace script (the root's npm run dev doesn't pass them on to Vite).
   launch web "$HERE" env -u CONVERSATIONJS_SESSIONS -u USE_DIST CONVERSATIONJS_PROJECTS_DIR="$PROJECTS_DIR" \
     npm run "$script" -w @conversationjs/example-react -- --host 127.0.0.1 --port "$WEB_PORT" --strictPort
   echo "$mode" >"$RUN/web.mode"
@@ -150,21 +207,62 @@ refuse_while_running() {
   if alive web; then log "refused: web still runs (pid $(pid_of web)): stop it first"; exit 3; fi
 }
 
-remove_files() {
+# N is freed last: the owner file goes after everything else.
+remove_home() {
   rm -rf -- "$RUN"
   rm -rf -- "$PROJECTS_DIR"
-  log "teardown: done (logs kept in $LOGS)"
+  rm -f -- "$HOME_DIR/owner"
+  log "teardown: done, instance $INSTANCE is free (logs kept in $LOGS)"
+}
+
+# Another existing checkout's N is never torn down from here; an orphan's (its checkout gone) is, from anywhere.
+refuse_others() {
+  local owner
+  owner=$(head -1 "$HOME_DIR/owner" 2>/dev/null || true)
+  if [ -n "$owner" ] && [ -d "$owner" ] && [ "$(readlink -f "$owner")" != "$(this_checkout "$HERE")" ]; then
+    refuse "instance $INSTANCE is $owner's (its owner file): tear it down there"
+  fi
+}
+
+# --- update's hooks (stack.d/main.sh asks them): this app's one service, the site's dev server ---------------------
+# Vite hot-reloads the site and restarts itself when vite.config.ts or what it imports changes. It needs a restart
+# for new dependencies (a package.json, the lockfile) and for core's sources, which it loads from packages/core/dist.
+SERVICES="web"
+UPDATE_DEPS='^(package-lock\.json|(packages/[^/]+/|examples/react-demo/)?package\.json)$'
+update_needs() { grep -qE "$UPDATE_DEPS|^packages/core/" <<<"$2" && echo web; return 0; }
+update_install() {
+  grep -qE "$UPDATE_DEPS" <<<"$2" || return 0
+  npm_ci
+}
+update_migrate() { return 0; }          # no data of its own
+# Its PID file, and the process runs from this checkout (the main checkout's home is by name, not by path).
+update_running() {
+  alive "$1" && [ "$(readlink -f "/proc/$(pid_of "$1")/cwd" 2>/dev/null)" = "$HERE" ]
+}
+update_busy() { echo idle; return 0; }  # a dev server holds no work a restart would kill
+# Restarted in the mode it ran in, with core rebuilt.
+update_restart() {
+  [ "$(cat "$RUN/web.mode" 2>/dev/null)" != sessions ] || SESSIONS=1
+  stop_svc web && build_core && make_projects_dir && start_web && wait_web
 }
 
 # --- the verbs -----------------------------------------------------------------------------------
 
 case $VERB in
+  clone | discard | update)
+    # shellcheck source=stack.d/main.sh
+    . "$HERE/stack.d/main.sh"
+    main_verb "$VERB" "${ARGS[@]}"
+    exit $?
+    ;;
   bootstrap)
+    [ -z "$INSTANCE" ] || own_instance "$HOME_DIR" "$INSTANCE" "$HERE"
     step "Check the host" check_host
     step "Make the home" make_home
     step "Prepare node_modules" node_modules
     ;;
   start)
+    [ -z "$INSTANCE" ] || own_instance "$HOME_DIR" "$INSTANCE" "$HERE"
     step "Check the host" check_host
     step "Make the home" make_home
     step "Prepare node_modules" node_modules
@@ -172,16 +270,23 @@ case $VERB in
     step "Make the session-logs folder" make_projects_dir
     step "Start the dev server" start_web
     step "Wait for the dev server" wait_web
-    [ -z "$INSTANCE" ] || printf '{"urls": {"demo": "http://127.0.0.1:%s/"}}\n' "$WEB_PORT"
+    [ -z "$INSTANCE" ] || printf '{"instance": %s, "urls": {"demo": "http://127.0.0.1:%s/"}}\n' "$INSTANCE" "$WEB_PORT"
     ;;
   stop)
+    [ -z "$IN_MAIN" ] || refuse_others
     step "Stop the dev server" stop_svc web
     ;;
   teardown)
+    refuse_others
     refuse_while_running
-    step "Remove the instance's files" remove_files
+    step "Remove the instance's files" remove_home
     ;;
   status)
+    if [ -n "$INSTANCE" ]; then
+      printf 'instance: %s (owner: %s)\n' "$INSTANCE" "$(head -1 "$HOME_DIR/owner" 2>/dev/null || echo none)"
+    else
+      printf 'instance: main\n'
+    fi
     if alive web && curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$WEB_PORT/"; then
       printf 'web: running (%s mode), answers on http://127.0.0.1:%s/, session logs from %s\n' \
         "$(cat "$RUN/web.mode" 2>/dev/null || echo unknown)" "$WEB_PORT" "$PROJECTS_DIR"
